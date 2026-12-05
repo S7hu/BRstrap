@@ -1,0 +1,633 @@
+// Customization page: button colours and the photo behind the strap.
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using BRStrap.Core;
+
+namespace BRStrap.UI
+{
+    internal sealed class CustomizationView : Grid
+    {
+        private const string IconPalette =
+            "M12 3 C6.5 3 2 6.9 2 12 C2 17.1 6.5 21 12 21 C13.4 21 14.2 20.1 14.2 19 " +
+            "C14.2 18.4 14 17.9 13.7 17.5 C13.4 17.1 13.3 16.7 13.3 16.2 " +
+            "C13.3 15.1 14.2 14.3 15.3 14.3 L17 14.3 C19.8 14.3 22 12.1 22 9.3 " +
+            "C22 5.8 17.5 3 12 3 Z " +
+            "M6.5 12.5 C5.7 12.5 5 11.8 5 11 C5 10.2 5.7 9.5 6.5 9.5 " +
+            "C7.3 9.5 8 10.2 8 11 C8 11.8 7.3 12.5 6.5 12.5 Z " +
+            "M9.5 8 C8.7 8 8 7.3 8 6.5 C8 5.7 8.7 5 9.5 5 C10.3 5 11 5.7 11 6.5 " +
+            "C11 7.3 10.3 8 9.5 8 Z " +
+            "M14.5 8 C13.7 8 13 7.3 13 6.5 C13 5.7 13.7 5 14.5 5 C15.3 5 16 5.7 16 6.5 " +
+            "C16 7.3 15.3 8 14.5 8 Z " +
+            "M17.5 12.5 C16.7 12.5 16 11.8 16 11 C16 10.2 16.7 9.5 17.5 9.5 " +
+            "C18.3 9.5 19 10.2 19 11 C19 11.8 18.3 12.5 17.5 12.5 Z";
+
+        private static readonly string[] AccentPresets =
+        {
+            "#2F72E8", "#1FA7C9", "#2FA866", "#7C5CFF",
+            "#D64C8F", "#E07A3F", "#D9534F", "#D9A62E"
+        };
+
+        private static readonly string[] SecondaryPresets =
+        {
+            "#141518", "#1E2126", "#16202E", "#14231B", "#24161A", "#1D1727"
+        };
+
+        private static readonly int[] DimLevels = { 25, 45, 65, 85 };
+
+        private readonly AppState _state;
+        private readonly Action _backdropChanged;
+        private readonly TextBox _accentInput;
+        private readonly TextBox _secondaryInput;
+        private readonly TextBlock _accentStatus;
+        private readonly TextBlock _secondaryStatus;
+        private readonly List<Border> _accentChips = new List<Border>();
+        private readonly List<Border> _secondaryChips = new List<Border>();
+        private readonly Border _previewPhoto;
+        private readonly Border _previewShade;
+        private readonly TextBlock _previewEmpty;
+        private readonly TextBlock _imagePath;
+        private readonly Button[] _dimButtons = new Button[4];
+
+        public CustomizationView(AppState state, Action backdropChanged)
+        {
+            _state = state;
+            _backdropChanged = backdropChanged;
+
+            Margin = new Thickness(20, 16, 20, 12);
+            RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+
+            _accentInput = Palette.MakeField("#2F72E8");
+            _accentInput.FontFamily = Palette.Mono;
+            _accentInput.FontSize = 11.5;
+            _accentInput.Width = 120;
+
+            _secondaryInput = Palette.MakeField("#141518");
+            _secondaryInput.FontFamily = Palette.Mono;
+            _secondaryInput.FontSize = 11.5;
+            _secondaryInput.Width = 120;
+
+            _accentStatus = Palette.Label(string.Empty, 10, Palette.Muted, FontWeights.Normal);
+            _secondaryStatus = Palette.Label(string.Empty, 10, Palette.Muted, FontWeights.Normal);
+
+            _previewPhoto = new Border();
+            _previewPhoto.CornerRadius = new CornerRadius(8);
+            _previewPhoto.Background = Brushes.Transparent;
+
+            _previewShade = new Border();
+            _previewShade.CornerRadius = new CornerRadius(8);
+            _previewShade.Background = Brushes.Transparent;
+
+            _previewEmpty = Palette.Label("nenhuma imagem escolhida", 11, Palette.Muted,
+                FontWeights.Normal);
+            _previewEmpty.HorizontalAlignment = HorizontalAlignment.Center;
+            _previewEmpty.VerticalAlignment = VerticalAlignment.Center;
+
+            _imagePath = Palette.MonoLabel(string.Empty, 10, Palette.Muted);
+            _imagePath.TextTrimming = TextTrimming.CharacterEllipsis;
+
+            Children.Add(BuildHeader());
+
+            StackPanel stack = new StackPanel();
+            stack.Children.Add(ColorCard());
+            stack.Children.Add(BackdropCard());
+
+            ScrollViewer scroll = new ScrollViewer();
+            scroll.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+            scroll.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
+            scroll.Content = stack;
+            Grid.SetRow(scroll, 1);
+            Children.Add(scroll);
+
+            Refresh();
+        }
+
+        public void Refresh()
+        {
+            if (_accentInput == null) return;
+
+            _accentInput.Text = _state.Settings.AccentColor ?? string.Empty;
+            _secondaryInput.Text = _state.Settings.SecondaryColor ?? string.Empty;
+
+            MarkSelected(_accentChips, _state.Settings.AccentColor);
+            MarkSelected(_secondaryChips, _state.Settings.SecondaryColor);
+
+            bool accentCustom = !string.IsNullOrEmpty(_state.Settings.AccentColor);
+            bool secondaryCustom = !string.IsNullOrEmpty(_state.Settings.SecondaryColor);
+            SetStatus(_accentStatus, accentCustom ? "personalizada" : "padrão",
+                accentCustom ? Palette.Good : Palette.Muted);
+            SetStatus(_secondaryStatus, secondaryCustom ? "personalizado" : "padrão",
+                secondaryCustom ? Palette.Good : Palette.Muted);
+
+            UpdateBackdropPreview();
+            UpdateDimButtons();
+        }
+
+        // ---------- header ----------
+
+        private UIElement BuildHeader()
+        {
+            StackPanel head = new StackPanel();
+            head.Margin = new Thickness(0, 0, 0, 14);
+            head.Children.Add(Palette.Label("CUSTOMIZAÇÃO", 26, Palette.Text, FontWeights.Bold));
+
+            TextBlock sub = Palette.Label("cores dos botões e imagem de fundo do BR Strap",
+                11.5, Palette.Muted, FontWeights.Normal);
+            sub.Margin = new Thickness(0, 1, 0, 0);
+            head.Children.Add(sub);
+            return head;
+        }
+
+        // ---------- colours ----------
+
+        private UIElement ColorCard()
+        {
+            StackPanel body = new StackPanel();
+
+            Grid head = new Grid();
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            StackPanel title = new StackPanel();
+            title.Orientation = Orientation.Horizontal;
+            title.Children.Add(Palette.Icon(IconPalette, 14, Palette.Accent));
+
+            TextBlock titleText = Palette.Label("COR DOS BOTÕES", 10.5, Palette.Accent,
+                FontWeights.SemiBold);
+            titleText.Margin = new Thickness(8, 0, 0, 0);
+            title.Children.Add(titleText);
+            head.Children.Add(title);
+
+            TextBlock hint = Palette.Label("muda na hora · salvo automaticamente", 9.5,
+                Palette.Muted, FontWeights.Normal);
+            hint.HorizontalAlignment = HorizontalAlignment.Right;
+            hint.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(hint, 1);
+            head.Children.Add(hint);
+            body.Children.Add(head);
+
+            body.Children.Add(ColorSection("COR DE DESTAQUE",
+                "botões principais, navegação ativa, toggles e detalhes.",
+                _accentInput, _accentStatus, _accentChips, AccentPresets, true));
+
+            Border divider = Palette.Divider();
+            divider.Margin = new Thickness(0, 14, 0, 14);
+            body.Children.Add(divider);
+
+            body.Children.Add(ColorSection("FUNDO DOS BOTÕES",
+                "botões secundários e ações neutras.",
+                _secondaryInput, _secondaryStatus, _secondaryChips, SecondaryPresets, false));
+
+            Border preview = new Border();
+            preview.Background = Palette.PanelAlt;
+            preview.BorderBrush = Palette.Line;
+            preview.BorderThickness = new Thickness(1);
+            preview.CornerRadius = new CornerRadius(6);
+            preview.Padding = new Thickness(12, 10, 12, 10);
+            preview.Margin = new Thickness(0, 14, 0, 0);
+
+            StackPanel previewBody = new StackPanel();
+            previewBody.Children.Add(Palette.Label("PRÉVIA AO VIVO", 8.5, Palette.Muted,
+                FontWeights.SemiBold));
+
+            StackPanel previewButtons = new StackPanel();
+            previewButtons.Orientation = Orientation.Horizontal;
+            previewButtons.Margin = new Thickness(0, 8, 0, 0);
+
+            Button primary = Palette.MakeButton("Botão principal", true);
+            primary.Padding = new Thickness(14, 6, 14, 6);
+            previewButtons.Children.Add(primary);
+
+            Button secondary = Palette.MakeButton("Botão secundário", false);
+            secondary.Padding = new Thickness(14, 6, 14, 6);
+            previewButtons.Children.Add(secondary);
+
+            previewBody.Children.Add(previewButtons);
+            preview.Child = previewBody;
+            body.Children.Add(preview);
+
+            Border card = Palette.Card(body);
+            card.Margin = new Thickness(0, 0, 0, 10);
+            return card;
+        }
+
+        private UIElement ColorSection(string title, string description, TextBox input,
+            TextBlock status, List<Border> chips, string[] presets, bool accent)
+        {
+            StackPanel section = new StackPanel();
+
+            TextBlock caption = Palette.Label(title, 9, Palette.Muted, FontWeights.SemiBold);
+            section.Children.Add(caption);
+
+            TextBlock desc = Palette.Label(description, 10, Palette.Muted, FontWeights.Normal);
+            desc.Margin = new Thickness(0, 3, 0, 8);
+            section.Children.Add(desc);
+
+            StackPanel swatches = new StackPanel();
+            swatches.Orientation = Orientation.Horizontal;
+            for (int i = 0; i < presets.Length; i++)
+            {
+                string hex = presets[i];
+
+                Border chip = new Border();
+                chip.Width = 28;
+                chip.Height = 28;
+                chip.CornerRadius = new CornerRadius(8);
+                chip.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
+                chip.BorderBrush = Palette.Line;
+                chip.BorderThickness = new Thickness(1);
+                chip.Margin = new Thickness(0, 0, 8, 0);
+                chip.Cursor = Cursors.Hand;
+                chip.ToolTip = hex;
+                chip.Tag = hex;
+                chip.MouseLeftButtonUp += delegate
+                {
+                    input.Text = hex;
+                    if (accent) ApplyAccent(hex);
+                    else ApplySecondary(hex);
+                };
+
+                swatches.Children.Add(chip);
+                chips.Add(chip);
+            }
+            section.Children.Add(swatches);
+
+            StackPanel row = new StackPanel();
+            row.Orientation = Orientation.Horizontal;
+            row.Margin = new Thickness(0, 10, 0, 0);
+
+            input.Margin = new Thickness(0, 0, 8, 0);
+            row.Children.Add(input);
+
+            Button apply = Palette.MakeButton("Aplicar", true);
+            apply.Padding = new Thickness(12, 5, 12, 5);
+            apply.Margin = new Thickness(0, 0, 8, 0);
+            apply.Click += delegate
+            {
+                if (accent) ApplyAccentFromInput();
+                else ApplySecondaryFromInput();
+            };
+            row.Children.Add(apply);
+
+            Button reset = Palette.MakeButton("Padrão", false);
+            reset.Padding = new Thickness(12, 5, 12, 5);
+            reset.Click += delegate
+            {
+                if (accent) ResetAccentTheme();
+                else ResetSecondaryTheme();
+            };
+            row.Children.Add(reset);
+
+            status.Margin = new Thickness(10, 0, 0, 0);
+            row.Children.Add(status);
+
+            section.Children.Add(row);
+            return section;
+        }
+
+        private void ApplyAccentFromInput()
+        {
+            Color color;
+            if (!Palette.TryParseColor(_accentInput.Text, out color))
+            {
+                SetStatus(_accentStatus, "usa #RRGGBB", Palette.Bad);
+                _state.Log("WARN", "customização: cor de destaque inválida");
+                return;
+            }
+
+            ApplyAccent(Palette.ColorHex(color));
+        }
+
+        private void ApplySecondaryFromInput()
+        {
+            Color color;
+            if (!Palette.TryParseColor(_secondaryInput.Text, out color))
+            {
+                SetStatus(_secondaryStatus, "usa #RRGGBB", Palette.Bad);
+                _state.Log("WARN", "customização: cor dos botões inválida");
+                return;
+            }
+
+            ApplySecondary(Palette.ColorHex(color));
+        }
+
+        private void ApplyAccent(string hex)
+        {
+            _state.Settings.AccentColor = hex;
+            _state.Settings.Save();
+            Palette.ApplyAccent(hex);
+
+            _accentInput.Text = hex;
+            SetStatus(_accentStatus, "aplicada", Palette.Good);
+            MarkSelected(_accentChips, hex);
+            _state.Log("OK", "customização: cor de destaque " + hex);
+        }
+
+        private void ApplySecondary(string hex)
+        {
+            _state.Settings.SecondaryColor = hex;
+            _state.Settings.Save();
+            Palette.ApplySecondary(hex);
+
+            _secondaryInput.Text = hex;
+            SetStatus(_secondaryStatus, "aplicado", Palette.Good);
+            MarkSelected(_secondaryChips, hex);
+            _state.Log("OK", "customização: fundo dos botões " + hex);
+        }
+
+        private void ResetAccentTheme()
+        {
+            _state.Settings.AccentColor = string.Empty;
+            _state.Settings.Save();
+            Palette.ResetAccent();
+
+            _accentInput.Text = string.Empty;
+            SetStatus(_accentStatus, "padrão", Palette.Muted);
+            MarkSelected(_accentChips, string.Empty);
+            _state.Log("INFO", "customização: cor de destaque restaurada");
+        }
+
+        private void ResetSecondaryTheme()
+        {
+            _state.Settings.SecondaryColor = string.Empty;
+            _state.Settings.Save();
+            Palette.ResetSecondary();
+
+            _secondaryInput.Text = string.Empty;
+            SetStatus(_secondaryStatus, "padrão", Palette.Muted);
+            MarkSelected(_secondaryChips, string.Empty);
+            _state.Log("INFO", "customização: fundo dos botões restaurado");
+        }
+
+        private static void MarkSelected(List<Border> chips, string hex)
+        {
+            for (int i = 0; i < chips.Count; i++)
+            {
+                bool selected = !string.IsNullOrEmpty(hex) &&
+                    string.Equals(chips[i].Tag as string, hex, StringComparison.OrdinalIgnoreCase);
+                chips[i].BorderBrush = selected ? Palette.Text : Palette.Line;
+                chips[i].BorderThickness = new Thickness(selected ? 2 : 1);
+            }
+        }
+
+        private static void SetStatus(TextBlock block, string text, Brush colour)
+        {
+            if (block == null) return;
+            block.Text = text;
+            block.Foreground = colour;
+        }
+
+        // ---------- backdrop ----------
+
+        private UIElement BackdropCard()
+        {
+            StackPanel body = new StackPanel();
+
+            Grid head = new Grid();
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            StackPanel title = new StackPanel();
+            title.Orientation = Orientation.Horizontal;
+            title.Children.Add(Palette.Icon(
+                "M3 4 H21 V20 H3 Z M5 18 L9.5 12 L13 16 L16 13 L19 18 Z M8 9.5 A2 2 0 1 1 8 9.4 Z",
+                14, Palette.Accent));
+
+            TextBlock titleText = Palette.Label("FUNDO DO STRAP", 10.5, Palette.Accent,
+                FontWeights.SemiBold);
+            titleText.Margin = new Thickness(8, 0, 0, 0);
+            title.Children.Add(titleText);
+            head.Children.Add(title);
+
+            TextBlock hint = Palette.Label("png, jpg, bmp ou gif", 9.5, Palette.Muted,
+                FontWeights.Normal);
+            hint.HorizontalAlignment = HorizontalAlignment.Right;
+            hint.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(hint, 1);
+            head.Children.Add(hint);
+            body.Children.Add(head);
+
+            TextBlock desc = Palette.Label(
+                "a foto aparece atrás dos cards do Strap. A imagem é copiada para a pasta de dados.",
+                10, Palette.Muted, FontWeights.Normal);
+            desc.Margin = new Thickness(0, 4, 0, 0);
+            desc.TextWrapping = TextWrapping.Wrap;
+            body.Children.Add(desc);
+
+            Border frame = new Border();
+            frame.Height = 150;
+            frame.Background = Palette.PanelAlt;
+            frame.BorderBrush = Palette.Line;
+            frame.BorderThickness = new Thickness(1);
+            frame.CornerRadius = new CornerRadius(8);
+            frame.ClipToBounds = true;
+            frame.Margin = new Thickness(0, 10, 0, 0);
+
+            Grid preview = new Grid();
+            preview.Children.Add(_previewPhoto);
+            preview.Children.Add(_previewShade);
+            preview.Children.Add(_previewEmpty);
+            frame.Child = preview;
+            body.Children.Add(frame);
+
+            _imagePath.Margin = new Thickness(0, 8, 0, 0);
+            body.Children.Add(_imagePath);
+
+            StackPanel actions = new StackPanel();
+            actions.Orientation = Orientation.Horizontal;
+            actions.Margin = new Thickness(0, 9, 0, 0);
+
+            Button choose = Palette.MakeButton("Escolher imagem", true);
+            choose.Padding = new Thickness(13, 6, 13, 6);
+            choose.Click += delegate { ChooseImage(); };
+            actions.Children.Add(choose);
+
+            Button remove = Palette.MakeButton("Remover fundo", false);
+            remove.Padding = new Thickness(13, 6, 13, 6);
+            remove.Click += delegate { RemoveBackdrop(); };
+            actions.Children.Add(remove);
+            body.Children.Add(actions);
+
+            TextBlock dimLabel = Palette.Label("ESCURECER FUNDO", 8.5, Palette.Muted,
+                FontWeights.SemiBold);
+            dimLabel.Margin = new Thickness(0, 13, 0, 5);
+            body.Children.Add(dimLabel);
+
+            StackPanel dimRow = new StackPanel();
+            dimRow.Orientation = Orientation.Horizontal;
+            for (int i = 0; i < DimLevels.Length; i++)
+            {
+                int level = DimLevels[i];
+
+                Button button = Palette.MakeButton(level.ToString(CultureInfo.InvariantCulture) + "%", false);
+                button.Padding = new Thickness(11, 4, 11, 4);
+                button.Margin = new Thickness(0, 0, 6, 0);
+                button.Click += delegate { SetDim(level); };
+                dimRow.Children.Add(button);
+                _dimButtons[i] = button;
+            }
+            body.Children.Add(dimRow);
+
+            TextBlock dimHint = Palette.Label(
+                "mais escuro = foto mais discreta atrás dos cards.", 9.5, Palette.Muted,
+                FontWeights.Normal);
+            dimHint.Margin = new Thickness(0, 6, 0, 0);
+            body.Children.Add(dimHint);
+
+            Border card = Palette.Card(body);
+            card.Margin = new Thickness(0, 0, 0, 10);
+            return card;
+        }
+
+        private void ChooseImage()
+        {
+            Microsoft.Win32.OpenFileDialog dialog = new Microsoft.Win32.OpenFileDialog();
+            dialog.Title = "Escolher imagem de fundo";
+            dialog.Filter = "Imagens (*.png;*.jpg;*.jpeg;*.bmp;*.gif)|*.png;*.jpg;*.jpeg;*.bmp;*.gif|" +
+                            "Todos os arquivos (*.*)|*.*";
+
+            if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
+
+            if (Palette.LoadImage(dialog.FileName) == null)
+            {
+                _state.Log("WARN", "fundo: imagem inválida ou formato não suportado");
+                return;
+            }
+
+            try
+            {
+                ClientSettings.EnsureFolders();
+
+                string extension = Path.GetExtension(dialog.FileName);
+                if (string.IsNullOrEmpty(extension)) extension = ".png";
+                string destination = Path.Combine(ClientSettings.AppDir,
+                    "backdrop" + extension.ToLowerInvariant());
+
+                File.Copy(dialog.FileName, destination, true);
+
+                string[] old = Directory.GetFiles(ClientSettings.AppDir, "backdrop.*");
+                for (int i = 0; i < old.Length; i++)
+                {
+                    if (string.Equals(old[i], destination, StringComparison.OrdinalIgnoreCase)) continue;
+                    try { File.Delete(old[i]); }
+                    catch (IOException) { }
+                    catch (UnauthorizedAccessException) { }
+                }
+
+                _state.Settings.BackgroundImage = destination;
+                _state.Settings.Save();
+                if (_backdropChanged != null) _backdropChanged();
+                UpdateBackdropPreview();
+                _state.Log("OK", "fundo: " + Path.GetFileName(dialog.FileName));
+            }
+            catch (Exception ex)
+            {
+                _state.Log("WARN", "fundo: não foi possível copiar a imagem: " + ex.Message);
+            }
+        }
+
+        private void RemoveBackdrop()
+        {
+            string path = _state.Settings.BackgroundImage;
+            if (string.IsNullOrEmpty(path)) return;
+
+            _state.Settings.BackgroundImage = string.Empty;
+            _state.Settings.Save();
+            TryDeleteBackdrop(path);
+
+            if (_backdropChanged != null) _backdropChanged();
+            UpdateBackdropPreview();
+            _state.Log("INFO", "fundo: imagem removida");
+        }
+
+        private static void TryDeleteBackdrop(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return;
+
+            try
+            {
+                string full = Path.GetFullPath(path);
+                string root = Path.GetFullPath(ClientSettings.AppDir) + Path.DirectorySeparatorChar;
+                string name = Path.GetFileName(full);
+                if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase)) return;
+                if (!name.StartsWith("backdrop", StringComparison.OrdinalIgnoreCase)) return;
+                if (File.Exists(full)) File.Delete(full);
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private void SetDim(int level)
+        {
+            _state.Settings.BackgroundDim = level;
+            _state.Settings.Save();
+
+            if (_backdropChanged != null) _backdropChanged();
+            UpdateBackdropPreview();
+            UpdateDimButtons();
+            _state.Log("INFO", "fundo: escurecimento em " + level + "%");
+        }
+
+        private void UpdateBackdropPreview()
+        {
+            if (_previewPhoto == null) return;
+
+            string path = _state.Settings.BackgroundImage;
+            BitmapSource image = Palette.LoadImage(path);
+
+            if (image == null)
+            {
+                _previewPhoto.Background = Brushes.Transparent;
+                _previewShade.Background = Brushes.Transparent;
+                _previewEmpty.Visibility = Visibility.Visible;
+                _previewEmpty.Text = string.IsNullOrEmpty(path)
+                    ? "nenhuma imagem escolhida"
+                    : "não foi possível abrir a imagem";
+
+                _imagePath.Text = string.IsNullOrEmpty(path)
+                    ? "nenhuma imagem escolhida" : path;
+                _imagePath.Foreground = string.IsNullOrEmpty(path) ? Palette.Muted : Palette.Bad;
+                return;
+            }
+
+            ImageBrush brush = new ImageBrush(image);
+            brush.Stretch = Stretch.UniformToFill;
+            _previewPhoto.Background = brush;
+            _previewShade.Background = ShadeBrush();
+            _previewEmpty.Visibility = Visibility.Collapsed;
+
+            _imagePath.Text = path;
+            _imagePath.Foreground = Palette.Muted;
+        }
+
+        private void UpdateDimButtons()
+        {
+            for (int i = 0; i < _dimButtons.Length; i++)
+            {
+                Button button = _dimButtons[i];
+                if (button == null) continue;
+
+                bool selected = DimLevels[i] == _state.Settings.BackgroundDim;
+                button.Background = selected ? (Brush)Palette.Accent : Palette.ButtonSecondary;
+                button.BorderBrush = selected ? (Brush)Palette.Accent : Palette.Line;
+                button.Foreground = selected ? (Brush)Palette.PrimaryButtonText : Palette.Text;
+            }
+        }
+
+        private SolidColorBrush ShadeBrush()
+        {
+            int dim = _state.Settings.BackgroundDim;
+            if (dim < 0) dim = 0;
+            if (dim > 90) dim = 90;
+            return new SolidColorBrush(Color.FromArgb((byte)(dim * 255 / 100), 5, 5, 6));
+        }
+    }
+}

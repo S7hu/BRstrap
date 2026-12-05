@@ -1,0 +1,62 @@
+// Icon, wordmark, and version metadata pulled from the assembly.
+using System;
+using System.IO;
+using System.Reflection;
+using System.Windows.Media.Imaging;
+
+namespace BRStrap
+{
+    internal static class AppIcon
+    {
+        private const string IconName = "app.ico";
+        private const string LogoName = "logo.png";
+        private const string MarkName = "mark.png";
+
+        public static BitmapFrame Window()
+        {
+            return Load(IconName);
+        }
+
+        // Full wordmark, transparent, white ink. Sized by the caller.
+        public static BitmapSource Logo()
+        {
+            return Load(LogoName);
+        }
+
+        // The "BR" letters alone: reads at 16 px, used on the top bar and the tray.
+        public static BitmapSource Mark()
+        {
+            return Load(MarkName);
+        }
+
+        public static string Version
+        {
+            get
+            {
+                Version version = Assembly.GetExecutingAssembly().GetName().Version;
+                return version.Major + "." + version.Minor;
+            }
+        }
+
+        private static BitmapFrame Load(string resourceName)
+        {
+            using (Stream stream = Open(resourceName))
+            {
+                if (stream == null) return null;
+                return BitmapFrame.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+            }
+        }
+
+        private static Stream Open(string resourceName)
+        {
+            Assembly assembly = Assembly.GetExecutingAssembly();
+            string[] names = assembly.GetManifestResourceNames();
+            for (int i = 0; i < names.Length; i++)
+            {
+                if (names[i].EndsWith(resourceName, StringComparison.OrdinalIgnoreCase))
+                    return assembly.GetManifestResourceStream(names[i]);
+            }
+            return null;
+        }
+    }
+}

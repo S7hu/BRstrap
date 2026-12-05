@@ -1,0 +1,618 @@
+// Entry point: the window, plus the CLI build.cmd drives.
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
+using System.Threading;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using BRStrap.Core;
+using BRStrap.UI;
+
+namespace BRStrap
+{
+    internal static class Program
+    {
+        private const string MutexName = "BRStrap.UI.SingleInstance";
+
+        // Selftest output belongs on the console, not in the user's log.
+        private static bool LogToFile = true;
+
+        [STAThread]
+        private static int Main(string[] args)
+        {
+            bool selftest = false;
+            bool restore = false;
+            bool scan = false;
+            bool inject = false;
+            string getNeedle = null;
+            string applyPath = null;
+            string listNeedle = null;
+            string offsetsPath = null;
+            string shotPath = null;
+            string shotFlagsPath = null;
+            string shotDialogKind = null;
+            string shotDialogPath = null;
+            string shotPagePath = null;
+            int shotPageIndex = -1;
+            long? fps = null;
+
+            for (int i = 0; i < args.Length; i++)
+            {
+                string arg = args[i];
+                switch ((arg ?? string.Empty).ToLowerInvariant())
+                {
+                    case "--selftest": selftest = true; break;
+                    case "--restore": restore = true; break;
+                    case "--scan": scan = true; break;
+                    case "--inject": inject = true; break;
+                    case "--get": if (i + 1 < args.Length) getNeedle = args[++i]; break;
+                    case "--apply": if (i + 1 < args.Length) applyPath = args[++i]; break;
+                    case "--list": if (i + 1 < args.Length) listNeedle = args[++i]; break;
+                    case "--offsets": if (i + 1 < args.Length) offsetsPath = args[++i]; break;
+                    case "--shot": if (i + 1 < args.Length) shotPath = args[++i]; break;
+                    case "--shotflags": if (i + 1 < args.Length) shotFlagsPath = args[++i]; break;
+                    case "--shotdialog":
+                        if (i + 2 < args.Length)
+                        {
+                            shotDialogKind = args[++i];
+                            shotDialogPath = args[++i];
+                        }
+                        break;
+                    case "--shotpage":
+                        if (i + 2 < args.Length)
+                        {
+                            int pageIndex;
+                            if (int.TryParse(args[++i], NumberStyles.Integer,
+                                    CultureInfo.InvariantCulture, out pageIndex))
+                                shotPageIndex = pageIndex;
+                            shotPagePath = args[++i];
+                        }
+                        break;
+                    case "--fps":
+                        long parsed;
+                        if (i + 1 < args.Length && long.TryParse(args[i + 1], NumberStyles.Integer,
+                                CultureInfo.InvariantCulture, out parsed))
+                        {
+                            fps = parsed;
+                            i++;
+                        }
+                        break;
+                }
+            }
+
+            if (selftest) return RunSelftest(offsetsPath);
+            if (restore) return RunRestore();
+            if (scan) return RunScan(offsetsPath);
+            if (inject) return RunInject(offsetsPath);
+            if (getNeedle != null) return RunGet(getNeedle, offsetsPath);
+            if (applyPath != null) return RunApply(applyPath);
+            if (listNeedle != null) return RunList(Load(offsetsPath), listNeedle);
+            if (fps.HasValue) return RunFps(fps.Value);
+            if (shotPath != null) return RunShot(Load(offsetsPath), shotPath, 0);
+            if (shotFlagsPath != null) return RunShot(Load(offsetsPath), shotFlagsPath, 1);
+            if (shotPageIndex >= 0 && shotPagePath != null)
+                return RunShot(Load(offsetsPath), shotPagePath, shotPageIndex);
+            if (shotDialogKind != null) return RunDialogShot(Load(offsetsPath), shotDialogKind, shotDialogPath);
+
+            return RunUi(offsetsPath);
+        }
+
+        private static int RunUi(string offsetsPath)
+        {
+            bool created;
+            using (Mutex mutex = new Mutex(true, MutexName, out created))
+            {
+                if (!created)
+                {
+                    Report("já está aberto");
+                    return 0;
+                }
+
+                Catalog catalog = Load(offsetsPath);
+                Application app = new Application();
+                app.ShutdownMode = ShutdownMode.OnMainWindowClose;
+
+                MainWindow window = new MainWindow(catalog);
+                app.MainWindow = window;
+                return app.Run(window);
+            }
+        }
+
+        private static Catalog Load(string offsetsPath)
+        {
+            try
+            {
+                return Catalog.Load(offsetsPath);
+            }
+            catch (Exception ex)
+            {
+                Report("catálogo: " + ex.Message);
+                return Catalog.Empty();
+            }
+        }
+
+        private static int RunFps(long fps)
+        {
+            if (fps < 15 || fps > int.MaxValue)
+            {
+                Report("fps fora da faixa (15 ou mais)");
+                return 1;
+            }
+
+            Catalog catalog = Load(null);
+            AppState state = new AppState(catalog, Settings.Load());
+            state.LoadSaved();
+
+            ApplyResult result = state.SetFrameCap((int)fps);
+            if (result == null)
+            {
+                Report("fps " + fps + ": nada para gravar");
+                return 1;
+            }
+
+            for (int i = 0; i < result.Errors.Count; i++) Report("erro " + result.Errors[i]);
+            Report("fps " + fps + " -> " + result.Files + " arquivo(s)");
+            Report("memoria: " + state.MemoryApplied + "/" + state.MemoryTotal +
+                   " em " + (state.MemoryRunning ? "cliente aberto" : "cliente fechado"));
+            return result.Ok ? 0 : 1;
+        }
+
+        private static int RunApply(string path)
+        {
+            if (!File.Exists(path))
+            {
+                Report("arquivo não encontrado: " + path);
+                return 1;
+            }
+
+            string text = File.ReadAllText(path);
+            List<string> errors;
+            List<FlagSeed> flags = Library.ParseFlags(text, out errors);
+            for (int i = 0; i < errors.Count; i++) Report("aviso " + errors[i]);
+
+            if (flags.Count == 0)
+            {
+                Report("nenhuma flag reconhecida");
+                return 1;
+            }
+
+            JObj payload = new JObj();
+            for (int i = 0; i < flags.Count; i++)
+            {
+                if (!flags[i].Enabled) continue;
+
+                FlagInfo info = new FlagInfo
+                {
+                    Name = flags[i].Name,
+                    Offset = 0,
+                    Type = flags[i].Type
+                };
+                payload[flags[i].Name] = info.Value(flags[i].Value, flags[i].Type);
+            }
+
+            ApplyResult result = ClientSettings.Apply(payload);
+            for (int i = 0; i < result.Written.Count; i++) Report("gravado " + result.Written[i]);
+            for (int i = 0; i < result.Errors.Count; i++) Report("erro " + result.Errors[i]);
+            Report("aplicado " + payload.Count + " flags em " + result.Files + " arquivo(s)");
+            return result.Ok ? 0 : 1;
+        }
+
+        private static int RunRestore()
+        {
+            List<string> errors;
+            List<string> restored = ClientSettings.RestoreLatest(out errors);
+            for (int i = 0; i < restored.Count; i++) Report("restaurado " + restored[i]);
+            for (int i = 0; i < errors.Count; i++) Report("erro " + errors[i]);
+            Report("restore: " + restored.Count + " arquivo(s)");
+            return errors.Count == 0 ? 0 : 1;
+        }
+
+        private static int RunList(Catalog catalog, string needle)
+        {
+            int shown = 0;
+            for (int i = 0; i < catalog.Flags.Count; i++)
+            {
+                FlagInfo info = catalog.Flags[i];
+                if (needle.Length > 0 &&
+                    info.Name.IndexOf(needle, StringComparison.OrdinalIgnoreCase) < 0)
+                    continue;
+
+                Console.WriteLine(info.Name + "\t" + info.OffsetHex + "\t" + info.TypeLabel);
+                shown++;
+                if (shown >= 200) break;
+            }
+            Console.WriteLine(shown + " de " + catalog.Flags.Count);
+            return 0;
+        }
+
+        private static int RunGet(string needle, string offsetsPath)
+        {
+            Catalog catalog = Load(offsetsPath);
+            AppState state = new AppState(catalog, Settings.Load());
+            state.LoadSaved();
+
+            string bareNeedle = MemoryEngine.StripPrefix(needle);
+            FlagEntry entry = null;
+            for (int i = 0; i < state.Loaded.Count; i++)
+            {
+                if (string.Equals(state.Loaded[i].Name, needle, StringComparison.Ordinal) ||
+                    string.Equals(MemoryEngine.StripPrefix(state.Loaded[i].Name), bareNeedle,
+                        StringComparison.Ordinal))
+                {
+                    entry = state.Loaded[i];
+                    break;
+                }
+            }
+
+            if (entry == null)
+            {
+                Report("flag nao esta no conjunto: " + needle);
+                return 1;
+            }
+
+            if (!entry.Include)
+                entry = new FlagEntry(entry.Info, entry.Value, entry.Type, entry.Origin);
+
+            string value;
+            string error;
+            if (!MemoryEngine.TryRead(entry, out value, out error))
+            {
+                Report("get " + entry.Name + ": " + error);
+                return 1;
+            }
+
+            Report(entry.Name + " = " + value);
+            return 0;
+        }
+
+        private static int RunScan(string offsetsPath)
+        {
+            Catalog catalog = Load(offsetsPath);
+            AppState state = new AppState(catalog, Settings.Load());
+            int loaded = state.LoadSaved();
+            Report("flags salvas: " + loaded);
+
+            MemoryScanReport report = MemoryEngine.Scan(state.Loaded);
+            if (!report.Ok)
+            {
+                Report("scan: " + report.Error);
+                return 1;
+            }
+
+            Report("fonte: " + report.Source);
+            Report("build: " + report.Version);
+            Report("resolvidas: " + report.Found + "/" + report.Wanted +
+                   " (cache " + report.Cached + ")");
+
+            for (int i = 0; i < report.MissingNames.Count; i++)
+                Report("ausente: " + report.MissingNames[i]);
+            if (report.Missing > report.MissingNames.Count)
+                Report("ausentes: +" + (report.Missing - report.MissingNames.Count));
+
+            return report.Found > 0 ? 0 : 1;
+        }
+
+        private static int RunInject(string offsetsPath)
+        {
+            Catalog catalog = Load(offsetsPath);
+            AppState state = new AppState(catalog, Settings.Load());
+            int loaded = state.LoadSaved();
+            Report("flags salvas: " + loaded);
+
+            MemoryReport report = MemoryEngine.Apply(state.Loaded, true);
+            Report("clientes: " + report.Clients);
+            Report("aplicadas: " + report.Applied + "/" + report.Total);
+            Report("ausentes: " + report.Missing + ", falharam: " + report.Failed +
+                   ", ignoradas: " + report.Skipped);
+
+            for (int i = 0; i < report.Messages.Count; i++)
+                Report("aviso: " + report.Messages[i]);
+            for (int i = 0; i < report.MissingNames.Count; i++)
+                Report("ausente: " + report.MissingNames[i]);
+
+            return report.Applied > 0 ? 0 : 1;
+        }
+
+        private static int RunShot(Catalog catalog, string path, int page)
+        {
+            Application app = new Application();
+            app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+
+            MainWindow window = new MainWindow(catalog, true);
+            window.ShowPage(page);
+            window.WindowStartupLocation = WindowStartupLocation.Manual;
+            window.Left = -20000;
+            window.Top = 0;
+            window.ShowInTaskbar = false;
+            window.Show();
+            window.UpdateLayout();
+            window.Dispatcher.Invoke(new Action(delegate { }), DispatcherPriority.ApplicationIdle);
+
+            // Give the 500 ms watcher one or two ticks so the shot shows the
+            // memory counters instead of the pre-injection placeholder.
+            Pump(window.Dispatcher, TimeSpan.FromMilliseconds(1200));
+
+            int width = (int)Math.Ceiling(window.ActualWidth);
+            int height = (int)Math.Ceiling(window.ActualHeight);
+            if (width <= 0 || height <= 0)
+            {
+                width = (int)window.Width;
+                height = (int)window.Height;
+            }
+
+            RenderTargetBitmap bitmap = new RenderTargetBitmap(Math.Max(width, 1), Math.Max(height, 1),
+                96, 96, PixelFormats.Pbgra32);
+            bitmap.Render(window);
+
+            PngBitmapEncoder encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(bitmap));
+            using (FileStream stream = File.Create(path))
+                encoder.Save(stream);
+
+            window.Close();
+            app.Shutdown();
+
+            Report("shot " + path + " " + width + "x" + height);
+            return 0;
+        }
+
+        // Pumps the dispatcher for a short while without blocking the WPF timers.
+        private static void Pump(Dispatcher dispatcher, TimeSpan duration)
+        {
+            DispatcherFrame frame = new DispatcherFrame();
+            DispatcherTimer timer = new DispatcherTimer(DispatcherPriority.Background, dispatcher);
+            timer.Interval = duration;
+            timer.Tick += delegate
+            {
+                timer.Stop();
+                frame.Continue = false;
+            };
+            timer.Start();
+            Dispatcher.PushFrame(frame);
+        }
+
+        private static int RunDialogShot(Catalog catalog, string kind, string path)
+        {
+            Application app = new Application();
+            app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+
+            Window dialog;
+            string key = (kind ?? string.Empty).ToLowerInvariant();
+
+            if (key == "add") dialog = new AddFlagDialog(catalog);
+            else if (key == "import")
+                dialog = new ImportWindow(new AppState(catalog, new Settings()), string.Empty, null);
+            else if (key == "preset") dialog = new TextPromptDialog("Salvar preset", "nome do preset", string.Empty);
+            else
+            {
+                Report("dialogo desconhecido: " + kind);
+                return 2;
+            }
+
+            dialog.WindowStartupLocation = WindowStartupLocation.Manual;
+            dialog.Left = -20000;
+            dialog.Top = 0;
+            dialog.ShowInTaskbar = false;
+            dialog.Show();
+            dialog.UpdateLayout();
+            dialog.Dispatcher.Invoke(new Action(delegate { }), DispatcherPriority.ApplicationIdle);
+
+            int width = (int)Math.Ceiling(dialog.ActualWidth);
+            int height = (int)Math.Ceiling(dialog.ActualHeight);
+            if (width <= 0 || height <= 0)
+            {
+                width = (int)dialog.Width;
+                height = (int)dialog.Height;
+            }
+
+            RenderTargetBitmap bitmap = new RenderTargetBitmap(Math.Max(width, 1), Math.Max(height, 1),
+                96, 96, PixelFormats.Pbgra32);
+            bitmap.Render(dialog);
+
+            PngBitmapEncoder encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(bitmap));
+            using (FileStream stream = File.Create(path))
+                encoder.Save(stream);
+
+            dialog.Close();
+            app.Shutdown();
+
+            Report("shot " + path + " " + width + "x" + height);
+            return 0;
+        }
+
+        private static int RunSelftest(string offsetsPath)
+        {
+            LogToFile = false;
+
+            int checks = 0;
+            int failures = 0;
+
+            Action<bool, string> check = delegate (bool ok, string label)
+            {
+                checks++;
+                if (!ok) failures++;
+                Report((ok ? "PASS  " : "FAIL  ") + label);
+            };
+
+            Catalog catalog = Load(offsetsPath);
+            check(catalog.Flags.Count == 15305, "catálogo com " + catalog.Flags.Count + " flags");
+            check(catalog.Source.Length > 0, "fonte " + catalog.Source);
+
+            bool sorted = true;
+            long smallest = long.MaxValue;
+            int toggles = 0, numbers = 0, texts = 0;
+
+            for (int i = 0; i < catalog.Flags.Count; i++)
+            {
+                FlagInfo info = catalog.Flags[i];
+                if (i > 0 && string.CompareOrdinal(catalog.Flags[i - 1].Name, info.Name) > 0)
+                    sorted = false;
+                if (info.Offset < smallest) smallest = info.Offset;
+
+                if (info.Type == FlagType.Number) numbers++;
+                else if (info.Type == FlagType.Text) texts++;
+                else toggles++;
+            }
+
+            check(sorted, "ordenado por nome");
+            check(smallest > 0, "todo offset é positivo");
+            check(toggles + numbers + texts == catalog.Flags.Count,
+                "tipos: " + toggles + " bool, " + numbers + " int, " + texts + " string");
+
+            FlagInfo fps = catalog.Find("TaskSchedulerTargetFps");
+            check(fps != null, "TaskSchedulerTargetFps no catálogo");
+            check(fps != null && fps.OffsetHex == "0x81715B0",
+                "offset " + (fps == null ? "?" : fps.OffsetHex));
+
+            FlagInfo probe = fps ?? new FlagInfo { Name = "probe", Offset = 1, Type = FlagType.Number };
+            check(probe.Value("240") is long && (long)probe.Value("240") == 240, "valor 240 -> int");
+            check(probe.Value("texto") is string, "valor texto -> string");
+            check(probe.Value("") is long, "valor vazio -> default do tipo");
+
+            FlagInfo toggle = new FlagInfo { Name = "toggle", Offset = 1, Type = FlagType.Toggle };
+            check(toggle.Value("TRUE") is bool && (bool)toggle.Value("TRUE"), "valor TRUE -> bool");
+            check(toggle.Value("1") is bool && (bool)toggle.Value("1"), "valor 1 -> bool");
+            check(toggle.Value("false") is bool && !(bool)toggle.Value("false"), "valor false -> bool");
+
+            FlagInfo text = new FlagInfo { Name = "text", Offset = 1, Type = FlagType.Text };
+            check(text.Value("240") is string, "tipo String mantém 240 como texto");
+
+            JObj map = new JObj();
+            map["A"] = true;
+            map["B"] = (long)7;
+            map["C"] = "esc \" q";
+            JObj nested = new JObj();
+            nested["inner"] = (long)1;
+            map["D"] = nested;
+
+            JObj back = Json.ParseObject(Json.Write(map, true));
+            check(back.Count == 4, "json round trip: chaves");
+            check(back["A"] is bool && (bool)back["A"], "json round trip: bool");
+            check(back["C"] as string == "esc \" q", "json round trip: texto escapado");
+            check(back["D"] is JObj && ((JObj)back["D"])["inner"] is long, "json round trip: aninhado");
+
+            JObj existing = new JObj();
+            existing["Keep"] = (long)1;
+            existing["Owned"] = (long)2;
+
+            JObj payload = new JObj();
+            payload["Owned"] = (long)9;
+            payload["Fresh"] = true;
+
+            JObj merged = ClientSettings.Merge(existing, payload);
+            check(merged.Count == 3, "merge mantém chaves existentes");
+            check((long)merged["Keep"] == 1, "merge preserva valor não tocado");
+            check((long)merged["Owned"] == 9, "merge sobrescreve a chave marcada");
+
+            check(Catalog.GuessType("DFIntTaskSchedulerTargetFps") == FlagType.Number, "tipo int pelo sufixo");
+            check(Catalog.GuessType("FFlagDebugSomething") == FlagType.Toggle, "tipo bool por padrão");
+            check(Catalog.GuessType("SomethingUrl") == FlagType.Text, "tipo string pelo sufixo");
+
+            List<string> errors;
+            List<KeyValuePair<string, string>> lines =
+                Library.ParseImport("A=1\nB=true\n# comentário\nC=texto", out errors);
+            check(lines.Count == 3 && errors.Count == 0, "importa linhas Nome=valor");
+
+            List<KeyValuePair<string, string>> fromJson =
+                Library.ParseImport("{\"A\":1,\"B\":false}", out errors);
+            check(fromJson.Count == 2 && errors.Count == 0, "importa JSON plano");
+
+            List<KeyValuePair<string, string>> fromSet =
+                Library.ParseImport("{\"flags\":[{\"name\":\"A\",\"value\":2}]}", out errors);
+            check(fromSet.Count == 1 && fromSet[0].Key == "A", "importa conjunto {flags:[...]}");
+
+            List<KeyValuePair<string, string>> broken =
+                Library.ParseImport("sem valor\nD=2", out errors);
+            check(broken.Count == 1 && errors.Count == 1, "importa e reporta linha torta");
+
+            // BR Strap export: one object per flag, type and enabled included.
+            List<FlagSeed> strap = Library.ParseFlags(
+                "{\"name\":\"TextureTotalBudgetCount\",\"value\":\"0\",\"type\":\"int\",\"enabled\":true}",
+                out errors);
+            check(strap.Count == 1 && strap[0].Name == "TextureTotalBudgetCount" &&
+                  strap[0].Type == FlagType.Number && strap[0].Enabled,
+                "importa objeto BR Strap com tipo");
+
+            List<FlagSeed> strapList = Library.ParseFlags(
+                "{\"flags\":[{\"name\":\"A\",\"value\":\"true\",\"type\":\"bool\",\"enabled\":false}," +
+                "{\"name\":\"B\",\"value\":\"texto\",\"type\":\"string\"}]}", out errors);
+            check(strapList.Count == 2 && strapList[0].Type == FlagType.Toggle &&
+                  !strapList[0].Enabled && strapList[1].Type == FlagType.Text,
+                "importa lista com tipos e enabled");
+
+            List<FlagSeed> arrayOnly = Library.ParseFlags(
+                "[{\"name\":\"A\",\"value\":1},{\"name\":\"B\",\"value\":2}]", out errors);
+            check(arrayOnly.Count == 2, "importa array puro de flags");
+
+            check(Library.SafeName("meu/preset:*") == "meu_preset__", "nome de preset saneado");
+
+            List<ClientTarget> targets = ClientSettings.Discover();
+            check(targets.Count > 0, "alvos: " + targets.Count + " ClientAppSettings");
+            check(RobloxClient.Installs().Count > 0, "instalação do Roblox encontrada");
+            check(RobloxClient.Newest() != null, "versão mais nova resolvida");
+            check(VersionCatalog.CompareVersions("0.749.0.1", "0.748.0.9") > 0,
+                "versões: comparação numérica");
+            check(RobloxClient.NormalizeVersion("abc") == "version-abc",
+                "versões: prefixo normalizado");
+            check(RobloxClient.BareVersion("version-abc") == "abc",
+                "versões: prefixo removido");
+            check(RobloxClient.IsValidVersion("a6be0dc9d0dd480e"),
+                "versões: GUID válido");
+            check(!RobloxClient.IsValidVersion("version-xyz"),
+                "versões: GUID inválido rejeitado");
+
+            check(MemoryEngine.StripPrefix("DFIntTaskSchedulerTargetFps") ==
+                  "TaskSchedulerTargetFps", "memoria: prefixo removido");
+            check(MemoryEngine.KindFor("FFlagDebug", FlagType.Toggle) == MemKind.Bool,
+                "memoria: FFlag -> bool");
+            check(MemoryEngine.KindFor("DFIntCap", FlagType.Number) == MemKind.Int,
+                "memoria: DFInt -> int");
+            check(MemoryEngine.KindFor("FDoubleThing", FlagType.Number) == MemKind.Double,
+                "memoria: FDouble -> double");
+
+            string canonical;
+            string error;
+            MemoryEngine.TryCanonical(MemKind.Bool, "1", out canonical, out error);
+            check(canonical == "true", "memoria: bool 1 -> true");
+            MemoryEngine.TryCanonical(MemKind.Int, "240", out canonical, out error);
+            check(canonical == "240", "memoria: int 240");
+            byte[] packed = MemoryEngine.ToBytes(MemKind.Int, "240");
+            check(MemoryEngine.FromBytes(MemKind.Int, packed) == "240", "memoria: bytes int");
+
+            PeImage selfPe = new PeImage(
+                System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName);
+            check(selfPe.Find(".text") != null && selfPe.Sections.Count >= 2,
+                "memoria: PE .text + " + selfPe.Sections.Count + " secoes");
+
+            Report(failures == 0
+                ? "SELFTEST OK  " + checks + " checks"
+                : "SELFTEST FAILED  " + failures + "/" + checks);
+
+            return failures == 0 ? 0 : 1;
+        }
+
+        private static void Report(string line)
+        {
+            Console.WriteLine(line);
+            if (!LogToFile) return;
+            try
+            {
+                ClientSettings.EnsureFolders();
+                File.AppendAllText(Path.Combine(ClientSettings.AppDir, "brstrap.log"),
+                    DateTime.Now.ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture) +
+                    " " + line + Environment.NewLine, new UTF8Encoding(false));
+            }
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+        }
+    }
+}

@@ -1,0 +1,17 @@
+# Build output
+dist/
+bin/
+obj/
+
+# Local preview screenshots
+shots/
+
+# Editor / development backups
+*.bak
+*.bak-*
+*.tmp
+
+# Logs and Windows clutter
+*.log
+Thumbs.db
+desktop.ini

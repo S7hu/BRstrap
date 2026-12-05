@@ -1,0 +1,131 @@
+# BR Strap
+
+Injetor de FastFlags para Roblox no Windows. Sem patching de memoria: escreve as flags
+em `ClientAppSettings.json`, que o cliente le na inicializacao.
+
+- **15305 flags** no catalogo, vindas de `offsets.json` — nada e inventado.
+- Voce cola os codigos que quiser (`Nome=valor`, uma por linha, ou JSON) e manda aplicar.
+- Merge: as chaves que ja existem no arquivo ficam, so as suas sao sobrescritas.
+- Backup automatico antes de cada gravacao, com manifesto, e restauracao em um clique.
+- Sem protocolo sequestrado, sem troca de `RobloxPlayerLauncher`. O app so abre o Roblox.
+- Interface escura: fundo `#050506`, texto `#F2F3F5`. A barra de acoes usa azul no **Aplicar no Roblox** e azul-escuro nas acoes destrutivas.
+
+## Como usar
+
+1. Abre o **BR Strap** e vai em **FastFlags**.
+2. Adiciona o que voce quer, de duas maneiras:
+   - **Nova FastFlag** — nome, valor e tipo (String / Int / Bool) e **Adicionar**.
+     O tipo manda no arquivo: Int vira numero, Bool vira true/false, String fica texto.
+   - **Importar** — abre a janela de importacao: carrega um `.json`/`.txt` ou cola um bloco inteiro:
+     ```
+     TaskSchedulerTargetFps=240
+     FFlagDebugDisplayFPS=true
+     ```
+     ou o JSON dos straps:
+     ```json
+     {"name":"TextureTotalBudgetCount","value":"0","type":"int","enabled":true}
+     ```
+     Lista, `{ "flags": [...] }` e array puro tambem entram. **Exportar** grava a lista.
+     O catalogo completo (`offsets.json`, 15305 flags) continua embutido no exe.
+3. Marca/desmarca **ativo** na linha. Desmarcada nao entra no apply, mas continua salva.
+4. **Aplicar no Roblox**. Grava em todos os alvos encontrados:
+   - `%LOCALAPPDATA%\Roblox\ClientSettings\ClientAppSettings.json` (+ `.txt`)
+   - `%LOCALAPPDATA%\Roblox\Versions\version-*\ClientSettings\ClientAppSettings.json` (+ `.txt`)
+   - `%LOCALAPPDATA%\Bloxstrap\ClientSettings\ClientAppSettings.json` (+ `.txt`), se existir
+5. Abre o Roblox. A flag vale a partir da proxima inicializacao do cliente.
+
+**Restaurar backup** volta todos os alvos para o estado anterior a ultima aplicacao.
+
+## Paginas
+
+| Pagina | O que faz |
+|---|---|
+| Hub | cartoes de status, acesso rapido, auto-reapply, framerate cap, console |
+| FastFlags | formulario de nova FastFlag, tabela ativa/nome/valor/tipo/origem, barra com aplicar/salvar/importar/exportar/selecionar/remover/excluir |
+| Presets | conjuntos nomeados salvos em disco, carregar e apagar |
+| Customizacao | cor dos botoes, cor secundaria, imagem de fundo e escurecimento |
+| Logs | busca, filtro por nivel, exportar e acompanhar ao vivo |
+| Configuracoes | caminhos dos alvos, backups, catalogo, versao |
+
+## Auto-reapply
+
+Ligado por padrao, verifica a cada 2 s se o `ClientAppSettings.json` voltou ao estado
+antigo (o cliente reescreve o arquivo ao sair, em algumas instalacoes). Se voltou,
+reaplica o conjunto sem duplicar backup. Desliga no toggle do Hub.
+Quando a injecao na memoria termina, um aviso no canto confirma quantas flags entraram
+e em quais clientes; ele some sozinho.
+
+## Framerate cap
+
+Campo numerico + botoes 60 / 144 / 240 / 360 / Max. **Definir** grava
+`TaskSchedulerTargetFps` no conjunto e reaplica. `0` desliga: a chave deixa de ser
+escrita (as que ja estao no arquivo ficam ate um restore). `Max` grava `999999`
+(sem limite pratico); qualquer valor a partir de 15 e aceito.
+Se voce adicionar `TaskSchedulerTargetFps` a mao na lista de flags, a sua vence o campo.
+
+## Onde ficam os dados
+
+```
+%LOCALAPPDATA%\BRStrap\
+  flags.json        conjunto carregado
+  settings.json     auto-reapply, framerate cap, tema e fundo
+  backdrop.*        imagem de fundo escolhida
+  presets\*.json    conjuntos nomeados
+  backups\<data>\   copia + manifesto de cada aplicacao
+  brstrap.log       log de eventos
+```
+
+## Build
+
+Requer .NET Framework 4.x (o `csc.exe` que vem no Windows serve).
+
+```bat
+build.cmd
+```
+
+Sai `dist\BRStrap.exe`. O catalogo (`offsets.json`), o icone e a logo vao embutidos no exe.
+
+Para regerar `app.ico` e as artes a partir da imagem original:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\make-icon.ps1
+```
+
+Sai `app.ico` (16 a 256, DIB 32 bits), `assets\logo.png` (wordmark inteira, fundo
+transparente) e `assets\mark.png` (so o "BR", para a barra superior e o icone).
+
+## Instalar
+
+```powershell
+powershell -ExecutionPolicy Bypass -File install.ps1
+```
+
+Copia para `%LOCALAPPDATA%\Programs\BRStrap`, cria atalho no menu Iniciar.
+`-Desktop` cria tambem o atalho na area de trabalho.
+
+Desinstalar:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File uninstall.ps1          # remove o app
+powershell -ExecutionPolicy Bypass -File uninstall.ps1 -Purge   # remove app + dados + backups
+```
+
+## CLI
+
+```
+BRStrap.exe                     abre a interface
+BRStrap.exe --apply <arquivo>   aplica um .json/.txt sem abrir a janela
+BRStrap.exe --restore           restaura o ultimo backup
+BRStrap.exe --list <termo>      busca no catalogo e imprime nome + offset
+BRStrap.exe --fps 240           grava o framerate cap e reaplica
+BRStrap.exe --selftest          checagens internas (48)
+BRStrap.exe --offsets <path>    usa outro catalogo
+```
+
+## Notas
+
+- Os offsets do catalogo sao RVA de um build especifico do `RobloxPlayerBeta.dll`.
+  O cliente resolve FastFlag **por nome**, entao o nome e o que importa na injecao;
+  o numero e informativo e pode nao bater com o build instalado.
+- Roblox e protegido por Byfron/Hyperion. Este app nao toca na memoria do processo.
+- Se o cliente estiver aberto durante a aplicacao, feche e abra de novo para valer.

@@ -1,0 +1,365 @@
+// Where flags land and how they get there: merge, backup, restore, watchdog.
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
+
+namespace BRStrap.Core
+{
+    public sealed class ClientTarget
+    {
+        public string Path;
+        public string Label;
+        public string Owner;
+    }
+
+    public sealed class ApplyResult
+    {
+        public int Files;
+        public int Entries;
+        public string BackupFolder = string.Empty;
+        public readonly List<string> Written = new List<string>();
+        public readonly List<string> Errors = new List<string>();
+
+        public bool Ok { get { return Errors.Count == 0; } }
+    }
+
+    public static class ClientSettings
+    {
+        private static readonly object Gate = new object();
+        private static readonly Dictionary<string, string> Stamps =
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        private static JObj _lastPayload;
+
+        public static string LocalAppData
+        {
+            get { return Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData); }
+        }
+
+        public static string RobloxRoot { get { return Path.Combine(LocalAppData, "Roblox"); } }
+        public static string BloxstrapRoot { get { return Path.Combine(LocalAppData, "Bloxstrap"); } }
+
+        public static string AppDir { get { return Path.Combine(LocalAppData, "BRStrap"); } }
+        public static string BackupDir { get { return Path.Combine(AppDir, "backups"); } }
+        public static string PresetDir { get { return Path.Combine(AppDir, "presets"); } }
+        public static string SetPath { get { return Path.Combine(AppDir, "flags.json"); } }
+        public static string SettingsPath { get { return Path.Combine(AppDir, "settings.json"); } }
+
+        public static void EnsureFolders()
+        {
+            if (!Directory.Exists(AppDir)) Directory.CreateDirectory(AppDir);
+            if (!Directory.Exists(BackupDir)) Directory.CreateDirectory(BackupDir);
+            if (!Directory.Exists(PresetDir)) Directory.CreateDirectory(PresetDir);
+        }
+
+        public static List<ClientTarget> Discover()
+        {
+            List<ClientTarget> list = new List<ClientTarget>();
+
+            AddPair(list, Path.Combine(RobloxRoot, "ClientSettings"), "Roblox (shared)", "roblox-shared");
+
+            string versions = Path.Combine(RobloxRoot, "Versions");
+            if (Directory.Exists(versions))
+            {
+                string[] dirs = Directory.GetDirectories(versions, "version-*");
+                Array.Sort(dirs, StringComparer.OrdinalIgnoreCase);
+                for (int i = 0; i < dirs.Length; i++)
+                {
+                    string settings = Path.Combine(dirs[i], "ClientSettings");
+                    if (!Directory.Exists(settings)) continue;
+                    AddPair(list, settings, "Roblox " + Path.GetFileName(dirs[i]),
+                        "roblox-" + Path.GetFileName(dirs[i]));
+                }
+            }
+
+            AddPair(list, Path.Combine(BloxstrapRoot, "ClientSettings"), "Bloxstrap", "bloxstrap");
+
+            return list;
+        }
+
+        private static void AddPair(List<ClientTarget> list, string folder, string label, string owner)
+        {
+            if (!Directory.Exists(folder)) return;
+
+            list.Add(new ClientTarget
+            {
+                Path = Path.Combine(folder, "ClientAppSettings.json"),
+                Label = label,
+                Owner = owner
+            });
+
+            // Some launchers keep a .txt twin and re-apply it on launch.
+            string twin = Path.Combine(folder, "ClientAppSettings.txt");
+            if (File.Exists(twin))
+                list.Add(new ClientTarget
+                {
+                    Path = twin,
+                    Label = label + " (.txt)",
+                    Owner = owner + ".txt"
+                });
+        }
+
+        public static string Describe()
+        {
+            List<ClientTarget> list = Discover();
+            if (list.Count == 0) return "nenhum ClientSettings encontrado";
+            return list.Count + " arquivo(s) alvo";
+        }
+
+        public static ApplyResult Apply(JObj payload)
+        {
+            lock (Gate)
+            {
+                EnsureFolders();
+
+                ApplyResult result = new ApplyResult();
+                result.Entries = payload == null ? 0 : payload.Count;
+                result.BackupFolder = Path.Combine(BackupDir,
+                    DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture));
+                Directory.CreateDirectory(result.BackupFolder);
+
+                List<ClientTarget> targets = Discover();
+                if (targets.Count == 0)
+                {
+                    result.Errors.Add("nenhum ClientSettings encontrado");
+                    return result;
+                }
+
+                List<object> manifest = new List<object>();
+
+                for (int i = 0; i < targets.Count; i++)
+                {
+                    ClientTarget target = targets[i];
+                    try
+                    {
+                        string backup = Backup(target, result.BackupFolder);
+                        if (backup != null)
+                        {
+                            JObj item = new JObj();
+                            item["target"] = target.Path;
+                            item["backup"] = backup;
+                            manifest.Add(item);
+                        }
+
+                        Write(target, payload, result);
+                    }
+                    catch (Exception ex)
+                    {
+                        result.Errors.Add(target.Label + ": " + ex.Message);
+                    }
+                }
+
+                JObj root = new JObj();
+                root["created"] = DateTime.Now.ToString("o", CultureInfo.InvariantCulture);
+                root["entries"] = (long)result.Entries;
+                root["files"] = manifest;
+                File.WriteAllText(Path.Combine(result.BackupFolder, "manifest.json"),
+                    Json.Write(root, true), new UTF8Encoding(false));
+
+                _lastPayload = payload;
+                Remember(targets);
+                return result;
+            }
+        }
+
+        private static string Backup(ClientTarget target, string folder)
+        {
+            if (!File.Exists(target.Path)) return null;
+
+            string name = target.Owner.Replace('\\', '_').Replace('/', '_') + ".json";
+            File.Copy(target.Path, Path.Combine(folder, name), true);
+            return name;
+        }
+
+        public static JObj Merge(JObj existing, JObj payload)
+        {
+            JObj merged = new JObj();
+            if (existing != null)
+                foreach (KeyValuePair<string, object> pair in existing)
+                    merged[pair.Key] = pair.Value;
+            if (payload != null)
+                foreach (KeyValuePair<string, object> pair in payload)
+                    merged[pair.Key] = pair.Value;
+            return merged;
+        }
+
+        private static void Write(ClientTarget target, JObj payload, ApplyResult result)
+        {
+            JObj existing = new JObj();
+
+            if (File.Exists(target.Path))
+            {
+                string text = File.ReadAllText(target.Path);
+                if (text.Trim().Length > 0)
+                {
+                    try
+                    {
+                        existing = Json.ParseObject(text);
+                    }
+                    catch (FormatException)
+                    {
+                        // Broken file: keep a copy, then rebuild clean.
+                        string salvage = target.Path + ".broken-" +
+                            DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
+                        File.Copy(target.Path, salvage, true);
+                        result.Errors.Add(target.Label + ": JSON invalido, copia em " +
+                            Path.GetFileName(salvage));
+                        existing = new JObj();
+                    }
+                }
+            }
+
+            JObj merged = Merge(existing, payload);
+
+            string directory = Path.GetDirectoryName(target.Path);
+            if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
+                Directory.CreateDirectory(directory);
+
+            File.WriteAllText(target.Path, Json.Write(merged, true), new UTF8Encoding(false));
+            result.Files++;
+            result.Written.Add(target.Path);
+        }
+
+        private static void Remember(List<ClientTarget> targets)
+        {
+            Stamps.Clear();
+            for (int i = 0; i < targets.Count; i++)
+            {
+                try
+                {
+                    FileInfo info = new FileInfo(targets[i].Path);
+                    if (info.Exists) Stamps[targets[i].Path] = info.LastWriteTimeUtc.Ticks + ":" + info.Length;
+                }
+                catch (IOException)
+                {
+                }
+            }
+        }
+
+        public static bool NeedsReapply(out string reason)
+        {
+            lock (Gate)
+            {
+                reason = null;
+                if (_lastPayload == null) return false;
+
+                List<ClientTarget> targets = Discover();
+                for (int i = 0; i < targets.Count; i++)
+                {
+                    string stamp;
+                    try
+                    {
+                        FileInfo info = new FileInfo(targets[i].Path);
+                        if (!info.Exists)
+                        {
+                            reason = "arquivo sumiu: " + targets[i].Label;
+                            return true;
+                        }
+                        stamp = info.LastWriteTimeUtc.Ticks + ":" + info.Length;
+                    }
+                    catch (IOException)
+                    {
+                        continue;
+                    }
+
+                    string known;
+                    if (!Stamps.TryGetValue(targets[i].Path, out known) || known != stamp)
+                    {
+                        reason = "alterado: " + targets[i].Label;
+                        return true;
+                    }
+                }
+                return false;
+            }
+        }
+
+        public static ApplyResult Reapply()
+        {
+            lock (Gate)
+            {
+                if (_lastPayload == null) return new ApplyResult();
+                return Apply(_lastPayload);
+            }
+        }
+
+        public static List<string> RestoreLatest(out List<string> errors)
+        {
+            errors = new List<string>();
+            List<string> restored = new List<string>();
+
+            if (!Directory.Exists(BackupDir))
+            {
+                errors.Add("nenhuma pasta de backup");
+                return restored;
+            }
+
+            string[] folders = Directory.GetDirectories(BackupDir);
+            if (folders.Length == 0)
+            {
+                errors.Add("nenhum backup gravado");
+                return restored;
+            }
+
+            Array.Sort(folders, StringComparer.OrdinalIgnoreCase);
+            string newest = folders[folders.Length - 1];
+            string manifestPath = Path.Combine(newest, "manifest.json");
+            if (!File.Exists(manifestPath))
+            {
+                errors.Add("backup mais novo sem manifest");
+                return restored;
+            }
+
+            JObj manifest;
+            try
+            {
+                manifest = Json.ParseObject(File.ReadAllText(manifestPath));
+            }
+            catch (FormatException ex)
+            {
+                errors.Add("manifest ilegivel: " + ex.Message);
+                return restored;
+            }
+
+            List<object> files = manifest["files"] as List<object>;
+            if (files == null)
+            {
+                errors.Add("manifest sem lista de arquivos");
+                return restored;
+            }
+
+            for (int i = 0; i < files.Count; i++)
+            {
+                JObj item = files[i] as JObj;
+                if (item == null) continue;
+
+                string target = item["target"] as string;
+                string backup = item["backup"] as string;
+                if (target == null || backup == null) continue;
+
+                string source = Path.Combine(newest, backup);
+                if (!File.Exists(source))
+                {
+                    errors.Add("faltou " + backup);
+                    continue;
+                }
+
+                try
+                {
+                    string directory = Path.GetDirectoryName(target);
+                    if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
+                        Directory.CreateDirectory(directory);
+                    File.Copy(source, target, true);
+                    restored.Add(target);
+                }
+                catch (Exception ex)
+                {
+                    errors.Add(target + ": " + ex.Message);
+                }
+            }
+
+            Stamps.Clear();
+            return restored;
+        }
+    }
+}

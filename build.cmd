@@ -1,0 +1,60 @@
+@echo off
+setlocal
+cd /d "%~dp0"
+
+set CSC=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe
+set WPF=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\WPF
+set SYS=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319
+
+if not exist "%CSC%" (
+    echo [x] csc.exe not found - .NET Framework 4.x is required.
+    exit /b 1
+)
+
+if not exist offsets.json (
+    echo [x] offsets.json missing - drop the current offsets file next to build.cmd
+    exit /b 1
+)
+
+if not exist app.ico (
+    echo [*] generating app.ico
+    powershell -NoProfile -ExecutionPolicy Bypass -File tools\make-icon.ps1
+    if errorlevel 1 (
+        echo [x] icon generation failed
+        exit /b 1
+    )
+)
+
+if not exist dist mkdir dist
+
+set SOURCES=AssemblyInfo.cs AppIcon.cs Program.cs Core\Json.cs Core\Catalog.cs Core\Library.cs Core\ClientSettings.cs Core\RobloxClient.cs Core\VersionCatalog.cs Core\MemoryInjection.cs Core\AppState.cs UI\Palette.cs UI\Dialogs.cs UI\ImportWindow.cs UI\DashboardView.cs UI\FlagsView.cs UI\PresetsView.cs UI\CustomizationView.cs UI\SettingsView.cs UI\LogsView.cs UI\MainWindow.cs
+
+echo [*] building BRStrap.exe
+"%CSC%" /nologo /target:winexe /platform:x64 /optimize+ /warn:4 ^
+  /out:dist\BRStrap.exe ^
+  /win32icon:app.ico ^
+  /win32manifest:app.manifest ^
+  /resource:offsets.json ^
+  /resource:app.ico ^
+  /resource:assets\logo.png ^
+  /resource:assets\mark.png ^
+  /r:"%WPF%\PresentationFramework.dll" ^
+  /r:"%WPF%\PresentationCore.dll" ^
+  /r:"%WPF%\WindowsBase.dll" ^
+  /r:"%SYS%\System.Xaml.dll" ^
+  /r:System.dll /r:System.Core.dll ^
+  %SOURCES%
+
+if errorlevel 1 (
+    echo [x] build failed
+    exit /b 1
+)
+
+echo [*] selftest
+dist\BRStrap.exe --selftest
+if errorlevel 1 (
+    echo [x] selftest failed
+    exit /b 1
+)
+
+echo [*] done - dist\BRStrap.exe

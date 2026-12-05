@@ -1,0 +1,443 @@
+// Settings, the saved flag set, presets, and the import/export text formats.
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
+
+namespace BRStrap.Core
+{
+    public sealed class Settings
+    {
+        public int FrameCap = 0;
+        public bool AutoReapply = true;
+        public int IntervalSeconds = 2;
+        public bool AutoApplyOnLaunch = true;
+
+        // Appearance: empty strings mean the built-in palette.
+        public string AccentColor = string.Empty;
+        public string SecondaryColor = string.Empty;
+        public string BackgroundImage = string.Empty;
+        public int BackgroundDim = 45;
+
+        // Full version-<hash> folder the user picked on the settings page.
+        // Empty means "use the newest installed build".
+        public string PreferredVersion = string.Empty;
+
+        public static Settings Load()
+        {
+            Settings settings = new Settings();
+            try
+            {
+                if (!File.Exists(ClientSettings.SettingsPath)) return settings;
+
+                JObj root = Json.ParseObject(File.ReadAllText(ClientSettings.SettingsPath));
+
+                object cap = root["frameCap"];
+                if (cap is long)
+                {
+                    long value = (long)cap;
+                    if (value >= 0 && value <= int.MaxValue) settings.FrameCap = (int)value;
+                }
+
+                if (root["autoReapply"] is bool) settings.AutoReapply = (bool)root["autoReapply"];
+                if (root["autoApplyOnLaunch"] is bool)
+                    settings.AutoApplyOnLaunch = (bool)root["autoApplyOnLaunch"];
+
+                string preferred = root["preferredVersion"] as string;
+                if (!string.IsNullOrEmpty(preferred)) settings.PreferredVersion = preferred.Trim();
+
+                settings.AccentColor = ReadColor(root["accentColor"]);
+                settings.SecondaryColor = ReadColor(root["secondaryColor"]);
+
+                string background = root["backgroundImage"] as string;
+                if (!string.IsNullOrEmpty(background)) settings.BackgroundImage = background.Trim();
+
+                object dim = root["backgroundDim"];
+                if (dim is long)
+                {
+                    long value = (long)dim;
+                    if (value >= 0 && value <= 90) settings.BackgroundDim = (int)value;
+                }
+
+                object interval = root["intervalSeconds"];
+                if (interval is long)
+                {
+                    long value = (long)interval;
+                    if (value >= 1 && value <= 60) settings.IntervalSeconds = (int)value;
+                }
+            }
+            catch (FormatException)
+            {
+                // Corrupt settings fall back to defaults; never blocks the app.
+            }
+            catch (IOException)
+            {
+            }
+            return settings;
+        }
+
+        public void Save()
+        {
+            ClientSettings.EnsureFolders();
+
+            JObj root = new JObj();
+            root["frameCap"] = (long)FrameCap;
+            root["autoReapply"] = AutoReapply;
+            root["intervalSeconds"] = (long)IntervalSeconds;
+            root["autoApplyOnLaunch"] = AutoApplyOnLaunch;
+            root["preferredVersion"] = PreferredVersion ?? string.Empty;
+            root["accentColor"] = AccentColor ?? string.Empty;
+            root["secondaryColor"] = SecondaryColor ?? string.Empty;
+            root["backgroundImage"] = BackgroundImage ?? string.Empty;
+            root["backgroundDim"] = (long)BackgroundDim;
+
+            File.WriteAllText(ClientSettings.SettingsPath, Json.Write(root, true),
+                new UTF8Encoding(false));
+        }
+
+        // Only #RRGGBB reaches the theme; anything else falls back to default.
+        private static string ReadColor(object value)
+        {
+            string text = value as string;
+            if (string.IsNullOrEmpty(text)) return string.Empty;
+
+            text = text.Trim();
+            if (text.StartsWith("#", StringComparison.Ordinal)) text = text.Substring(1);
+            if (text.Length != 6) return string.Empty;
+
+            for (int i = 0; i < text.Length; i++)
+                if (!Uri.IsHexDigit(text[i])) return string.Empty;
+
+            return "#" + text.ToUpperInvariant();
+        }
+    }
+
+    // One flag on its way in or out of a file. Name is the key Roblox reads;
+    // Type decides whether the value lands as bool, number, or string.
+    public sealed class FlagSeed
+    {
+        public string Name;
+        public string Value;
+        public FlagType Type;
+        public bool Enabled = true;
+        public string Origin = "import";
+
+        public FlagSeed()
+        {
+        }
+
+        public FlagSeed(string name, string value, FlagType type, bool enabled, string origin)
+        {
+            Name = name;
+            Value = value ?? string.Empty;
+            Type = type;
+            Enabled = enabled;
+            Origin = origin;
+        }
+    }
+
+    public static class Library
+    {
+        // Accepts every shape the strap family writes:
+        //   { "flags": [ {name,value,type,enabled}, ... ] }
+        //   [ {name,value,type,enabled}, ... ]
+        //   { "name": "...", "value": "...", "type": "int" }
+        //   { "FlagName": value, ... }
+        // and plain text "FlagName=value" lines.
+        public static List<FlagSeed> ParseFlags(string text, out List<string> errors)
+        {
+            errors = new List<string>();
+            List<FlagSeed> list = new List<FlagSeed>();
+
+            if (text == null) return list;
+            text = text.Trim();
+            if (text.Length == 0) return list;
+
+            if (text.StartsWith("{", StringComparison.Ordinal) ||
+                text.StartsWith("[", StringComparison.Ordinal))
+            {
+                try
+                {
+                    object root = Json.Parse(text);
+                    ReadNode(root, list, errors);
+                }
+                catch (FormatException ex)
+                {
+                    errors.Add("JSON invalido: " + ex.Message);
+                }
+                return list;
+            }
+
+            string[] lines = text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+            for (int i = 0; i < lines.Length; i++)
+            {
+                string line = lines[i].Trim();
+                if (line.Length == 0 || line.StartsWith("#", StringComparison.Ordinal)) continue;
+
+                int split = line.IndexOf('=');
+                if (split < 0) split = line.IndexOf(':');
+                if (split <= 0)
+                {
+                    errors.Add("linha " + (i + 1) + " sem valor");
+                    continue;
+                }
+
+                string name = line.Substring(0, split).Trim().Trim('"', '\'');
+                string value = line.Substring(split + 1).Trim().Trim('"', '\'');
+                if (name.Length == 0)
+                {
+                    errors.Add("linha " + (i + 1) + " sem nome");
+                    continue;
+                }
+
+                list.Add(new FlagSeed(name, value, Catalog.ParseType(null, name, value), true, "import"));
+            }
+
+            return list;
+        }
+
+        // Older call sites want name/value pairs; types come back inferred.
+        public static List<KeyValuePair<string, string>> ParseImport(string text, out List<string> errors)
+        {
+            List<FlagSeed> seeds = ParseFlags(text, out errors);
+            List<KeyValuePair<string, string>> list = new List<KeyValuePair<string, string>>();
+            for (int i = 0; i < seeds.Count; i++)
+                list.Add(new KeyValuePair<string, string>(seeds[i].Name, seeds[i].Value));
+            return list;
+        }
+
+        private static void ReadNode(object node, List<FlagSeed> list, List<string> errors)
+        {
+            JObj obj = node as JObj;
+            if (obj != null)
+            {
+                object flags = obj["flags"];
+                if (flags == null) flags = obj["fastflags"];
+                if (flags == null) flags = obj["entries"];
+
+                List<object> array = flags as List<object>;
+                if (array != null)
+                {
+                    for (int i = 0; i < array.Count; i++)
+                        ReadItem(array[i], list, errors, i);
+                    return;
+                }
+
+                if (IsSingleFlag(obj))
+                {
+                    ReadItem(obj, list, errors, 0);
+                    return;
+                }
+
+                // Flat map: {"FlagName": value, ...}
+                foreach (KeyValuePair<string, object> pair in obj)
+                {
+                    if (pair.Value is JObj || pair.Value is List<object>) continue;
+                    if (IsMetaKey(pair.Key)) continue;
+
+                    string value = ValueText(pair.Value);
+                    list.Add(new FlagSeed(pair.Key, value,
+                        Catalog.ParseType(null, pair.Key, value), true, "import"));
+                }
+                return;
+            }
+
+            List<object> items = node as List<object>;
+            if (items != null)
+            {
+                for (int i = 0; i < items.Count; i++)
+                    ReadItem(items[i], list, errors, i);
+                return;
+            }
+
+            errors.Add("JSON sem lista de flags");
+        }
+
+        private static bool IsSingleFlag(JObj obj)
+        {
+            return obj.Has("name") &&
+                   (obj.Has("value") || obj.Has("val") || obj.Has("valor"));
+        }
+
+        private static void ReadItem(object node, List<FlagSeed> list, List<string> errors, int index)
+        {
+            JObj item = node as JObj;
+            if (item == null)
+            {
+                errors.Add("item " + (index + 1) + " nao e objeto");
+                return;
+            }
+
+            string name = FirstString(item, "name", "flag", "key", "nome");
+            if (string.IsNullOrEmpty(name))
+            {
+                errors.Add("item " + (index + 1) + " sem nome");
+                return;
+            }
+
+            object raw = First(item, "value", "val", "valor");
+            string value = ValueText(raw);
+            string typeLabel = FirstString(item, "type", "tipo");
+            bool enabled = FirstBool(item, true, "enabled", "active", "ativo");
+            string origin = FirstString(item, "origin", "origem");
+            if (string.IsNullOrEmpty(origin)) origin = "import";
+
+            list.Add(new FlagSeed(name.Trim(), value,
+                Catalog.ParseType(typeLabel, name, value), enabled, origin));
+        }
+
+        private static bool IsMetaKey(string key)
+        {
+            string lower = (key ?? string.Empty).ToLowerInvariant();
+            return lower == "version" || lower == "name" || lower == "profile" ||
+                   lower == "profiles" || lower == "type" || lower == "enabled" ||
+                   lower == "value" || lower == "origin";
+        }
+
+        private static object First(JObj obj, params string[] keys)
+        {
+            for (int i = 0; i < keys.Length; i++)
+            {
+                object value = obj[keys[i]];
+                if (value != null) return value;
+            }
+            return null;
+        }
+
+        private static string FirstString(JObj obj, params string[] keys)
+        {
+            for (int i = 0; i < keys.Length; i++)
+            {
+                string text = obj[keys[i]] as string;
+                if (!string.IsNullOrEmpty(text)) return text;
+            }
+            return null;
+        }
+
+        private static bool FirstBool(JObj obj, bool fallback, params string[] keys)
+        {
+            for (int i = 0; i < keys.Length; i++)
+            {
+                object value = obj[keys[i]];
+                if (value is bool) return (bool)value;
+                if (value is string)
+                {
+                    string text = ((string)value).Trim().ToLowerInvariant();
+                    if (text == "true" || text == "1") return true;
+                    if (text == "false" || text == "0") return false;
+                }
+            }
+            return fallback;
+        }
+
+        public static List<FlagSeed> LoadSetDetailed(string path)
+        {
+            List<FlagSeed> list = new List<FlagSeed>();
+            if (!File.Exists(path)) return list;
+
+            try
+            {
+                object root = Json.Parse(File.ReadAllText(path));
+                ReadNode(root, list, new List<string>());
+            }
+            catch (FormatException)
+            {
+                return list;
+            }
+            catch (IOException)
+            {
+                return list;
+            }
+            return list;
+        }
+
+        public static List<KeyValuePair<string, string>> LoadSet(string path)
+        {
+            List<FlagSeed> seeds = LoadSetDetailed(path);
+            List<KeyValuePair<string, string>> list = new List<KeyValuePair<string, string>>();
+            for (int i = 0; i < seeds.Count; i++)
+                list.Add(new KeyValuePair<string, string>(seeds[i].Name, seeds[i].Value));
+            return list;
+        }
+
+        public static void SaveSet(string path, IEnumerable<KeyValuePair<string, string>> entries)
+        {
+            List<FlagSeed> seeds = new List<FlagSeed>();
+            foreach (KeyValuePair<string, string> pair in entries)
+            {
+                seeds.Add(new FlagSeed(pair.Key, pair.Value,
+                    Catalog.ParseType(null, pair.Key, pair.Value), true, "set"));
+            }
+            SaveSetDetailed(path, seeds);
+        }
+
+        public static void SaveSetDetailed(string path, IEnumerable<FlagSeed> entries)
+        {
+            ClientSettings.EnsureFolders();
+
+            List<object> flags = new List<object>();
+            foreach (FlagSeed seed in entries)
+            {
+                JObj item = new JObj();
+                item["name"] = seed.Name;
+                item["value"] = seed.Value ?? string.Empty;
+                item["type"] = Catalog.TypeName(seed.Type);
+                item["enabled"] = seed.Enabled;
+                item["origin"] = seed.Origin ?? "custom";
+                flags.Add(item);
+            }
+
+            JObj root = new JObj();
+            root["version"] = (long)1;
+            root["flags"] = flags;
+
+            File.WriteAllText(path, Json.Write(root, true), new UTF8Encoding(false));
+        }
+
+        public static string[] Presets()
+        {
+            if (!Directory.Exists(ClientSettings.PresetDir)) return new string[0];
+
+            string[] files = Directory.GetFiles(ClientSettings.PresetDir, "*.json");
+            List<string> names = new List<string>();
+            for (int i = 0; i < files.Length; i++)
+                names.Add(Path.GetFileNameWithoutExtension(files[i]));
+
+            names.Sort(StringComparer.OrdinalIgnoreCase);
+            return names.ToArray();
+        }
+
+        public static string PresetPath(string name)
+        {
+            return Path.Combine(ClientSettings.PresetDir, SafeName(name) + ".json");
+        }
+
+        public static string SafeName(string name)
+        {
+            StringBuilder builder = new StringBuilder();
+            char[] invalid = Path.GetInvalidFileNameChars();
+
+            for (int i = 0; i < name.Length; i++)
+            {
+                char c = name[i];
+                bool bad = false;
+                for (int j = 0; j < invalid.Length; j++)
+                    if (invalid[j] == c) { bad = true; break; }
+                builder.Append(bad ? '_' : c);
+            }
+
+            string clean = builder.ToString().Trim();
+            return clean.Length == 0 ? "preset" : clean;
+        }
+
+        public static string ValueText(object value)
+        {
+            if (value == null) return string.Empty;
+            if (value is bool) return ((bool)value) ? "true" : "false";
+            if (value is double)
+                return ((double)value).ToString("R", CultureInfo.InvariantCulture);
+            return Convert.ToString(value, CultureInfo.InvariantCulture);
+        }
+    }
+}

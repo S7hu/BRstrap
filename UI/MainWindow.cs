@@ -1,0 +1,689 @@
+// Shell: brand bar, grouped horizontal navigation, page host, the watchdog tick.
+using System;
+using System.Globalization;
+using System.Text;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Media.Effects;
+using System.Windows.Media.Imaging;
+using System.Windows.Shapes;
+using System.Windows.Threading;
+using BRStrap.Core;
+
+namespace BRStrap.UI
+{
+    public sealed class MainWindow : Window
+    {
+        private const string IconHome = "M3 11 L12 3 L21 11 L21 21 L14 21 L14 14 L10 14 L10 21 L3 21 Z";
+        private const string IconFlags = "M6 3 L18 3 L18 21 L12 17 L6 21 Z";
+        private const string IconPresets = "M4 5 H20 V8 H4 Z M4 10.5 H20 V13.5 H4 Z M4 16 H14 V19 H4 Z";
+        private const string IconSettings = "M4 6 H20 V8 H4 Z M4 16 H20 V18 H4 Z M9 4 V10 H11 V4 Z M14 14 V20 H16 V14 Z";
+        private const string IconLogs = "M5 4 H19 V6 H5 Z M5 9 H19 V11 H5 Z M5 14 H19 V16 H5 Z M5 19 H14 V21 H5 Z";
+        private const string IconCustomization =
+            "M12 3 C6.5 3 2 6.9 2 12 C2 17.1 6.5 21 12 21 C13.4 21 14.2 20.1 14.2 19 " +
+            "C14.2 18.4 14 17.9 13.7 17.5 C13.4 17.1 13.3 16.7 13.3 16.2 " +
+            "C13.3 15.1 14.2 14.3 15.3 14.3 L17 14.3 C19.8 14.3 22 12.1 22 9.3 " +
+            "C22 5.8 17.5 3 12 3 Z " +
+            "M6.5 12.5 C5.7 12.5 5 11.8 5 11 C5 10.2 5.7 9.5 6.5 9.5 " +
+            "C7.3 9.5 8 10.2 8 11 C8 11.8 7.3 12.5 6.5 12.5 Z " +
+            "M9.5 8 C8.7 8 8 7.3 8 6.5 C8 5.7 8.7 5 9.5 5 C10.3 5 11 5.7 11 6.5 " +
+            "C11 7.3 10.3 8 9.5 8 Z " +
+            "M14.5 8 C13.7 8 13 7.3 13 6.5 C13 5.7 13.7 5 14.5 5 C15.3 5 16 5.7 16 6.5 " +
+            "C16 7.3 15.3 8 14.5 8 Z " +
+            "M17.5 12.5 C16.7 12.5 16 11.8 16 11 C16 10.2 16.7 9.5 17.5 9.5 " +
+            "C18.3 9.5 19 10.2 19 11 C19 11.8 18.3 12.5 17.5 12.5 Z";
+
+        private readonly AppState _state;
+        private readonly DashboardView _dashboard;
+        private readonly FlagsView _flags;
+        private readonly PresetsView _presets;
+        private readonly CustomizationView _customization;
+        private readonly SettingsView _settings;
+        private readonly LogsView _logs;
+        private readonly Grid _host;
+        private readonly bool _preview;
+
+        private readonly Button[] _nav;
+        private readonly Path[] _glyphs;
+        private readonly TextBlock[] _navLabels;
+        private DispatcherTimer _timer;
+
+        private Grid _backdrop;
+        private Image _backdropImage;
+        private Border _backdropShade;
+
+        private TextBlock _statusText;
+        private Border _statusDot;
+        private TextBlock _clock;
+        private Border _toast;
+        private TextBlock _toastEyebrow;
+        private TextBlock _toastHeadline;
+        private TextBlock _toastSub;
+        private DispatcherTimer _toastTimer;
+
+        public MainWindow(Catalog catalog)
+            : this(catalog, false)
+        {
+        }
+
+        // Preview mode is used by --shot*: it loads the same data but never
+        // starts the watchdog, so a screenshot cannot touch the live client.
+        public MainWindow(Catalog catalog, bool preview)
+        {
+            _preview = preview;
+            _state = new AppState(catalog, Settings.Load(), !preview);
+            Palette.InstallScrollbars();
+            Palette.ApplyAccent(_state.Settings.AccentColor);
+            Palette.ApplySecondary(_state.Settings.SecondaryColor);
+
+            Title = "BR Strap " + AppIcon.Version;
+            Width = 1180;
+            Height = 790;
+            MinWidth = 1000;
+            MinHeight = 640;
+            Background = Palette.Back;
+            Foreground = Palette.Text;
+            FontFamily = Palette.Ui;
+            WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            Icon = AppIcon.Window();
+
+            _dashboard = new DashboardView(_state, Show, delegate { Show(1); });
+            _flags = new FlagsView(_state);
+            _presets = new PresetsView(_state);
+            _customization = new CustomizationView(_state, ApplyBackdrop);
+            _settings = new SettingsView(_state);
+            _logs = new LogsView(_state);
+
+            _host = new Grid();
+            _host.Children.Add(_dashboard);
+            _host.Children.Add(_flags);
+            _host.Children.Add(_presets);
+            _host.Children.Add(_customization);
+            _host.Children.Add(_logs);
+            _host.Children.Add(_settings);
+
+            _nav = new Button[6];
+            _glyphs = new Path[6];
+            _navLabels = new TextBlock[6];
+
+            Grid root = new Grid();
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+
+            _backdrop = BuildBackdrop();
+            Grid.SetRowSpan(_backdrop, 3);
+            root.Children.Add(_backdrop);
+
+            root.Children.Add(BuildTopBar());
+
+            UIElement nav = BuildNav();
+            Grid.SetRow(nav, 1);
+            root.Children.Add(nav);
+
+            Grid.SetRow(_host, 2);
+            root.Children.Add(_host);
+
+            _toast = BuildToast();
+            Grid.SetRowSpan(_toast, 3);
+            Panel.SetZIndex(_toast, 100);
+            root.Children.Add(_toast);
+
+            Content = root;
+            ApplyBackdrop();
+
+            _toastTimer = new DispatcherTimer();
+            _toastTimer.Interval = TimeSpan.FromSeconds(5.5);
+            _toastTimer.Tick += delegate
+            {
+                _toastTimer.Stop();
+                HideToast();
+            };
+
+            _state.Changed += delegate
+            {
+                _dashboard.Refresh();
+                _flags.Refresh();
+            };
+
+            _state.LogAdded += delegate { _dashboard.Refresh(); };
+            _state.MemoryInjected += ShowInjectionToast;
+
+            if (!_preview)
+            {
+                _timer = new DispatcherTimer();
+                _timer.Interval = TimeSpan.FromMilliseconds(500);
+                int tick = 0;
+                _timer.Tick += delegate
+                {
+                    _state.AutoTick();
+                    tick++;
+                    if ((tick % 4) == 0)
+                    {
+                        _dashboard.Refresh();
+                        RefreshChrome();
+                    }
+                };
+                _timer.Start();
+            }
+
+            _state.Log("INFO", "BR Strap " + AppIcon.Version + " iniciado");
+
+            int bools = 0, ints = 0, texts = 0;
+            for (int i = 0; i < catalog.Flags.Count; i++)
+            {
+                if (catalog.Flags[i].Type == FlagType.Toggle) bools++;
+                else if (catalog.Flags[i].Type == FlagType.Number) ints++;
+                else texts++;
+            }
+
+            _state.Log("INFO", "catálogo: " + catalog.Flags.Count + " flags · " + bools +
+                " bool, " + ints + " int, " + texts + " string (" + catalog.Source + ")");
+
+            ClientInstall install = RobloxClient.Newest();
+            if (install == null)
+                _state.Log("WARN", "Roblox: nenhuma instalação encontrada");
+            else
+                _state.Log("INFO", "Roblox: " + install.Version + " · " + install.Exe);
+
+            int running = RobloxClient.Running();
+            _state.Log("INFO", "Roblox: " + (running > 0
+                ? running + " processo(s) rodando" : "fechado"));
+            _state.Log("INFO", "arquivos: " + ClientSettings.Describe());
+            _state.Log("INFO", "configurações: framecap " + _state.Settings.FrameCap +
+                " · auto-reapply " + (_state.Settings.AutoReapply ? "ligado" : "desligado") +
+                " (" + _state.Settings.IntervalSeconds + " s) · ao abrir " +
+                (_state.Settings.AutoApplyOnLaunch ? "ligado" : "desligado"));
+
+            int restored = _state.LoadSaved();
+            if (restored > 0)
+                _state.Log("OK", "conjunto: " + restored + " flags carregadas de " + ClientSettings.SetPath);
+            else
+                _state.Log("INFO", "conjunto: vazio (" + ClientSettings.SetPath + ")");
+
+            Show(0);
+            RefreshChrome();
+
+            Closed += delegate
+            {
+                if (_timer != null) _timer.Stop();
+                if (!_preview) _state.Save();
+                RobloxClient.ReleaseSingleton();
+            };
+        }
+
+        private UIElement BuildTopBar()
+        {
+            Border top = new Border();
+            top.Background = Palette.Back;
+            top.BorderBrush = Palette.Line;
+            top.BorderThickness = new Thickness(0, 0, 0, 1);
+            top.Padding = new Thickness(20, 10, 20, 10);
+
+            Grid line = new Grid();
+            line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            Grid brand = new Grid();
+            brand.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            brand.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+            Border mark = new Border();
+            mark.Width = 32;
+            mark.Height = 32;
+            mark.CornerRadius = new CornerRadius(7);
+            mark.Background = Palette.AccentDim;
+            mark.BorderBrush = Palette.Line;
+            mark.BorderThickness = new Thickness(1);
+            mark.VerticalAlignment = VerticalAlignment.Center;
+
+            Image logo = new Image();
+            logo.Source = AppIcon.Mark();
+            logo.Width = 17;
+            logo.Height = 17;
+            logo.Stretch = Stretch.Uniform;
+            logo.SnapsToDevicePixels = true;
+            RenderOptions.SetBitmapScalingMode(logo, BitmapScalingMode.HighQuality);
+            mark.Child = logo;
+            brand.Children.Add(mark);
+
+            StackPanel words = new StackPanel();
+            words.Margin = new Thickness(10, 0, 0, 0);
+            words.VerticalAlignment = VerticalAlignment.Center;
+            words.Children.Add(Palette.Label("BR Strap", 14, Palette.Text, FontWeights.Bold));
+            TextBlock sub = Palette.Label("RANKINGS", 8.5, Palette.ToolbarPrimary, FontWeights.SemiBold);
+            sub.Margin = new Thickness(0, 1, 0, 0);
+            words.Children.Add(sub);
+            Grid.SetColumn(words, 1);
+            brand.Children.Add(words);
+            line.Children.Add(brand);
+
+            StackPanel right = new StackPanel();
+            right.Orientation = Orientation.Horizontal;
+            right.HorizontalAlignment = HorizontalAlignment.Right;
+            right.VerticalAlignment = VerticalAlignment.Center;
+
+            _clock = Palette.Label(NowText(), 10, Palette.Muted, FontWeights.Normal);
+            _clock.Margin = new Thickness(0, 0, 14, 0);
+            right.Children.Add(_clock);
+
+            Border version = new Border();
+            version.Background = Palette.PanelAlt;
+            version.BorderBrush = Palette.Line;
+            version.BorderThickness = new Thickness(1);
+            version.CornerRadius = new CornerRadius(4);
+            version.Padding = new Thickness(8, 3, 8, 3);
+            version.Child = Palette.MonoLabel("v" + AppIcon.Version, 9.5, Palette.Muted);
+            right.Children.Add(version);
+
+            Grid.SetColumn(right, 1);
+            line.Children.Add(right);
+
+            top.Child = line;
+            return top;
+        }
+
+        // ---------- backdrop ----------
+
+        private Grid BuildBackdrop()
+        {
+            _backdropImage = new Image();
+            _backdropImage.Stretch = Stretch.UniformToFill;
+            _backdropImage.HorizontalAlignment = HorizontalAlignment.Stretch;
+            _backdropImage.VerticalAlignment = VerticalAlignment.Stretch;
+            RenderOptions.SetBitmapScalingMode(_backdropImage, BitmapScalingMode.HighQuality);
+
+            _backdropShade = new Border();
+            _backdropShade.Background = new SolidColorBrush(Color.FromArgb(115, 5, 5, 6));
+
+            Grid grid = new Grid();
+            grid.Children.Add(_backdropImage);
+            grid.Children.Add(_backdropShade);
+            grid.Visibility = Visibility.Collapsed;
+            return grid;
+        }
+
+        private void ApplyBackdrop()
+        {
+            if (_backdrop == null) return;
+
+            BitmapSource image = Palette.LoadImage(_state.Settings.BackgroundImage);
+            if (image == null)
+            {
+                _backdropImage.Source = null;
+                _backdrop.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            _backdropImage.Source = image;
+
+            int dim = _state.Settings.BackgroundDim;
+            if (dim < 0) dim = 0;
+            if (dim > 90) dim = 90;
+            _backdropShade.Background = new SolidColorBrush(
+                Color.FromArgb((byte)(dim * 255 / 100), 5, 5, 6));
+            _backdrop.Visibility = Visibility.Visible;
+        }
+
+        private UIElement BuildNav()
+        {
+            Border nav = new Border();
+            nav.Background = Palette.Panel;
+            nav.BorderBrush = Palette.Line;
+            nav.BorderThickness = new Thickness(0, 0, 0, 1);
+            nav.Padding = new Thickness(20, 8, 20, 8);
+
+            Grid line = new Grid();
+            line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            StackPanel groups = new StackPanel();
+            groups.Orientation = Orientation.Horizontal;
+            groups.Children.Add(NavGroup("VISÃO GERAL",
+                new string[] { IconHome },
+                new string[] { "Início" },
+                new int[] { 0 }));
+            groups.Children.Add(NavGroup("CONFIGURAR",
+                new string[] { IconFlags, IconPresets, IconCustomization },
+                new string[] { "FastFlags", "Presets", "Customização" },
+                new int[] { 1, 2, 3 }));
+            groups.Children.Add(NavGroup("FERRAMENTAS",
+                new string[] { IconLogs, IconSettings },
+                new string[] { "Logs", "Configurações" },
+                new int[] { 4, 5 }));
+            line.Children.Add(groups);
+
+            StackPanel status = new StackPanel();
+            status.Orientation = Orientation.Horizontal;
+            status.VerticalAlignment = VerticalAlignment.Bottom;
+            status.Margin = new Thickness(0, 0, 0, 7);
+
+            _statusDot = Palette.Dot(Palette.Accent, 7);
+            _statusDot.Margin = new Thickness(0, 0, 7, 0);
+            status.Children.Add(_statusDot);
+
+            _statusText = Palette.Label("verificando", 10.5, Palette.Text, FontWeights.Normal);
+            status.Children.Add(_statusText);
+
+            Grid.SetColumn(status, 1);
+            line.Children.Add(status);
+
+            nav.Child = line;
+            return nav;
+        }
+
+        private UIElement NavGroup(string title, string[] icons, string[] labels, int[] pages)
+        {
+            StackPanel group = new StackPanel();
+            group.Margin = new Thickness(0, 0, 20, 0);
+
+            TextBlock caption = Palette.Label(title, 8.5, Palette.Muted, FontWeights.SemiBold);
+            caption.Margin = new Thickness(2, 0, 0, 4);
+            group.Children.Add(caption);
+
+            StackPanel row = new StackPanel();
+            row.Orientation = Orientation.Horizontal;
+            for (int i = 0; i < labels.Length; i++)
+                row.Children.Add(Nav(icons[i], labels[i], pages[i]));
+            group.Children.Add(row);
+
+            return group;
+        }
+
+        private Button Nav(string icon, string text, int index)
+        {
+            Path glyph = Palette.Icon(icon, 15, Palette.Muted);
+            glyph.Margin = new Thickness(0, 0, 7, 0);
+
+            TextBlock label = Palette.Label(text, 12, Palette.Muted, FontWeights.Normal);
+
+            StackPanel content = new StackPanel();
+            content.Orientation = Orientation.Horizontal;
+            content.VerticalAlignment = VerticalAlignment.Center;
+            content.Children.Add(glyph);
+            content.Children.Add(label);
+
+            Button button = new Button();
+            button.Content = content;
+            button.Height = 34;
+            button.Margin = new Thickness(0, 0, 4, 0);
+            button.Padding = new Thickness(12, 0, 12, 0);
+            button.Background = Brushes.Transparent;
+            button.BorderThickness = new Thickness(0);
+            button.Cursor = System.Windows.Input.Cursors.Hand;
+            button.ToolTip = text;
+            button.Template = NavTemplate();
+            button.Click += delegate { Show(index); };
+
+            _nav[index] = button;
+            _glyphs[index] = glyph;
+            _navLabels[index] = label;
+            return button;
+        }
+
+        private static ControlTemplate NavTemplate()
+        {
+            FrameworkElementFactory border = new FrameworkElementFactory(typeof(Border));
+            border.Name = "shell";
+            border.SetValue(Border.CornerRadiusProperty, new CornerRadius(6));
+            border.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Border.BackgroundProperty));
+
+            FrameworkElementFactory content = new FrameworkElementFactory(typeof(ContentPresenter));
+            content.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+            content.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+            content.SetValue(FrameworkElement.MarginProperty,
+                new TemplateBindingExtension(Control.PaddingProperty));
+            border.AppendChild(content);
+
+            ControlTemplate template = new ControlTemplate(typeof(Button));
+            template.VisualTree = border;
+
+            Trigger hover = new Trigger();
+            hover.Property = UIElement.IsMouseOverProperty;
+            hover.Value = true;
+            hover.Setters.Add(new Setter(Border.BackgroundProperty, Palette.PanelAlt, "shell"));
+            template.Triggers.Add(hover);
+
+            return template;
+        }
+
+        private static string NowText()
+        {
+            string[] days = new string[]
+                { "dom", "seg", "ter", "qua", "qui", "sex", "sáb" };
+            string[] months = new string[]
+                { "jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez" };
+
+            DateTime now = DateTime.Now;
+            return days[(int)now.DayOfWeek] + ", " + now.Day.ToString("00", CultureInfo.InvariantCulture) +
+                   " " + months[now.Month - 1] + " · " +
+                   now.ToString("HH:mm", CultureInfo.InvariantCulture);
+        }
+
+        private void RefreshChrome()
+        {
+            int running = RobloxClient.Running();
+            ClientInstall install = RobloxClient.Newest();
+
+            if (install == null)
+            {
+                _statusText.Text = "Roblox não instalado";
+                _statusText.Foreground = Palette.Bad;
+                _statusDot.Background = Palette.Bad;
+            }
+            else if (running > 0)
+            {
+                _statusText.Text = "Roblox rodando";
+                _statusText.Foreground = Palette.Text;
+                _statusDot.Background = Palette.ToolbarPrimary;
+            }
+            else
+            {
+                _statusText.Text = "Roblox parado";
+                _statusText.Foreground = Palette.Text;
+                _statusDot.Background = Palette.Muted;
+            }
+
+            _clock.Text = NowText();
+        }
+
+        // ---------- injection toast ----------
+
+        private Border BuildToast()
+        {
+            Border shell = new Border();
+            shell.Background = Palette.Panel;
+            shell.BorderBrush = Palette.Good;
+            shell.BorderThickness = new Thickness(1);
+            shell.CornerRadius = new CornerRadius(10);
+            shell.Padding = new Thickness(14, 12, 14, 12);
+            shell.Margin = new Thickness(0, 0, 24, 24);
+            shell.HorizontalAlignment = HorizontalAlignment.Right;
+            shell.VerticalAlignment = VerticalAlignment.Bottom;
+            shell.MaxWidth = 430;
+            shell.Visibility = Visibility.Collapsed;
+            shell.Effect = new DropShadowEffect
+            {
+                Color = Colors.Black,
+                BlurRadius = 24,
+                ShadowDepth = 4,
+                Opacity = 0.55
+            };
+
+            Grid line = new Grid();
+            line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            Border icon = new Border();
+            icon.Width = 32;
+            icon.Height = 32;
+            icon.CornerRadius = new CornerRadius(8);
+            icon.Background = Palette.GoodDim;
+            icon.VerticalAlignment = VerticalAlignment.Top;
+            icon.Margin = new Thickness(0, 1, 11, 0);
+
+            TextBlock tick = Palette.Label("✓", 15, Palette.Good, FontWeights.Bold);
+            tick.HorizontalAlignment = HorizontalAlignment.Center;
+            tick.VerticalAlignment = VerticalAlignment.Center;
+            icon.Child = tick;
+            line.Children.Add(icon);
+
+            StackPanel words = new StackPanel();
+            _toastEyebrow = Palette.Label("INJEÇÃO CONCLUÍDA", 9.5, Palette.Good, FontWeights.SemiBold);
+            words.Children.Add(_toastEyebrow);
+
+            _toastHeadline = Palette.Label("0 flags injetadas na memória", 15, Palette.Text, FontWeights.Bold);
+            _toastHeadline.Margin = new Thickness(0, 2, 0, 0);
+            words.Children.Add(_toastHeadline);
+
+            _toastSub = Palette.Label(string.Empty, 10.5, Palette.Muted, FontWeights.Normal);
+            _toastSub.Margin = new Thickness(0, 3, 0, 0);
+            _toastSub.TextWrapping = TextWrapping.Wrap;
+            words.Children.Add(_toastSub);
+
+            Grid.SetColumn(words, 1);
+            line.Children.Add(words);
+
+            TextBlock close = Palette.Label("✕", 11.5, Palette.Muted, FontWeights.Normal);
+            close.Cursor = Cursors.Hand;
+            close.Margin = new Thickness(12, 0, 0, 0);
+            close.VerticalAlignment = VerticalAlignment.Top;
+            close.ToolTip = "fechar";
+            close.MouseLeftButtonUp += delegate { HideToast(); };
+            Grid.SetColumn(close, 2);
+            line.Children.Add(close);
+
+            shell.Child = line;
+            return shell;
+        }
+
+        private void ShowInjectionToast(MemoryReport report)
+        {
+            if (_toast == null || report == null) return;
+
+            bool full = report.Failed == 0 && report.Missing == 0 &&
+                        report.Applied >= report.Total - report.Skipped;
+            Brush accent = full ? Palette.Good : Palette.Amber;
+
+            _toast.BorderBrush = accent;
+            _toastEyebrow.Text = full ? "INJEÇÃO CONCLUÍDA" : "INJEÇÃO PARCIAL";
+            _toastEyebrow.Foreground = accent;
+            _toastHeadline.Text = full
+                ? report.Applied.ToString(CultureInfo.InvariantCulture) + " flags injetadas na memória"
+                : report.Applied.ToString(CultureInfo.InvariantCulture) + " de " +
+                  report.Total.ToString(CultureInfo.InvariantCulture) + " flags injetadas na memória";
+            _toastSub.Text = ToastDetail(report, full);
+
+            _toast.BeginAnimation(UIElement.OpacityProperty, null);
+            _toast.Opacity = 0;
+            _toast.Visibility = Visibility.Visible;
+            _toast.BeginAnimation(UIElement.OpacityProperty,
+                new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(160)));
+
+            if (_toastTimer != null)
+            {
+                _toastTimer.Stop();
+                _toastTimer.Start();
+            }
+        }
+
+        private static string ToastDetail(MemoryReport report, bool full)
+        {
+            string clients = report.Clients == 1
+                ? "1 cliente"
+                : report.Clients.ToString(CultureInfo.InvariantCulture) + " clientes";
+            string pids = PidLine(report);
+            string where = clients + (pids.Length > 0 ? " · " + pids : string.Empty);
+
+            if (full)
+            {
+                string tail = report.Skipped > 0
+                    ? (report.Skipped == 1
+                        ? "1 string foi para o arquivo"
+                        : report.Skipped.ToString(CultureInfo.InvariantCulture) + " strings foram para o arquivo")
+                    : "o Roblox já está tunado";
+                return where + " · " + tail;
+            }
+
+            string detail = string.Empty;
+            if (report.Failed > 0)
+                detail = report.Failed == 1 ? "1 falhou" : report.Failed + " falharam";
+            if (report.Missing > 0)
+            {
+                if (detail.Length > 0) detail += " · ";
+                detail += report.Missing == 1 ? "1 ausente" : report.Missing + " ausentes";
+            }
+            if (report.Skipped > 0)
+            {
+                if (detail.Length > 0) detail += " · ";
+                detail += report.Skipped == 1 ? "1 ignorada" : report.Skipped + " ignoradas";
+            }
+            if (detail.Length == 0) detail = "confira o console";
+
+            return where + " · " + detail;
+        }
+
+        private static string PidLine(MemoryReport report)
+        {
+            if (report.Pids == null || report.Pids.Count == 0) return string.Empty;
+
+            StringBuilder text = new StringBuilder(report.Pids.Count == 1 ? "pid " : "pids ");
+            for (int i = 0; i < report.Pids.Count && i < 4; i++)
+            {
+                if (i > 0) text.Append(", ");
+                text.Append(report.Pids[i].ToString(CultureInfo.InvariantCulture));
+            }
+            if (report.Pids.Count > 4) text.Append("+");
+            return text.ToString();
+        }
+
+        private void HideToast()
+        {
+            if (_toast == null) return;
+            _toast.BeginAnimation(UIElement.OpacityProperty, null);
+            _toast.Visibility = Visibility.Collapsed;
+        }
+
+        private void Show(int page)
+        {
+            _dashboard.Visibility = page == 0 ? Visibility.Visible : Visibility.Collapsed;
+            _flags.Visibility = page == 1 ? Visibility.Visible : Visibility.Collapsed;
+            _presets.Visibility = page == 2 ? Visibility.Visible : Visibility.Collapsed;
+            _customization.Visibility = page == 3 ? Visibility.Visible : Visibility.Collapsed;
+            _logs.Visibility = page == 4 ? Visibility.Visible : Visibility.Collapsed;
+            _settings.Visibility = page == 5 ? Visibility.Visible : Visibility.Collapsed;
+
+            for (int i = 0; i < _nav.Length; i++)
+            {
+                bool active = i == page;
+                _nav[i].Background = active ? Palette.NavActive : Brushes.Transparent;
+                _glyphs[i].Fill = active ? Palette.ToolbarPrimary : Palette.Muted;
+                _navLabels[i].Foreground = active ? Palette.NavActiveText : Palette.Muted;
+                _navLabels[i].FontWeight = active ? FontWeights.SemiBold : FontWeights.Normal;
+            }
+
+            if (page == 0) _dashboard.Refresh();
+            if (page == 1) _flags.Refresh();
+            if (page == 2) _presets.Refresh();
+            if (page == 3) _customization.Refresh();
+            if (page == 4) _logs.Refresh();
+            if (page == 5) _settings.Refresh();
+        }
+
+        // Used by --shotflags so the build can verify the list page too.
+        public void ShowFlagsPage()
+        {
+            Show(1);
+        }
+
+        // Used by --shotpage for the remaining pages.
+        public void ShowPage(int page)
+        {
+            Show(page);
+        }
+    }
+}
