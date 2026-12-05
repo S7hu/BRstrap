@@ -43,7 +43,7 @@ em `ClientAppSettings.json`, que o cliente le na inicializacao.
 | Hub | cartoes de status, acesso rapido, auto-reapply, framerate cap, console |
 | FastFlags | formulario de nova FastFlag, tabela ativa/nome/valor/tipo/origem, barra com aplicar/salvar/importar/exportar/selecionar/remover/excluir |
 | Presets | conjuntos nomeados salvos em disco, carregar e apagar |
-| Customizacao | cor dos botoes, cor secundaria, imagem de fundo e escurecimento |
+| Customizacao | cor dos botoes com paleta HSV e hexadecimal, cor secundaria, imagem de fundo e escurecimento |
 | Logs | busca, filtro por nivel, exportar e acompanhar ao vivo |
 | Configuracoes | caminhos dos alvos, backups, catalogo, versao |
 
@@ -118,7 +118,7 @@ BRStrap.exe --apply <arquivo>   aplica um .json/.txt sem abrir a janela
 BRStrap.exe --restore           restaura o ultimo backup
 BRStrap.exe --list <termo>      busca no catalogo e imprime nome + offset
 BRStrap.exe --fps 240           grava o framerate cap e reaplica
-BRStrap.exe --selftest          checagens internas (48)
+BRStrap.exe --selftest          checagens internas (54)
 BRStrap.exe --offsets <path>    usa outro catalogo
 ```
 

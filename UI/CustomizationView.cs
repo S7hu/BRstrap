@@ -285,11 +285,43 @@ namespace BRStrap.UI
             };
             row.Children.Add(reset);
 
+            Button picker = Palette.MakeButton("Escolher cor", false);
+            picker.Padding = new Thickness(12, 5, 12, 5);
+            picker.ToolTip = "abre a paleta com todas as cores";
+            picker.Click += delegate { PickColor(accent); };
+            row.Children.Add(picker);
+
             status.Margin = new Thickness(10, 0, 0, 0);
             row.Children.Add(status);
 
             section.Children.Add(row);
             return section;
+        }
+
+        private void PickColor(bool accent)
+        {
+            Color current;
+            string text = accent ? _accentInput.Text : _secondaryInput.Text;
+            if (!Palette.TryParseColor(text, out current))
+                current = accent ? Palette.Accent.Color : Palette.ButtonSecondary.Color;
+
+            ColorPickerDialog dialog = new ColorPickerDialog(current);
+            Window owner = Window.GetWindow(this);
+            if (owner != null) dialog.Owner = owner;
+
+            if (dialog.ShowDialog() != true) return;
+
+            string hex = Palette.ColorHex(dialog.SelectedColor);
+            if (accent)
+            {
+                _accentInput.Text = hex;
+                ApplyAccent(hex);
+            }
+            else
+            {
+                _secondaryInput.Text = hex;
+                ApplySecondary(hex);
+            }
         }
 
         private void ApplyAccentFromInput()

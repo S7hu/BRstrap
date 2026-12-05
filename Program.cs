@@ -387,6 +387,8 @@ namespace BRStrap
             else if (key == "import")
                 dialog = new ImportWindow(new AppState(catalog, new Settings()), string.Empty, null);
             else if (key == "preset") dialog = new TextPromptDialog("Salvar preset", "nome do preset", string.Empty);
+            else if (key == "color")
+                dialog = new ColorPickerDialog((Color)ColorConverter.ConvertFromString("#E07A3F"));
             else
             {
                 Report("dialogo desconhecido: " + kind);
@@ -588,6 +590,17 @@ namespace BRStrap
                 System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName);
             check(selfPe.Find(".text") != null && selfPe.Sections.Count >= 2,
                 "memoria: PE .text + " + selfPe.Sections.Count + " secoes");
+
+            Color hsv = ColorPickerDialog.HsvToColor(0, 1, 1);
+            check(hsv == Color.FromRgb(255, 0, 0), "cor: HSV vermelho");
+            hsv = ColorPickerDialog.HsvToColor(180, 1, 1);
+            check(hsv == Color.FromRgb(0, 255, 255), "cor: HSV ciano");
+
+            double hue, saturation, value;
+            ColorPickerDialog.ColorToHsv(Color.FromRgb(0, 128, 255),
+                out hue, out saturation, out value);
+            check(ColorPickerDialog.HsvToColor(hue, saturation, value) ==
+                Color.FromRgb(0, 128, 255), "cor: RGB <-> HSV");
 
             // Regression: applying a colour after every page template has been
             // sealed used to freeze shared brushes and crash with
