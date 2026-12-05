@@ -6,6 +6,7 @@ using System.IO;
 using System.Text;
 using System.Threading;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -38,6 +39,7 @@ namespace BRStrap
             string shotDialogPath = null;
             string shotPagePath = null;
             int shotPageIndex = -1;
+            bool shotBottom = false;
             long? fps = null;
 
             for (int i = 0; i < args.Length; i++)
@@ -72,6 +74,7 @@ namespace BRStrap
                             shotPagePath = args[++i];
                         }
                         break;
+                    case "--shotbottom": shotBottom = true; break;
                     case "--fps":
                         long parsed;
                         if (i + 1 < args.Length && long.TryParse(args[i + 1], NumberStyles.Integer,
@@ -95,7 +98,7 @@ namespace BRStrap
             if (shotPath != null) return RunShot(Load(offsetsPath), shotPath, 0);
             if (shotFlagsPath != null) return RunShot(Load(offsetsPath), shotFlagsPath, 1);
             if (shotPageIndex >= 0 && shotPagePath != null)
-                return RunShot(Load(offsetsPath), shotPagePath, shotPageIndex);
+                return RunShot(Load(offsetsPath), shotPagePath, shotPageIndex, shotBottom);
             if (shotDialogKind != null) return RunDialogShot(Load(offsetsPath), shotDialogKind, shotDialogPath);
 
             return RunUi(offsetsPath);
@@ -317,7 +320,7 @@ namespace BRStrap
             return report.Applied > 0 ? 0 : 1;
         }
 
-        private static int RunShot(Catalog catalog, string path, int page)
+        private static int RunShot(Catalog catalog, string path, int page, bool bottom = false)
         {
             Application app = new Application();
             app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
@@ -335,6 +338,17 @@ namespace BRStrap
             // Give the 500 ms watcher one or two ticks so the shot shows the
             // memory counters instead of the pre-injection placeholder.
             Pump(window.Dispatcher, TimeSpan.FromMilliseconds(1200));
+
+            if (bottom)
+            {
+                ScrollViewer scroller = FindScroller(window);
+                if (scroller != null)
+                {
+                    scroller.ScrollToEnd();
+                    window.UpdateLayout();
+                    Pump(window.Dispatcher, TimeSpan.FromMilliseconds(250));
+                }
+            }
 
             int width = (int)Math.Ceiling(window.ActualWidth);
             int height = (int)Math.Ceiling(window.ActualHeight);
@@ -358,6 +372,27 @@ namespace BRStrap
 
             Report("shot " + path + " " + width + "x" + height);
             return 0;
+        }
+
+        // The first ScrollViewer in the tree is usually a closed ComboBox popup;
+        // the page scroller is the tallest one that can actually scroll.
+        private static ScrollViewer FindScroller(DependencyObject root)
+        {
+            ScrollViewer best = null;
+            FindScroller(root, ref best);
+            return best;
+        }
+
+        private static void FindScroller(DependencyObject node, ref ScrollViewer best)
+        {
+            ScrollViewer scroller = node as ScrollViewer;
+            if (scroller != null && scroller.ScrollableHeight > 0 &&
+                (best == null || scroller.ActualHeight > best.ActualHeight))
+                best = scroller;
+
+            int count = VisualTreeHelper.GetChildrenCount(node);
+            for (int i = 0; i < count; i++)
+                FindScroller(VisualTreeHelper.GetChild(node, i), ref best);
         }
 
         // Pumps the dispatcher for a short while without blocking the WPF timers.
@@ -532,13 +567,13 @@ namespace BRStrap
                 Library.ParseImport("sem valor\nD=2", out errors);
             check(broken.Count == 1 && errors.Count == 1, "importa e reporta linha torta");
 
-            // BR Strap export: one object per flag, type and enabled included.
+            // BRstrap export: one object per flag, type and enabled included.
             List<FlagSeed> strap = Library.ParseFlags(
                 "{\"name\":\"TextureTotalBudgetCount\",\"value\":\"0\",\"type\":\"int\",\"enabled\":true}",
                 out errors);
             check(strap.Count == 1 && strap[0].Name == "TextureTotalBudgetCount" &&
                   strap[0].Type == FlagType.Number && strap[0].Enabled,
-                "importa objeto BR Strap com tipo");
+                "importa objeto BRstrap com tipo");
 
             List<FlagSeed> strapList = Library.ParseFlags(
                 "{\"flags\":[{\"name\":\"A\",\"value\":\"true\",\"type\":\"bool\",\"enabled\":false}," +

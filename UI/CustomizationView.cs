@@ -138,7 +138,7 @@ namespace BRStrap.UI
             head.Margin = new Thickness(0, 0, 0, 14);
             head.Children.Add(Palette.Label("CUSTOMIZAÇÃO", 26, Palette.Text, FontWeights.Bold));
 
-            TextBlock sub = Palette.Label("cores dos botões e imagem de fundo do BR Strap",
+            TextBlock sub = Palette.Label("cores dos botões e imagem de fundo do BRstrap",
                 11.5, Palette.Muted, FontWeights.Normal);
             sub.Margin = new Thickness(0, 1, 0, 0);
             head.Children.Add(sub);

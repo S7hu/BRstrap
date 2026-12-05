@@ -79,7 +79,7 @@ namespace BRStrap.UI
             Palette.ApplyAccent(_state.Settings.AccentColor);
             Palette.ApplySecondary(_state.Settings.SecondaryColor);
 
-            Title = "BR Strap " + AppIcon.Version;
+            Title = "BRstrap " + AppIcon.Version;
             Width = 1180;
             Height = 790;
             MinWidth = 1000;
@@ -170,7 +170,7 @@ namespace BRStrap.UI
                 _timer.Start();
             }
 
-            _state.Log("INFO", "BR Strap " + AppIcon.Version + " iniciado");
+            _state.Log("INFO", "BRstrap " + AppIcon.Version + " iniciado");
 
             int bools = 0, ints = 0, texts = 0;
             for (int i = 0; i < catalog.Flags.Count; i++)
@@ -253,8 +253,8 @@ namespace BRStrap.UI
             StackPanel words = new StackPanel();
             words.Margin = new Thickness(10, 0, 0, 0);
             words.VerticalAlignment = VerticalAlignment.Center;
-            words.Children.Add(Palette.Label("BR Strap", 14, Palette.Text, FontWeights.Bold));
-            TextBlock sub = Palette.Label("RANKINGS", 8.5, Palette.ToolbarPrimary, FontWeights.SemiBold);
+            words.Children.Add(Palette.Label("BRstrap", 14, Palette.Text, FontWeights.Bold));
+            TextBlock sub = Palette.Label("FASTFLAGS", 8.5, Palette.ToolbarPrimary, FontWeights.SemiBold);
             sub.Margin = new Thickness(0, 1, 0, 0);
             words.Children.Add(sub);
             Grid.SetColumn(words, 1);

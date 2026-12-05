@@ -392,7 +392,7 @@ namespace BRStrap.UI
                 if (_state.Logs.Count == 0) return;
                 MessageBoxResult answer = MessageBox.Show(
                     "Limpar as logs desta sessão?\n\nO histórico e o arquivo continuam salvos na pasta.",
-                    "BR Strap", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                    "BRstrap", MessageBoxButton.YesNo, MessageBoxImage.Question);
                 if (answer != MessageBoxResult.Yes) return;
 
                 // Keep the history loaded from disk; only the live rows go.

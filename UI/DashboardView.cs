@@ -186,13 +186,8 @@ namespace BRStrap.UI
 
             StackPanel left = new StackPanel();
 
-            Image wordmark = new Image();
-            wordmark.Source = AppIcon.Logo();
-            wordmark.Height = 40;
-            wordmark.Stretch = Stretch.Uniform;
+            TextBlock wordmark = Palette.Label("BRstrap", 28, Palette.Text, FontWeights.Bold);
             wordmark.HorizontalAlignment = HorizontalAlignment.Left;
-            wordmark.SnapsToDevicePixels = true;
-            RenderOptions.SetBitmapScalingMode(wordmark, BitmapScalingMode.HighQuality);
             left.Children.Add(wordmark);
 
             TextBlock sub = Palette.Label("injetor de FFlags · central de controle", 11.5,

@@ -342,7 +342,7 @@ namespace BRStrap.UI
             else
             {
                 string source = preferredActive
-                    ? "selecionada para o BR Strap"
+                    ? "selecionada para o BRstrap"
                     : (preferredMissing
                         ? "preferida não instalada; usando a mais recente"
                         : "build mais recente");
@@ -363,7 +363,7 @@ namespace BRStrap.UI
             if (active == null)
             {
                 SetCompat("ROBLOX NÃO INSTALADO", Palette.Bad);
-                _versionHint.Text = "Instale o Roblox para o BR Strap localizar o build do cliente.";
+                _versionHint.Text = "Instale o Roblox para o BRstrap localizar o build do cliente.";
                 _versionHint.Foreground = Palette.Bad;
             }
             else if (!cacheExists)
@@ -748,7 +748,7 @@ namespace BRStrap.UI
             bool isActive = active != null && SameVersion(active.Name, choice.Guid);
 
             _versionPreview.Text = isActive
-                ? "Esta é a versão ativa no BR Strap."
+                ? "Esta é a versão ativa no BRstrap."
                 : (installed
                     ? "Pasta local encontrada; pode usar esta versão."
                     : "Ainda não instalada; o instalador será baixado da CDN.");
@@ -783,10 +783,10 @@ namespace BRStrap.UI
             _state.Settings.PreferredVersion = normalized;
             _state.Settings.Save();
             RobloxClient.SetPreferred(normalized);
-            _state.Log("OK", "versão: " + normalized + " selecionada para o BR Strap");
+            _state.Log("OK", "versão: " + normalized + " selecionada para o BRstrap");
 
             Refresh();
-            _versionStatus.Text = "BR Strap vai usar " + normalized +
+            _versionStatus.Text = "BRstrap vai usar " + normalized +
                 " ao abrir e injetar no Roblox.";
             _versionStatus.Foreground = Palette.Good;
         }
@@ -819,7 +819,7 @@ namespace BRStrap.UI
                 MessageBox.Show(
                     "Feche o Roblox antes de instalar ou trocar a versão.\n\n" +
                     "O instalador precisa gravar em %LOCALAPPDATA%\\Roblox\\Versions.",
-                    "BR Strap", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    "BRstrap", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
@@ -865,7 +865,7 @@ namespace BRStrap.UI
 
             ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
             WebClient client = new WebClient();
-            client.Headers.Add("User-Agent", "BRStrap/1.1");
+            client.Headers.Add("User-Agent", "BRstrap/1.1");
             client.DownloadProgressChanged += delegate(object sender, DownloadProgressChangedEventArgs e)
             {
                 if (_closed) return;
@@ -999,7 +999,7 @@ namespace BRStrap.UI
 
                 Refresh();
                 _versionStatus.Text = "Versão " + version +
-                    " instalada e selecionada para o BR Strap.";
+                    " instalada e selecionada para o BRstrap.";
                 _versionStatus.Foreground = Palette.Good;
             }
             else
@@ -1092,7 +1092,7 @@ namespace BRStrap.UI
             MessageBoxResult answer = MessageBox.Show(
                 "Apagar o cache de offsets?\n\nEle será recriado automaticamente na próxima injeção, " +
                 "a partir do build instalado.",
-                "BR Strap", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                "BRstrap", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (answer != MessageBoxResult.Yes) return;
 
             try
@@ -1207,18 +1207,14 @@ namespace BRStrap.UI
         {
             StackPanel body = new StackPanel();
 
-            Image wordmark = new Image();
-            wordmark.Source = AppIcon.Logo();
-            wordmark.Height = 42;
-            wordmark.Stretch = Stretch.Uniform;
+            TextBlock wordmark = Palette.Label("BRstrap", 26, Palette.Text,
+                FontWeights.Bold);
             wordmark.HorizontalAlignment = HorizontalAlignment.Left;
-            wordmark.SnapsToDevicePixels = true;
-            RenderOptions.SetBitmapScalingMode(wordmark, BitmapScalingMode.HighQuality);
             body.Children.Add(wordmark);
 
-            TextBlock name = Palette.Label("BR Strap " + AppIcon.Version, 13, Palette.Text,
+            TextBlock name = Palette.Label("versão " + AppIcon.Version, 13, Palette.Muted,
                 FontWeights.SemiBold);
-            name.Margin = new Thickness(0, 10, 0, 0);
+            name.Margin = new Thickness(0, 6, 0, 0);
             body.Children.Add(name);
 
             TextBlock line = Palette.Label("injetor de FastFlags · .NET Framework 4.8 · WPF",

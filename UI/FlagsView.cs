@@ -874,7 +874,7 @@ namespace BRStrap.UI
 
             MessageBoxResult answer = MessageBox.Show(
                 "Excluir as " + _state.Loaded.Count + " flags salvas?",
-                "BR Strap", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                "BRstrap", MessageBoxButton.YesNo, MessageBoxImage.Warning);
 
             if (answer != MessageBoxResult.Yes) return;
 

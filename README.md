@@ -1,4 +1,4 @@
-# BR Strap
+# BRstrap
 
 Injetor de FastFlags para Roblox no Windows. Sem patching de memoria: escreve as flags
 em `ClientAppSettings.json`, que o cliente le na inicializacao.
@@ -12,7 +12,7 @@ em `ClientAppSettings.json`, que o cliente le na inicializacao.
 
 ## Como usar
 
-1. Abre o **BR Strap** e vai em **FastFlags**.
+1. Abre o **BRstrap** e vai em **FastFlags**.
 2. Adiciona o que voce quer, de duas maneiras:
    - **Nova FastFlag** — nome, valor e tipo (String / Int / Bool) e **Adicionar**.
      O tipo manda no arquivo: Int vira numero, Bool vira true/false, String fica texto.

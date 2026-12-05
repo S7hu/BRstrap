@@ -259,7 +259,7 @@ namespace BRStrap.Core
             ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
 
             HttpWebRequest request = (HttpWebRequest)WebRequest.Create(url);
-            request.UserAgent = "BRStrap/1.1";
+            request.UserAgent = "BRstrap/1.1";
             request.Timeout = 15000;
             request.ReadWriteTimeout = 15000;
             request.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;

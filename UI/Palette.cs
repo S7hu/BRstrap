@@ -32,7 +32,7 @@ namespace BRStrap.UI
         public static readonly Brush GoodDim = Frozen("#12251A");
         public static readonly Brush Amber = Frozen("#E0B15C");
 
-        // Toolbar strip used by the BR Strap shell.
+        // Toolbar strip used by the BRstrap shell.
         public static readonly Brush ToolbarPanel = Frozen("#282B30");
         public static readonly SolidColorBrush ToolbarButton = Mutable("#30343A");
         public static readonly SolidColorBrush ToolbarButtonBorder = Mutable("#3B3F46");
@@ -244,7 +244,7 @@ namespace BRStrap.UI
             // regression from taking the whole app down.
             if (brush.IsFrozen)
             {
-                System.Diagnostics.Debug.WriteLine("BR Strap: brush congelado ignorado");
+                System.Diagnostics.Debug.WriteLine("BRstrap: brush congelado ignorado");
                 return;
             }
 
