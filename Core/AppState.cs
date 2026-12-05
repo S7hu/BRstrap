@@ -442,6 +442,11 @@ namespace BRStrap.Core
             // the values now; the file covers the next launch.
             MemoryReport memory = MemoryEngine.Apply(MemoryEntries(), true);
             ApplyMemoryCounters(memory);
+
+            List<FlagChange> changes = new List<FlagChange>();
+            HashSet<string> changedNames = new HashSet<string>(StringComparer.Ordinal);
+            AddChanges(changes, changedNames, memory.Changes);
+
             _lastRunning = RobloxClient.Running();
             _lastMemorySweep = DateTime.UtcNow;
             _lastMemorySignature = string.Empty;
@@ -477,6 +482,10 @@ namespace BRStrap.Core
             }
 
             ApplyResult result = ClientSettings.Apply(payload);
+            AddChanges(changes, changedNames, result.Changes);
+            result.Changes.Clear();
+            result.Changes.AddRange(changes);
+
             Injected = payload.Count;
             LastApplyText = DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
 
@@ -484,6 +493,9 @@ namespace BRStrap.Core
 
             if (!quiet)
             {
+                for (int i = 0; i < changes.Count; i++)
+                    Log("INFO", "valor alterado: " + changes[i].Text);
+
                 if (result.BackupFolder.Length > 0)
                     Log("INFO", "backup: " + result.BackupFolder);
                 for (int i = 0; i < result.Written.Count; i++)
@@ -505,6 +517,20 @@ namespace BRStrap.Core
             MemoryRunning = report.ClientRunning;
             MemoryApplied = report.Applied;
             MemoryTotal = report.Total;
+        }
+
+        // Memory and file can report the same flag; the first value seen wins.
+        private static void AddChanges(List<FlagChange> target, HashSet<string> seen,
+            IList<FlagChange> source)
+        {
+            if (source == null) return;
+            for (int i = 0; i < source.Count; i++)
+            {
+                FlagChange change = source[i];
+                if (change == null || string.IsNullOrEmpty(change.Name)) continue;
+                if (!seen.Add(change.Name)) continue;
+                target.Add(change);
+            }
         }
 
         private static string PidText(MemoryReport report)

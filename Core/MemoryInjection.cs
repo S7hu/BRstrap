@@ -271,7 +271,9 @@ namespace BRStrap.Core
         public string Status = "pendente";
         public string Detail = string.Empty;
         public long Address;
+        public string Previous;
         public string ReadBack;
+        public bool Changed;
 
         public bool Applied { get { return Status == "aplicado"; } }
     }
@@ -434,6 +436,16 @@ namespace BRStrap.Core
                 result.Address = address;
                 try
                 {
+                    try
+                    {
+                        result.Previous = MemoryEngine.FromBytes(flag.Kind, mem.Read(address, 8));
+                    }
+                    catch (Exception)
+                    {
+                        // The write below is what matters; a failed probe only
+                        // means this change cannot be reported.
+                    }
+
                     byte[] data = MemoryEngine.ToBytes(flag.Kind, flag.Canonical);
                     mem.Write(address, data);
                     byte[] back = mem.Read(address, 8);
@@ -443,6 +455,8 @@ namespace BRStrap.Core
                     {
                         result.Status = "aplicado";
                         result.Detail = "0x" + address.ToString("X", CultureInfo.InvariantCulture);
+                        result.Changed = result.Previous != null &&
+                                         result.Previous != flag.Canonical;
                     }
                     else
                     {
@@ -496,6 +510,7 @@ namespace BRStrap.Core
         public readonly List<int> Pids = new List<int>();
         public readonly List<string> Messages = new List<string>();
         public readonly List<string> MissingNames = new List<string>();
+        public readonly List<FlagChange> Changes = new List<FlagChange>();
     }
 
     internal sealed class MemoryScanReport
@@ -571,7 +586,9 @@ namespace BRStrap.Core
                             string key = result.Flag.Bare;
                             MemFlagResult previous;
                             if (!merged.TryGetValue(key, out previous) ||
-                                (result.Applied && !previous.Applied))
+                                (result.Applied && !previous.Applied) ||
+                                (result.Applied && previous.Applied &&
+                                 result.Changed && !previous.Changed))
                                 merged[key] = result;
                         }
                     }
@@ -599,7 +616,17 @@ namespace BRStrap.Core
                     continue;
                 }
 
-                if (result.Applied) report.Applied++;
+                if (result.Applied)
+                {
+                    report.Applied++;
+                    if (result.Changed && result.Previous != null)
+                        report.Changes.Add(new FlagChange
+                        {
+                            Name = result.Flag.Bare,
+                            Before = result.Previous,
+                            After = result.Flag.Canonical
+                        });
+                }
                 else if (result.Status == "ausente")
                 {
                     report.Missing++;

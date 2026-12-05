@@ -158,6 +158,8 @@ namespace BRStrap
             }
 
             for (int i = 0; i < result.Errors.Count; i++) Report("erro " + result.Errors[i]);
+            for (int i = 0; i < result.Changes.Count; i++)
+                Report("valor alterado: " + result.Changes[i].Text);
             Report("fps " + fps + " -> " + result.Files + " arquivo(s)");
             Report("memoria: " + state.MemoryApplied + "/" + state.MemoryTotal +
                    " em " + (state.MemoryRunning ? "cliente aberto" : "cliente fechado"));
@@ -200,6 +202,8 @@ namespace BRStrap
             ApplyResult result = ClientSettings.Apply(payload);
             for (int i = 0; i < result.Written.Count; i++) Report("gravado " + result.Written[i]);
             for (int i = 0; i < result.Errors.Count; i++) Report("erro " + result.Errors[i]);
+            for (int i = 0; i < result.Changes.Count; i++)
+                Report("valor alterado: " + result.Changes[i].Text);
             Report("aplicado " + payload.Count + " flags em " + result.Files + " arquivo(s)");
             return result.Ok ? 0 : 1;
         }
@@ -309,6 +313,8 @@ namespace BRStrap
             MemoryReport report = MemoryEngine.Apply(state.Loaded, true);
             Report("clientes: " + report.Clients);
             Report("aplicadas: " + report.Applied + "/" + report.Total);
+            for (int i = 0; i < report.Changes.Count; i++)
+                Report("valor alterado: " + report.Changes[i].Text);
             Report("ausentes: " + report.Missing + ", falharam: " + report.Failed +
                    ", ignoradas: " + report.Skipped);
 
@@ -545,6 +551,13 @@ namespace BRStrap
             check(merged.Count == 3, "merge mantém chaves existentes");
             check((long)merged["Keep"] == 1, "merge preserva valor não tocado");
             check((long)merged["Owned"] == 9, "merge sobrescreve a chave marcada");
+
+            List<FlagChange> changes = new List<FlagChange>();
+            ClientSettings.CollectChanges(existing, payload, changes,
+                new HashSet<string>(StringComparer.Ordinal));
+            check(changes.Count == 1 && changes[0].Name == "Owned" &&
+                  changes[0].Before == "2" && changes[0].After == "9",
+                "diff: só valor alterado");
 
             check(Catalog.GuessType("DFIntTaskSchedulerTargetFps") == FlagType.Number, "tipo int pelo sufixo");
             check(Catalog.GuessType("FFlagDebugSomething") == FlagType.Toggle, "tipo bool por padrão");

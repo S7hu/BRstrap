@@ -14,6 +14,18 @@ namespace BRStrap.Core
         public string Owner;
     }
 
+    public sealed class FlagChange
+    {
+        public string Name;
+        public string Before;
+        public string After;
+
+        public string Text
+        {
+            get { return Name + ": " + Before + " -> " + After; }
+        }
+    }
+
     public sealed class ApplyResult
     {
         public int Files;
@@ -21,6 +33,7 @@ namespace BRStrap.Core
         public string BackupFolder = string.Empty;
         public readonly List<string> Written = new List<string>();
         public readonly List<string> Errors = new List<string>();
+        public readonly List<FlagChange> Changes = new List<FlagChange>();
 
         public bool Ok { get { return Errors.Count == 0; } }
     }
@@ -127,6 +140,7 @@ namespace BRStrap.Core
                 }
 
                 List<object> manifest = new List<object>();
+                HashSet<string> changed = new HashSet<string>(StringComparer.Ordinal);
 
                 for (int i = 0; i < targets.Count; i++)
                 {
@@ -142,7 +156,7 @@ namespace BRStrap.Core
                             manifest.Add(item);
                         }
 
-                        Write(target, payload, result);
+                        Write(target, payload, result, changed);
                     }
                     catch (Exception ex)
                     {
@@ -184,7 +198,8 @@ namespace BRStrap.Core
             return merged;
         }
 
-        private static void Write(ClientTarget target, JObj payload, ApplyResult result)
+        private static void Write(ClientTarget target, JObj payload, ApplyResult result,
+            HashSet<string> changed)
         {
             JObj existing = new JObj();
 
@@ -210,6 +225,7 @@ namespace BRStrap.Core
                 }
             }
 
+            CollectChanges(existing, payload, result.Changes, changed);
             JObj merged = Merge(existing, payload);
 
             string directory = Path.GetDirectoryName(target.Path);
@@ -219,6 +235,41 @@ namespace BRStrap.Core
             File.WriteAllText(target.Path, Json.Write(merged, true), new UTF8Encoding(false));
             result.Files++;
             result.Written.Add(target.Path);
+        }
+
+        // A flag only counts as changed when it already existed in the file and
+        // the value really differs. New keys are additions, not changes.
+        internal static void CollectChanges(JObj existing, JObj payload,
+            IList<FlagChange> changes, HashSet<string> seen)
+        {
+            if (existing == null || payload == null) return;
+
+            foreach (KeyValuePair<string, object> pair in payload)
+            {
+                if (!existing.Has(pair.Key)) continue;
+
+                string before = ValueText(existing[pair.Key]);
+                string after = ValueText(pair.Value);
+                if (string.Equals(before, after, StringComparison.Ordinal)) continue;
+                if (seen != null && !seen.Add(pair.Key)) continue;
+
+                changes.Add(new FlagChange
+                {
+                    Name = pair.Key,
+                    Before = before,
+                    After = after
+                });
+            }
+        }
+
+        private static string ValueText(object value)
+        {
+            if (value == null) return "null";
+            if (value is bool) return (bool)value ? "true" : "false";
+            if (value is long) return ((long)value).ToString(CultureInfo.InvariantCulture);
+            if (value is int) return ((int)value).ToString(CultureInfo.InvariantCulture);
+            if (value is double) return ((double)value).ToString("R", CultureInfo.InvariantCulture);
+            return Convert.ToString(value, CultureInfo.InvariantCulture);
         }
 
         private static void Remember(List<ClientTarget> targets)
