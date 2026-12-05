@@ -2,6 +2,7 @@
 using System;
 using System.Globalization;
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -155,6 +156,20 @@ namespace BRStrap.UI
 
         // ---------- theme ----------
 
+        // Every brush the theme can repaint. Used by the selftest to prove no
+        // template or style froze a shared brush.
+        public static SolidColorBrush[] ThemeBrushes()
+        {
+            return new SolidColorBrush[]
+            {
+                Accent, AccentDim, AccentHover,
+                ToolbarButton, ToolbarButtonBorder, ToolbarButtonHover,
+                ToolbarPrimary, ToolbarPrimaryHover, ToolbarPrimaryText,
+                ButtonSecondary, ButtonSecondaryHover, PrimaryButtonText,
+                NavActive, NavActiveText
+            };
+        }
+
         // Empty input restores the stock palette; a valid #RRGGBB is applied to
         // every primary button, the active nav block and the accent details.
         public static void ApplyAccent(string hex)
@@ -221,7 +236,19 @@ namespace BRStrap.UI
 
         private static void SetColor(SolidColorBrush brush, Color color)
         {
-            if (brush != null) brush.Color = color;
+            if (brush == null) return;
+
+            // WPF seals templates when they are first used and freezes any
+            // Freezable placed in a setter. Shared theme brushes therefore must
+            // never be used inside styles/templates; this guard keeps a future
+            // regression from taking the whole app down.
+            if (brush.IsFrozen)
+            {
+                System.Diagnostics.Debug.WriteLine("BR Strap: brush congelado ignorado");
+                return;
+            }
+
+            brush.Color = color;
         }
 
         private static Color Hex(string text)
@@ -349,7 +376,8 @@ namespace BRStrap.UI
             button.Padding = new Thickness(14, 7, 14, 7);
             button.Margin = new Thickness(0, 0, 8, 0);
             button.Cursor = Cursors.Hand;
-            button.Template = ButtonTemplate(primary);
+            button.Template = ButtonTemplate();
+            AttachHover(button, primary ? (Brush)AccentHover : ButtonSecondaryHover, null, null);
             return button;
         }
 
@@ -412,6 +440,30 @@ namespace BRStrap.UI
                 button.Cursor = Cursors.Hand;
             }
 
+            if (kind != ToolbarKind.Disabled)
+            {
+                Brush hoverBackground = ToolbarButtonHover;
+                Brush hoverBorder = null;
+                Brush hoverText = null;
+
+                if (kind == ToolbarKind.Primary) hoverBackground = ToolbarPrimaryHover;
+                else if (kind == ToolbarKind.Danger) hoverBackground = ToolbarDangerHover;
+                else if (kind == ToolbarKind.Ghost)
+                {
+                    hoverBackground = ToolbarGhostHover;
+                    hoverBorder = ToolbarGhostBorder;
+                    hoverText = Text;
+                }
+                else if (kind == ToolbarKind.DangerGhost)
+                {
+                    hoverBackground = ToolbarDangerGhostHover;
+                    hoverBorder = ToolbarDangerGhostBorder;
+                    hoverText = ToolbarDangerGhostText;
+                }
+
+                AttachHover(button, hoverBackground, hoverBorder, hoverText);
+            }
+
             return button;
         }
 
@@ -435,34 +487,6 @@ namespace BRStrap.UI
 
             if (kind != ToolbarKind.Disabled)
             {
-                Brush hoverColour = ToolbarButtonHover;
-                Brush hoverBorder = null;
-                Brush hoverText = null;
-                if (kind == ToolbarKind.Primary) hoverColour = ToolbarPrimaryHover;
-                else if (kind == ToolbarKind.Danger) hoverColour = ToolbarDangerHover;
-                else if (kind == ToolbarKind.Ghost)
-                {
-                    hoverColour = ToolbarGhostHover;
-                    hoverBorder = ToolbarGhostBorder;
-                    hoverText = Text;
-                }
-                else if (kind == ToolbarKind.DangerGhost)
-                {
-                    hoverColour = ToolbarDangerGhostHover;
-                    hoverBorder = ToolbarDangerGhostBorder;
-                    hoverText = ToolbarDangerGhostText;
-                }
-
-                Trigger hover = new Trigger();
-                hover.Property = UIElement.IsMouseOverProperty;
-                hover.Value = true;
-                hover.Setters.Add(new Setter(Border.BackgroundProperty, hoverColour, "shell"));
-                if (hoverBorder != null)
-                    hover.Setters.Add(new Setter(Border.BorderBrushProperty, hoverBorder, "shell"));
-                if (hoverText != null)
-                    hover.Setters.Add(new Setter(Control.ForegroundProperty, hoverText));
-                template.Triggers.Add(hover);
-
                 Trigger press = new Trigger();
                 press.Property = System.Windows.Controls.Primitives.ButtonBase.IsPressedProperty;
                 press.Value = true;
@@ -473,7 +497,7 @@ namespace BRStrap.UI
             return template;
         }
 
-        private static ControlTemplate ButtonTemplate(bool primary)
+        private static ControlTemplate ButtonTemplate()
         {
             FrameworkElementFactory border = new FrameworkElementFactory(typeof(Border));
             border.Name = "shell";
@@ -491,13 +515,6 @@ namespace BRStrap.UI
             ControlTemplate template = new ControlTemplate(typeof(Button));
             template.VisualTree = border;
 
-            Trigger hover = new Trigger();
-            hover.Property = UIElement.IsMouseOverProperty;
-            hover.Value = true;
-            hover.Setters.Add(new Setter(Border.BackgroundProperty,
-                primary ? (Brush)AccentHover : ButtonSecondaryHover, "shell"));
-            template.Triggers.Add(hover);
-
             Trigger press = new Trigger();
             press.Property = System.Windows.Controls.Primitives.ButtonBase.IsPressedProperty;
             press.Value = true;
@@ -511,6 +528,73 @@ namespace BRStrap.UI
             template.Triggers.Add(off);
 
             return template;
+        }
+
+        // Hover is wired in code instead of a template trigger. WPF seals a
+        // template the first time it is applied and freezes every brush used by
+        // its setters; a frozen shared brush then throws when the theme changes.
+        private sealed class HoverRest
+        {
+            public Brush Background;
+            public Brush Border;
+            public Brush Foreground;
+        }
+
+        private static readonly ConditionalWeakTable<Button, HoverRest> HoverRests =
+            new ConditionalWeakTable<Button, HoverRest>();
+
+        private static void AttachHover(Button button, Brush hoverBackground,
+            Brush hoverBorder, Brush hoverText)
+        {
+            if (button == null) return;
+
+            HoverRest rest = new HoverRest();
+            rest.Background = button.Background;
+            rest.Border = button.BorderBrush;
+            rest.Foreground = button.Foreground;
+            HoverRests.Remove(button);
+            HoverRests.Add(button, rest);
+
+            button.MouseEnter += delegate
+            {
+                if (!button.IsEnabled) return;
+
+                // Pick up any colour chosen after the button was created.
+                rest.Background = button.Background;
+                rest.Border = button.BorderBrush;
+                rest.Foreground = button.Foreground;
+
+                if (hoverBackground != null) button.Background = hoverBackground;
+                if (hoverBorder != null) button.BorderBrush = hoverBorder;
+                if (hoverText != null) button.Foreground = hoverText;
+            };
+
+            button.MouseLeave += delegate
+            {
+                button.Background = rest.Background;
+                button.BorderBrush = rest.Border;
+                button.Foreground = rest.Foreground;
+            };
+        }
+
+        // Lets a button whose base colour changes (the dim-level selector)
+        // keep the correct colour after the pointer leaves it.
+        public static void SetButtonBase(Button button, Brush background,
+            Brush border, Brush foreground)
+        {
+            if (button == null) return;
+
+            button.Background = background;
+            button.BorderBrush = border;
+            button.Foreground = foreground;
+
+            HoverRest rest;
+            if (HoverRests.TryGetValue(button, out rest))
+            {
+                rest.Background = background;
+                rest.Border = border;
+                rest.Foreground = foreground;
+            }
         }
 
         public static TextBox MakeField(string placeholder)
@@ -584,8 +668,10 @@ namespace BRStrap.UI
             FrameworkElementFactory plate = new FrameworkElementFactory(typeof(Border));
             plate.Name = "plate";
             plate.SetValue(Border.CornerRadiusProperty, new CornerRadius(3.5));
-            plate.SetValue(Border.BackgroundProperty, PanelAlt);
-            plate.SetValue(Border.BorderBrushProperty, Line);
+            plate.SetValue(Border.BackgroundProperty,
+                new TemplateBindingExtension(Control.BackgroundProperty));
+            plate.SetValue(Border.BorderBrushProperty,
+                new TemplateBindingExtension(Control.BorderBrushProperty));
             plate.SetValue(Border.BorderThicknessProperty, new Thickness(1));
             root.AppendChild(plate);
 
@@ -608,15 +694,7 @@ namespace BRStrap.UI
             on.Property = System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty;
             on.Value = true;
             on.Setters.Add(new Setter(UIElement.OpacityProperty, 1.0, "tick"));
-            on.Setters.Add(new Setter(Border.BackgroundProperty, ToolbarPrimary, "plate"));
-            on.Setters.Add(new Setter(Border.BorderBrushProperty, ToolbarPrimary, "plate"));
             template.Triggers.Add(on);
-
-            Trigger hover = new Trigger();
-            hover.Property = UIElement.IsMouseOverProperty;
-            hover.Value = true;
-            hover.Setters.Add(new Setter(Border.BorderBrushProperty, Muted, "plate"));
-            template.Triggers.Add(hover);
 
             Style style = new Style(typeof(CheckBox));
             style.Setters.Add(new Setter(Control.TemplateProperty, template));
@@ -636,6 +714,24 @@ namespace BRStrap.UI
             box.Style = CheckStyle();
             box.FocusVisualStyle = null;
             box.Cursor = Cursors.Hand;
+
+            // The check state paints the control directly. Using these shared
+            // brushes in a template trigger would freeze them.
+            box.Checked += delegate { PaintCheck(box); };
+            box.Unchecked += delegate { PaintCheck(box); };
+            box.MouseEnter += delegate
+            {
+                if (box.IsChecked != true) box.BorderBrush = Muted;
+            };
+            box.MouseLeave += delegate { PaintCheck(box); };
+            PaintCheck(box);
+        }
+
+        private static void PaintCheck(CheckBox box)
+        {
+            bool on = box.IsChecked == true;
+            box.Background = on ? (Brush)ToolbarPrimary : PanelAlt;
+            box.BorderBrush = on ? (Brush)ToolbarPrimary : Line;
         }
 
         public static Path Icon(string data, double size, Brush fill)

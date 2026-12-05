@@ -616,9 +616,10 @@ namespace BRStrap.UI
                 if (button == null) continue;
 
                 bool selected = DimLevels[i] == _state.Settings.BackgroundDim;
-                button.Background = selected ? (Brush)Palette.Accent : Palette.ButtonSecondary;
-                button.BorderBrush = selected ? (Brush)Palette.Accent : Palette.Line;
-                button.Foreground = selected ? (Brush)Palette.PrimaryButtonText : Palette.Text;
+                Palette.SetButtonBase(button,
+                    selected ? (Brush)Palette.Accent : Palette.ButtonSecondary,
+                    selected ? (Brush)Palette.Accent : Palette.Line,
+                    selected ? (Brush)Palette.PrimaryButtonText : Palette.Text);
             }
         }
 

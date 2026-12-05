@@ -427,6 +427,16 @@ namespace BRStrap.UI
             button.Cursor = System.Windows.Input.Cursors.Hand;
             button.ToolTip = title;
             button.Template = TileTemplate();
+            button.MouseEnter += delegate
+            {
+                button.Background = Palette.PanelAlt;
+                button.BorderBrush = Palette.Accent;
+            };
+            button.MouseLeave += delegate
+            {
+                button.Background = Palette.Panel;
+                button.BorderBrush = Palette.Line;
+            };
             button.Click += delegate { _navigate(page); };
             return button;
         }
@@ -449,13 +459,6 @@ namespace BRStrap.UI
 
             ControlTemplate template = new ControlTemplate(typeof(Button));
             template.VisualTree = border;
-
-            Trigger hover = new Trigger();
-            hover.Property = UIElement.IsMouseOverProperty;
-            hover.Value = true;
-            hover.Setters.Add(new Setter(Border.BackgroundProperty, Palette.PanelAlt, "shell"));
-            hover.Setters.Add(new Setter(Border.BorderBrushProperty, Palette.Accent, "shell"));
-            template.Triggers.Add(hover);
 
             Trigger press = new Trigger();
             press.Property = System.Windows.Controls.Primitives.ButtonBase.IsPressedProperty;

@@ -589,11 +589,74 @@ namespace BRStrap
             check(selfPe.Find(".text") != null && selfPe.Sections.Count >= 2,
                 "memoria: PE .text + " + selfPe.Sections.Count + " secoes");
 
+            // Regression: applying a colour after every page template has been
+            // sealed used to freeze shared brushes and crash with
+            // InvalidOperationException. Build the real window, visit every
+            // page, then change both theme colours.
+            CheckTheme(catalog, check);
+
             Report(failures == 0
                 ? "SELFTEST OK  " + checks + " checks"
                 : "SELFTEST FAILED  " + failures + "/" + checks);
 
             return failures == 0 ? 0 : 1;
+        }
+
+        private static void CheckTheme(Catalog catalog, Action<bool, string> check)
+        {
+            Application app = Application.Current;
+            bool ownsApplication = app == null;
+            if (ownsApplication)
+            {
+                app = new Application();
+                app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            }
+
+            MainWindow window = null;
+            try
+            {
+                window = new MainWindow(catalog, true);
+                window.WindowStartupLocation = WindowStartupLocation.Manual;
+                window.Left = -20000;
+                window.Top = 0;
+                window.ShowInTaskbar = false;
+                window.Show();
+
+                // Visit all six pages so each page template is applied/sealed.
+                for (int page = 0; page < 6; page++)
+                {
+                    window.ShowPage(page);
+                    window.UpdateLayout();
+                    window.Dispatcher.Invoke(new Action(delegate { }),
+                        DispatcherPriority.ApplicationIdle);
+                }
+
+                Color accent = (Color)ColorConverter.ConvertFromString("#D9A62E");
+                Palette.ApplyAccent("#D9A62E");
+                check(Palette.Accent.Color == accent, "tema: destaque aplica depois dos templates");
+
+                Color secondary = (Color)ColorConverter.ConvertFromString("#1D1727");
+                Palette.ApplySecondary("#1D1727");
+                check(Palette.ButtonSecondary.Color == secondary,
+                    "tema: fundo dos botões aplica depois dos templates");
+
+                bool frozen = false;
+                SolidColorBrush[] brushes = Palette.ThemeBrushes();
+                for (int i = 0; i < brushes.Length; i++)
+                    if (brushes[i].IsFrozen) frozen = true;
+                check(!frozen, "tema: brushes compartilhados continuam mutáveis");
+            }
+            catch (Exception ex)
+            {
+                check(false, "tema: " + ex.GetType().Name + " · " + ex.Message);
+            }
+            finally
+            {
+                Palette.ResetAccent();
+                Palette.ResetSecondary();
+                if (window != null) window.Close();
+                if (ownsApplication) app.Shutdown();
+            }
         }
 
         private static void Report(string line)
