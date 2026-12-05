@@ -14,6 +14,9 @@ namespace BRStrap.Core
         public int IntervalSeconds = 2;
         public bool AutoApplyOnLaunch = true;
 
+        // When true, only flags that also exist in a saved preset are applied.
+        public bool PresetOnly = false;
+
         // Appearance: empty strings mean the built-in palette.
         public string AccentColor = string.Empty;
         public string SecondaryColor = string.Empty;
@@ -43,6 +46,7 @@ namespace BRStrap.Core
                 if (root["autoReapply"] is bool) settings.AutoReapply = (bool)root["autoReapply"];
                 if (root["autoApplyOnLaunch"] is bool)
                     settings.AutoApplyOnLaunch = (bool)root["autoApplyOnLaunch"];
+                if (root["presetOnly"] is bool) settings.PresetOnly = (bool)root["presetOnly"];
 
                 string preferred = root["preferredVersion"] as string;
                 if (!string.IsNullOrEmpty(preferred)) settings.PreferredVersion = preferred.Trim();
@@ -86,6 +90,7 @@ namespace BRStrap.Core
             root["autoReapply"] = AutoReapply;
             root["intervalSeconds"] = (long)IntervalSeconds;
             root["autoApplyOnLaunch"] = AutoApplyOnLaunch;
+            root["presetOnly"] = PresetOnly;
             root["preferredVersion"] = PreferredVersion ?? string.Empty;
             root["accentColor"] = AccentColor ?? string.Empty;
             root["secondaryColor"] = SecondaryColor ?? string.Empty;

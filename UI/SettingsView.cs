@@ -122,6 +122,7 @@ namespace BRStrap.UI
             StackPanel stack = new StackPanel();
             _paths = new StackPanel();
             stack.Children.Add(VersionCard());
+            stack.Children.Add(ApplyCard());
             stack.Children.Add(Section("ONDE GRAVA",
                 "merge em cada ClientAppSettings; o arquivo antigo vai para o backup", _paths));
 
@@ -163,7 +164,7 @@ namespace BRStrap.UI
             head.Margin = new Thickness(0, 0, 0, 14);
             head.Children.Add(Palette.Label("CONFIGURAÇÕES", 26, Palette.Text, FontWeights.Bold));
 
-            TextBlock sub = Palette.Label("versões do Roblox e offsets, caminhos, backups e catálogo",
+            TextBlock sub = Palette.Label("versões do Roblox, aplicação, caminhos, backups e catálogo",
                 11.5, Palette.Muted, FontWeights.Normal);
             sub.Margin = new Thickness(0, 1, 0, 0);
             head.Children.Add(sub);
@@ -1144,6 +1145,49 @@ namespace BRStrap.UI
             row.Children.Add(value);
 
             return row;
+        }
+
+        private UIElement ApplyCard()
+        {
+            StackPanel body = new StackPanel();
+
+            Grid row = new Grid();
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            StackPanel text = new StackPanel();
+            text.Children.Add(Palette.Label("aplicar somente flags dos presets", 12,
+                Palette.Text, FontWeights.SemiBold));
+
+            TextBlock hint = Palette.Label(
+                "quando ligado, flags da lista que não existem em nenhum preset salvo " +
+                "são ignoradas na injeção e no ClientAppSettings",
+                10.5, Palette.Muted, FontWeights.Normal);
+            hint.Margin = new Thickness(0, 3, 14, 0);
+            hint.TextWrapping = TextWrapping.Wrap;
+            text.Children.Add(hint);
+            row.Children.Add(text);
+
+            ToggleSwitch toggle = new ToggleSwitch(_state.Settings.PresetOnly);
+            toggle.HorizontalAlignment = HorizontalAlignment.Right;
+            toggle.VerticalAlignment = VerticalAlignment.Center;
+            toggle.Changed += delegate
+            {
+                _state.Settings.PresetOnly = toggle.IsOn;
+                _state.Settings.Save();
+
+                int presets = Library.Presets().Length;
+                _state.Log("INFO", "modo presets " + (toggle.IsOn ? "ligado" : "desligado") +
+                    (toggle.IsOn ? ": " + presets + " preset(s) salvo(s)" : string.Empty));
+                if (toggle.IsOn && presets == 0)
+                    _state.Log("WARN", "modo presets: nenhum preset salvo; nada será aplicado");
+            };
+            Grid.SetColumn(toggle, 1);
+            row.Children.Add(toggle);
+
+            body.Children.Add(row);
+            return Section("APLICAÇÃO",
+                "controle o que entra no Roblox e no ClientAppSettings", body);
         }
 
         private UIElement BackupCard()

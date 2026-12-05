@@ -310,7 +310,7 @@ namespace BRStrap
             int loaded = state.LoadSaved();
             Report("flags salvas: " + loaded);
 
-            MemoryReport report = MemoryEngine.Apply(state.Loaded, true);
+            MemoryReport report = MemoryEngine.Apply(state.InjectionEntries(), true);
             Report("clientes: " + report.Clients);
             Report("aplicadas: " + report.Applied + "/" + report.Total);
             for (int i = 0; i < report.Changes.Count; i++)
@@ -558,6 +558,18 @@ namespace BRStrap
             check(changes.Count == 1 && changes[0].Name == "Owned" &&
                   changes[0].Before == "2" && changes[0].After == "9",
                 "diff: só valor alterado");
+
+            HashSet<string> presetNames = new HashSet<string>(StringComparer.Ordinal);
+            presetNames.Add("DFIntTaskSchedulerTargetFps");
+            presetNames.Add("TaskSchedulerTargetFps");
+            check(AppState.PresetAllows(presetNames, "DFIntTaskSchedulerTargetFps"),
+                "presets: nome exato permitido");
+            check(AppState.PresetAllows(presetNames, "FIntTaskSchedulerTargetFps"),
+                "presets: prefixo equivalente permitido");
+            check(!AppState.PresetAllows(presetNames, "DFIntOtherFlag"),
+                "presets: flag fora dos presets bloqueada");
+            check(AppState.PresetAllows(null, "qualquer"),
+                "presets: modo desligado permite tudo");
 
             check(Catalog.GuessType("DFIntTaskSchedulerTargetFps") == FlagType.Number, "tipo int pelo sufixo");
             check(Catalog.GuessType("FFlagDebugSomething") == FlagType.Toggle, "tipo bool por padrão");

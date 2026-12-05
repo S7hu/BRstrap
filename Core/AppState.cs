@@ -162,6 +162,8 @@ namespace BRStrap.Core
         private DateTime _clientSeen = DateTime.MinValue;
         private DateTime _lastMemorySweep = DateTime.MinValue;
         private string _lastMemorySignature = string.Empty;
+        private HashSet<string> _presetFlags;
+        private DateTime _presetFlagsAt = DateTime.MinValue;
         private readonly bool _persistLogs;
 
         // Same burst schedule the original Watcher used after a client appears.
@@ -334,11 +336,14 @@ namespace BRStrap.Core
 
         public JObj Payload()
         {
+            HashSet<string> allowed = Settings.PresetOnly ? PresetFlagNames() : null;
+
             JObj payload = new JObj();
             for (int i = 0; i < Loaded.Count; i++)
             {
                 FlagEntry entry = Loaded[i];
                 if (!entry.Include) continue;
+                if (!PresetAllows(allowed, entry.Name)) continue;
                 payload[entry.Name] = entry.Info.Value(entry.Value, entry.Type);
             }
 
@@ -348,7 +353,8 @@ namespace BRStrap.Core
             bool hasCap = payload.Has("TaskSchedulerTargetFps") ||
                           payload.Has("DFIntTaskSchedulerTargetFps") ||
                           payload.Has("FIntTaskSchedulerTargetFps");
-            if (Settings.FrameCap > 0 && !hasCap)
+            if (Settings.FrameCap > 0 && !hasCap &&
+                PresetAllows(allowed, "DFIntTaskSchedulerTargetFps"))
                 payload["DFIntTaskSchedulerTargetFps"] = (long)Settings.FrameCap;
 
             return payload;
@@ -358,16 +364,27 @@ namespace BRStrap.Core
         // the flag to the visible set. A synthetic entry fills that hole.
         private IList<FlagEntry> MemoryEntries()
         {
-            if (Settings.FrameCap <= 0) return Loaded;
+            HashSet<string> allowed = Settings.PresetOnly ? PresetFlagNames() : null;
 
+            List<FlagEntry> list = new List<FlagEntry>();
             for (int i = 0; i < Loaded.Count; i++)
             {
-                if (Loaded[i].Include &&
-                    MemoryEngine.StripPrefix(Loaded[i].Name) == "TaskSchedulerTargetFps")
-                    return Loaded;
+                FlagEntry entry = Loaded[i];
+                if (!PresetAllows(allowed, entry.Name)) continue;
+                list.Add(entry);
             }
 
-            List<FlagEntry> list = new List<FlagEntry>(Loaded);
+            if (Settings.FrameCap <= 0) return list;
+
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (list[i].Include &&
+                    MemoryEngine.StripPrefix(list[i].Name) == "TaskSchedulerTargetFps")
+                    return list;
+            }
+
+            if (!PresetAllows(allowed, "DFIntTaskSchedulerTargetFps")) return list;
+
             FlagInfo info = Catalog.Find("TaskSchedulerTargetFps");
             if (info == null)
             {
@@ -381,6 +398,62 @@ namespace BRStrap.Core
 
             list.Add(new FlagEntry(info, Settings.FrameCap.ToString(CultureInfo.InvariantCulture),
                 FlagType.Number, "framerate"));
+            return list;
+        }
+
+        // Names allowed by the preset-only mode. The cache keeps the auto-reapply
+        // timer from reading every preset file on each tick.
+        private HashSet<string> PresetFlagNames()
+        {
+            DateTime now = DateTime.UtcNow;
+            if (_presetFlags != null && (now - _presetFlagsAt).TotalSeconds < 10)
+                return _presetFlags;
+
+            HashSet<string> names = new HashSet<string>(StringComparer.Ordinal);
+            string[] presets = Library.Presets();
+            for (int i = 0; i < presets.Length; i++)
+            {
+                List<FlagSeed> seeds =
+                    Library.LoadSetDetailed(Library.PresetPath(presets[i]));
+                for (int j = 0; j < seeds.Count; j++)
+                {
+                    string name = seeds[j].Name;
+                    if (string.IsNullOrEmpty(name)) continue;
+                    names.Add(name);
+                    names.Add(MemoryEngine.StripPrefix(name));
+                }
+            }
+
+            _presetFlags = names;
+            _presetFlagsAt = now;
+            return names;
+        }
+
+        internal static bool PresetAllows(HashSet<string> allowed, string name)
+        {
+            if (allowed == null) return true;
+            if (string.IsNullOrEmpty(name)) return false;
+            return allowed.Contains(name) || allowed.Contains(MemoryEngine.StripPrefix(name));
+        }
+
+        // Called after a preset file changes so the next apply sees it.
+        public void ForgetPresets()
+        {
+            _presetFlags = null;
+            _presetFlagsAt = DateTime.MinValue;
+        }
+
+        // Loaded entries allowed by preset-only mode, for CLI injection.
+        public IList<FlagEntry> InjectionEntries()
+        {
+            if (!Settings.PresetOnly) return Loaded;
+
+            HashSet<string> allowed = PresetFlagNames();
+            List<FlagEntry> list = new List<FlagEntry>();
+            for (int i = 0; i < Loaded.Count; i++)
+            {
+                if (PresetAllows(allowed, Loaded[i].Name)) list.Add(Loaded[i]);
+            }
             return list;
         }
 
@@ -430,8 +503,22 @@ namespace BRStrap.Core
             JObj payload = Payload();
             if (payload.Count == 0)
             {
-                Log("WARN", "nada para aplicar: nenhuma flag marcada e framerate cap em 0");
+                if (Settings.PresetOnly)
+                    Log("WARN", "modo presets: nenhuma flag marcada existe nos presets salvos");
+                else
+                    Log("WARN", "nada para aplicar: nenhuma flag marcada e framerate cap em 0");
                 return null;
+            }
+
+            if (Settings.PresetOnly)
+            {
+                int marked = 0;
+                for (int i = 0; i < Loaded.Count; i++)
+                    if (Loaded[i].Include) marked++;
+
+                if (payload.Count < marked)
+                    Log("INFO", "modo presets: " + payload.Count + " de " + marked +
+                        " flags marcadas permitidas");
             }
 
             if (!quiet)
@@ -735,6 +822,7 @@ namespace BRStrap.Core
             try
             {
                 Library.SaveSetDetailed(Library.PresetPath(name), entries);
+                ForgetPresets();
                 Log("OK", "Preset salvo: " + name + " (" + entries.Count + " flags)");
                 return true;
             }

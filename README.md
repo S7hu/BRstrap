@@ -42,10 +42,10 @@ em `ClientAppSettings.json`, que o cliente le na inicializacao.
 |---|---|
 | Hub | cartoes de status, acesso rapido, auto-reapply, framerate cap, console |
 | FastFlags | formulario de nova FastFlag, tabela ativa/nome/valor/tipo/origem, barra com aplicar/salvar/importar/exportar/selecionar/remover/excluir |
-| Presets | conjuntos nomeados salvos em disco, carregar e apagar |
+| Presets | conjuntos nomeados salvos em disco, carregar e apagar; modo que aplica só flags dos presets |
 | Customizacao | cor dos botoes com paleta HSV e hexadecimal, cor secundaria, imagem de fundo e escurecimento |
 | Logs | busca, filtro por nivel, valor alterado de cada flag, exportar e acompanhar ao vivo |
-| Configuracoes | caminhos dos alvos, backups, catalogo, versao |
+| Configuracoes | aplicacao (so flags dos presets), caminhos dos alvos, backups, catalogo, versao |
 
 ## Auto-reapply
 
@@ -54,6 +54,14 @@ antigo (o cliente reescreve o arquivo ao sair, em algumas instalacoes). Se volto
 reaplica o conjunto sem duplicar backup. Desliga no toggle do Hub.
 Quando a injecao na memoria termina, um aviso no canto confirma quantas flags entraram
 e em quais clientes; ele some sozinho.
+
+## Modo presets
+
+Em **Configuracoes > APLICACAO**, o toggle **aplicar somente flags dos presets**
+faz a injecao e o `ClientAppSettings` receberem apenas flags que existem em pelo
+menos um preset salvo. Flags marcadas na lista que nao estao em nenhum preset sao
+ignoradas e aparecem no log. O framerate cap tambem so entra se a flag
+`TaskSchedulerTargetFps` estiver em algum preset.
 
 ## Framerate cap
 
@@ -118,7 +126,7 @@ BRStrap.exe --apply <arquivo>   aplica um .json/.txt sem abrir a janela
 BRStrap.exe --restore           restaura o ultimo backup
 BRStrap.exe --list <termo>      busca no catalogo e imprime nome + offset
 BRStrap.exe --fps 240           grava o framerate cap e reaplica
-BRStrap.exe --selftest          checagens internas (55)
+BRStrap.exe --selftest          checagens internas (59)
 BRStrap.exe --offsets <path>    usa outro catalogo
 ```
 

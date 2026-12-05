@@ -163,6 +163,7 @@ namespace BRStrap.UI
                 try
                 {
                     File.Delete(Library.PresetPath(name));
+                    _state.ForgetPresets();
                     _state.Log("OK", "preset apagado: " + name);
                 }
                 catch (IOException ex)
