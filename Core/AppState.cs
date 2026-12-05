@@ -833,6 +833,12 @@ namespace BRStrap.Core
             }
         }
 
+        // Lets the settings page refresh views that depend on a setting.
+        public void RefreshViews()
+        {
+            Notify();
+        }
+
         private void Notify()
         {
             if (Changed != null) Changed();

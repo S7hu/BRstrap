@@ -1175,12 +1175,22 @@ namespace BRStrap.UI
             {
                 _state.Settings.PresetOnly = toggle.IsOn;
                 _state.Settings.Save();
+                _state.RefreshViews();
 
                 int presets = Library.Presets().Length;
-                _state.Log("INFO", "modo presets " + (toggle.IsOn ? "ligado" : "desligado") +
-                    (toggle.IsOn ? ": " + presets + " preset(s) salvo(s)" : string.Empty));
-                if (toggle.IsOn && presets == 0)
-                    _state.Log("WARN", "modo presets: nenhum preset salvo; nada será aplicado");
+                if (toggle.IsOn)
+                {
+                    _state.Log("INFO", "modo presets ATIVADO: só flags dos presets serão " +
+                        "aplicadas; adicionar e importar bloqueados");
+                    if (presets == 0)
+                        _state.Log("WARN", "modo presets: nenhum preset salvo; carregue ou " +
+                            "salve um preset antes de aplicar");
+                }
+                else
+                {
+                    _state.Log("INFO", "modo presets DESATIVADO: todas as flags marcadas " +
+                        "podem ser aplicadas; adicionar e importar liberados");
+                }
             };
             Grid.SetColumn(toggle, 1);
             row.Children.Add(toggle);

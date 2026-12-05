@@ -60,8 +60,10 @@ e em quais clientes; ele some sozinho.
 Em **Configuracoes > APLICACAO**, o toggle **aplicar somente flags dos presets**
 faz a injecao e o `ClientAppSettings` receberem apenas flags que existem em pelo
 menos um preset salvo. Flags marcadas na lista que nao estao em nenhum preset sao
-ignoradas e aparecem no log. O framerate cap tambem so entra se a flag
-`TaskSchedulerTargetFps` estiver em algum preset.
+ignoradas e aparecem no log. Com o modo ligado, a pagina FastFlags bloqueia
+adicionar e importar; as flags entram carregando um preset na pagina Presets.
+O framerate cap tambem so entra se a flag `TaskSchedulerTargetFps` estiver em
+algum preset.
 
 ## Framerate cap
 

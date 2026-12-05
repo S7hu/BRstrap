@@ -28,6 +28,11 @@ namespace BRStrap.UI
         private readonly TextBlock _statusOffsets;
         private readonly TextBlock _statusCount;
         private readonly TextBlock _statusLine;
+        private Button _addButton;
+        private Button _importButton;
+        private TextBlock _presetNotice;
+        private TextBlock _addSub;
+        private TextBlock _emptyHint;
 
         public FlagsView(AppState state)
         {
@@ -125,7 +130,61 @@ namespace BRStrap.UI
         {
             _view.Refresh();
             UpdateStatus();
+            ApplyPresetLock();
             _empty.Visibility = _state.Loaded.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        // Preset-only mode turns the page into a read-only view of the current
+        // set: flags enter through the Presets page, never by typing or import.
+        private void ApplyPresetLock()
+        {
+            bool locked = _state.Settings.PresetOnly;
+            double dim = locked ? 0.45 : 1.0;
+
+            _newName.IsEnabled = !locked;
+            _newValue.IsEnabled = !locked;
+            _newType.IsEnabled = !locked;
+            _newName.Opacity = dim;
+            _newValue.Opacity = dim;
+            _newType.Opacity = dim;
+
+            if (_addButton != null)
+            {
+                _addButton.IsEnabled = !locked;
+                _addButton.Opacity = dim;
+                _addButton.Cursor = locked ? Cursors.Arrow : Cursors.Hand;
+                _addButton.ToolTip = locked ? "desativado no modo presets" : null;
+                _addButton.Background = locked ? Palette.PanelAlt : (Brush)Palette.ToolbarPrimary;
+                _addButton.BorderBrush = locked ? Palette.Line : (Brush)Palette.ToolbarPrimary;
+                _addButton.Foreground = locked ? Palette.Muted : (Brush)Palette.ToolbarPrimaryText;
+            }
+
+            if (_importButton != null)
+            {
+                _importButton.IsEnabled = !locked;
+                _importButton.Opacity = dim;
+                _importButton.Cursor = locked ? Cursors.Arrow : Cursors.Hand;
+                _importButton.ToolTip = locked ? "desativado no modo presets" : null;
+                _importButton.Foreground = locked ? Palette.Muted : Palette.ToolbarGhostText;
+            }
+
+            if (_presetNotice != null)
+                _presetNotice.Visibility = locked ? Visibility.Visible : Visibility.Collapsed;
+
+            if (_addSub != null)
+            {
+                _addSub.Text = locked
+                    ? "modo presets ativo: adicionar e importar estão desativados"
+                    : "cria uma entrada personalizada de FastFlag, ou usa o catalogo";
+                _addSub.Foreground = locked ? Palette.Amber : Palette.Muted;
+            }
+
+            if (_emptyHint != null)
+            {
+                _emptyHint.Text = locked
+                    ? "Modo presets ativo: carregue um preset na página Presets."
+                    : "Adiciona acima, cola um bloco, ou importa um JSON.";
+            }
         }
 
         private void UpdateStatus()
@@ -246,10 +305,10 @@ namespace BRStrap.UI
             titleRow.Children.Add(badge);
             body.Children.Add(titleRow);
 
-            TextBlock sub = Palette.Label("cria uma entrada personalizada de FastFlag, ou usa o catalogo",
+            _addSub = Palette.Label("cria uma entrada personalizada de FastFlag, ou usa o catalogo",
                 10.5, Palette.Muted, FontWeights.Normal);
-            sub.Margin = new Thickness(0, 3, 0, 9);
-            body.Children.Add(sub);
+            _addSub.Margin = new Thickness(0, 3, 0, 9);
+            body.Children.Add(_addSub);
 
             Grid row = new Grid();
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -280,15 +339,24 @@ namespace BRStrap.UI
             Grid.SetColumn(typeBox, 4);
             row.Children.Add(typeBox);
 
-            Button add = Palette.MakeToolbarButton("Adicionar", Palette.ToolbarKind.Primary);
-            add.Padding = new Thickness(16, 7, 16, 7);
-            add.Margin = new Thickness(0, 0, 0, 0);
-            add.VerticalAlignment = VerticalAlignment.Bottom;
-            add.Click += delegate { AddFromForm(); };
-            Grid.SetColumn(add, 6);
-            row.Children.Add(add);
+            _addButton = Palette.MakeToolbarButton("Adicionar", Palette.ToolbarKind.Primary);
+            _addButton.Padding = new Thickness(16, 7, 16, 7);
+            _addButton.Margin = new Thickness(0, 0, 0, 0);
+            _addButton.VerticalAlignment = VerticalAlignment.Bottom;
+            _addButton.Click += delegate { AddFromForm(); };
+            Grid.SetColumn(_addButton, 6);
+            row.Children.Add(_addButton);
 
             body.Children.Add(row);
+
+            _presetNotice = Palette.Label(
+                "MODO PRESETS ATIVO · adicionar e importar estão desativados. " +
+                "Carregue um preset na página Presets ou desative o modo em Configurações.",
+                10, Palette.Amber, FontWeights.Normal);
+            _presetNotice.Margin = new Thickness(0, 7, 0, 0);
+            _presetNotice.TextWrapping = TextWrapping.Wrap;
+            _presetNotice.Visibility = Visibility.Collapsed;
+            body.Children.Add(_presetNotice);
 
             Border card = Palette.Card(body);
             card.Margin = new Thickness(0, 0, 0, 10);
@@ -304,6 +372,13 @@ namespace BRStrap.UI
 
         private void AddFromForm()
         {
+            if (_state.Settings.PresetOnly)
+            {
+                _state.Log("WARN", "modo presets: adicionar flags está bloqueado; " +
+                    "carregue um preset na página Presets");
+                return;
+            }
+
             string name = (_newName.Text ?? string.Empty).Trim();
             string value = (_newValue.Text ?? string.Empty).Trim();
 
@@ -404,10 +479,10 @@ namespace BRStrap.UI
             save.Click += delegate { SavePreset(); };
             files.Children.Add(save);
 
-            Button import = Palette.MakeToolbarButton("Importar", Palette.ToolbarKind.Ghost);
-            import.Margin = new Thickness(0, 0, 6, 0);
-            import.Click += delegate { Import(); };
-            files.Children.Add(import);
+            _importButton = Palette.MakeToolbarButton("Importar", Palette.ToolbarKind.Ghost);
+            _importButton.Margin = new Thickness(0, 0, 6, 0);
+            _importButton.Click += delegate { Import(); };
+            files.Children.Add(_importButton);
 
             Button export = Palette.MakeToolbarButton("Exportar", Palette.ToolbarKind.Ghost);
             export.Margin = new Thickness(0);
@@ -677,12 +752,12 @@ namespace BRStrap.UI
             title.Margin = new Thickness(0, 8, 0, 0);
             empty.Children.Add(title);
 
-            TextBlock hint = Palette.Label(
+            _emptyHint = Palette.Label(
                 "Adiciona acima, cola um bloco, ou importa um JSON.",
                 11, Palette.Muted, FontWeights.Normal);
-            hint.HorizontalAlignment = HorizontalAlignment.Center;
-            hint.Margin = new Thickness(0, 4, 0, 0);
-            empty.Children.Add(hint);
+            _emptyHint.HorizontalAlignment = HorizontalAlignment.Center;
+            _emptyHint.Margin = new Thickness(0, 4, 0, 0);
+            empty.Children.Add(_emptyHint);
 
             return empty;
         }
@@ -691,6 +766,13 @@ namespace BRStrap.UI
 
         private void AddFromCatalog()
         {
+            if (_state.Settings.PresetOnly)
+            {
+                _state.Log("WARN", "modo presets: adicionar flags está bloqueado; " +
+                    "carregue um preset na página Presets");
+                return;
+            }
+
             AddFlagDialog dialog = new AddFlagDialog(_state.Catalog);
             dialog.Owner = Window.GetWindow(this);
             if (dialog.ShowDialog() != true) return;
@@ -785,6 +867,13 @@ namespace BRStrap.UI
         // One window for both paths: paste and file land in the same preview.
         private void RunImport(string text, string label)
         {
+            if (_state.Settings.PresetOnly)
+            {
+                _state.Log("WARN", "modo presets: importar está bloqueado; " +
+                    "carregue um preset na página Presets");
+                return;
+            }
+
             ImportWindow dialog = new ImportWindow(_state, text, label);
             dialog.Owner = Window.GetWindow(this);
             if (dialog.ShowDialog() != true) return;
