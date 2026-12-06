@@ -286,7 +286,7 @@ namespace BRStrap.UI
             body.Children.Add(row);
 
             TextBlock note = Palette.Label(
-                "a imagem de fundo fica oculta enquanto o vidro estiver ligado.",
+                "o papel de parede aparece mesmo sobre outras janelas; a imagem de fundo fica oculta enquanto o vidro estiver ligado.",
                 9.5, Palette.Muted, FontWeights.Normal);
             note.Margin = new Thickness(0, 8, 0, 0);
             note.TextWrapping = TextWrapping.Wrap;

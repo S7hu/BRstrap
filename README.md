@@ -46,6 +46,7 @@ em `ClientAppSettings.json`, que o cliente le na inicializacao.
 | Customizacao | cor dos botoes com paleta HSV e hexadecimal, cor secundaria, vidro do Windows, imagem de fundo e escurecimento |
 | Logs | busca, filtro por nivel, valor alterado de cada flag, fundo branco com texto preto e limpeza total |
 | Configuracoes | aplicacao (so flags dos presets), caminhos dos alvos, backups, catalogo, versao |
+| Suporte | meu Discord, os dois servidores da comunidade e o passo a passo para pedir ajuda |
 
 ## Auto-reapply
 
@@ -66,13 +67,28 @@ novas entradas automaticamente.
 
 ## Vidro do Windows
 
-Em **Customizacao > EFEITO VIDRO**, o toggle **vidro do Windows** deixa o
-desktop visivel atraves da janela usando o acrylic/blur do DWM (Windows 10 e
-11). As superficies ficam translucidas, a barra de titulo fica escura e a
-imagem de fundo do Strap e ocultada enquanto o efeito esta ligado. Ao desligar,
-as cores voltam a ser opacas e a imagem de fundo reaparece. O estado fica salvo
-em `settings.json`. Se o sistema nao oferecer o blur, a janela continua com as
-superficies translucidas em vez de quebrar.
+Em **Customizacao > EFEITO VIDRO**, o toggle **vidro do Windows** deixa o fundo
+do Windows visivel atraves da janela usando o acrylic/blur do DWM (Windows 10 e
+11). O Strap tambem carrega uma copia desfocada do papel de parede atual e a
+mantem atras das superficies, entao o efeito continua aparecendo mesmo quando a
+janela esta sobre um navegador, jogo ou outro aplicativo, e nao apenas sobre a
+area de trabalho. As superficies ficam translucidas, a barra de titulo fica
+escura e a imagem de fundo personalizada e ocultada enquanto o efeito esta
+ligado. Ao desligar, as cores voltam a ser opacas e a imagem de fundo reaparece.
+O estado fica salvo em `settings.json`. Se o sistema nao oferecer o blur ou o
+papel de parede nao for encontrado, a janela continua com as superficies
+translucidas em vez de quebrar.
+
+## Suporte
+
+A pagina **Suporte** reune o perfil e os servidores oficiais:
+
+- meu Discord: <https://discord.com/users/1528773284202549380> (ID `1528773284202549380`)
+- servidor BLR BR: <https://discord.gg/blrbr>
+- servidor DR Rankings: <https://discord.gg/drrankings>
+
+Cada card tem botoes para abrir o link e copiar o ID ou o convite. O texto
+explica onde abrir um ticket e o que enviar junto com o problema.
 
 ## Modo presets
 
@@ -148,7 +164,7 @@ BRStrap.exe --apply <arquivo>   aplica um .json/.txt sem abrir a janela
 BRStrap.exe --restore           restaura o ultimo backup
 BRStrap.exe --list <termo>      busca no catalogo e imprime nome + offset
 BRStrap.exe --fps 240           grava o framerate cap e reaplica
-BRStrap.exe --selftest          checagens internas (61)
+BRStrap.exe --selftest          checagens internas (63)
 BRStrap.exe --offsets <path>    usa outro catalogo
 ```
 

@@ -449,22 +449,43 @@ namespace BRStrap.UI
             return bar;
         }
 
+        // Called by the shell when the glass option changes so the paper can
+        // let a little more of the wallpaper through.
+        public void RefreshTheme()
+        {
+            ApplyLogTheme();
+        }
+
         // The light mode inverts only the log reader: white paper, dark ink.
         // The surrounding page keeps the dark shell so the switch does not
         // repaint the whole application.
         private void ApplyLogTheme()
         {
             bool light = _state.Settings.LightLogs;
+            bool glass = _state.Settings.Glass;
+
+            // With glass on, the paper stays almost white so the text remains
+            // readable, but a little of the blurred wallpaper passes through.
+            Brush paper = light
+                ? (glass
+                    ? (Brush)new SolidColorBrush(Color.FromArgb(232, 255, 255, 255))
+                    : Brushes.White)
+                : (Brush)Palette.Panel;
+            Brush headerPaper = light
+                ? (glass
+                    ? (Brush)new SolidColorBrush(Color.FromArgb(240, 245, 245, 245))
+                    : Brushes.WhiteSmoke)
+                : (Brush)Palette.PanelAlt;
 
             if (_listCard != null)
             {
-                _listCard.Background = light ? Brushes.White : (Brush)Palette.Panel;
+                _listCard.Background = paper;
                 _listCard.BorderBrush = light ? Brushes.Gainsboro : Palette.Line;
             }
 
             if (_list != null)
             {
-                _list.Background = light ? Brushes.White : Brushes.Transparent;
+                _list.Background = light ? paper : Brushes.Transparent;
                 _list.ItemTemplate = RowTemplate(light);
             }
 
@@ -473,7 +494,7 @@ namespace BRStrap.UI
 
             if (_tableHeader != null)
             {
-                _tableHeader.Background = light ? Brushes.WhiteSmoke : (Brush)Palette.PanelAlt;
+                _tableHeader.Background = headerPaper;
                 _tableHeader.BorderBrush = light ? Brushes.Gainsboro : Palette.Line;
             }
 

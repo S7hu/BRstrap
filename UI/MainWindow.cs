@@ -24,6 +24,7 @@ namespace BRStrap.UI
         private const string IconPresets = "M4 5 H20 V8 H4 Z M4 10.5 H20 V13.5 H4 Z M4 16 H14 V19 H4 Z";
         private const string IconSettings = "M4 6 H20 V8 H4 Z M4 16 H20 V18 H4 Z M9 4 V10 H11 V4 Z M14 14 V20 H16 V14 Z";
         private const string IconLogs = "M5 4 H19 V6 H5 Z M5 9 H19 V11 H5 Z M5 14 H19 V16 H5 Z M5 19 H14 V21 H5 Z";
+        private const string IconSupport = "M4 5 H20 V16 H12 L7 20 V16 H4 Z M8 9 H16 M8 13 H14";
         private const string IconCustomization =
             "M12 3 C6.5 3 2 6.9 2 12 C2 17.1 6.5 21 12 21 C13.4 21 14.2 20.1 14.2 19 " +
             "C14.2 18.4 14 17.9 13.7 17.5 C13.4 17.1 13.3 16.7 13.3 16.2 " +
@@ -45,6 +46,7 @@ namespace BRStrap.UI
         private readonly CustomizationView _customization;
         private readonly SettingsView _settings;
         private readonly LogsView _logs;
+        private readonly SupportView _support;
         private readonly Grid _host;
         private readonly bool _preview;
 
@@ -99,6 +101,7 @@ namespace BRStrap.UI
             _customization = new CustomizationView(_state, ApplyBackdrop, ApplyGlass);
             _settings = new SettingsView(_state);
             _logs = new LogsView(_state);
+            _support = new SupportView(_state);
 
             _host = new Grid();
             _host.Children.Add(_dashboard);
@@ -107,10 +110,11 @@ namespace BRStrap.UI
             _host.Children.Add(_customization);
             _host.Children.Add(_logs);
             _host.Children.Add(_settings);
+            _host.Children.Add(_support);
 
-            _nav = new Button[6];
-            _glyphs = new Path[6];
-            _navLabels = new TextBlock[6];
+            _nav = new Button[7];
+            _glyphs = new Path[7];
+            _navLabels = new TextBlock[7];
 
             Grid root = new Grid();
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -298,6 +302,9 @@ namespace BRStrap.UI
             _backdropImage.Stretch = Stretch.UniformToFill;
             _backdropImage.HorizontalAlignment = HorizontalAlignment.Stretch;
             _backdropImage.VerticalAlignment = VerticalAlignment.Stretch;
+            // The blur softens the borders of the wallpaper copy and hides the
+            // difference between the in-app backdrop and a moving window.
+            _backdropImage.Margin = new Thickness(-48);
             RenderOptions.SetBitmapScalingMode(_backdropImage, BitmapScalingMode.HighQuality);
 
             _backdropShade = new Border();
@@ -314,12 +321,17 @@ namespace BRStrap.UI
         {
             if (_backdrop == null) return;
 
-            BitmapSource image = Palette.LoadImage(_state.Settings.BackgroundImage);
+            bool glass = _state.Settings.Glass;
 
-            // Glass shows the live Windows wallpaper. Keeping an opaque custom
-            // photo in front of it would hide the effect, so the photo pauses
-            // while glass is on and returns as soon as it is turned off.
-            if (image == null || _state.Settings.Glass)
+            // Glass pins a blurred copy of the Windows wallpaper inside the
+            // window. The DWM acrylic still runs underneath, but the copy is
+            // what keeps the wallpaper visible even when the Strap is on top
+            // of a browser, game or another app instead of the desktop.
+            BitmapSource image = Palette.LoadImage(glass
+                ? Palette.DesktopWallpaper()
+                : _state.Settings.BackgroundImage);
+
+            if (image == null)
             {
                 _backdropImage.Source = null;
                 _backdrop.Visibility = Visibility.Collapsed;
@@ -327,8 +339,18 @@ namespace BRStrap.UI
             }
 
             _backdropImage.Source = image;
+            _backdropImage.Margin = glass ? new Thickness(-48) : new Thickness(0);
+            _backdropImage.Opacity = glass ? 0.94 : 1.0;
+            _backdropImage.Effect = glass
+                ? new BlurEffect
+                {
+                    Radius = 36,
+                    KernelType = KernelType.Gaussian,
+                    RenderingBias = RenderingBias.Performance
+                }
+                : null;
 
-            int dim = _state.Settings.BackgroundDim;
+            int dim = glass ? 44 : _state.Settings.BackgroundDim;
             if (dim < 0) dim = 0;
             if (dim > 90) dim = 90;
             _backdropShade.Background = new SolidColorBrush(
@@ -343,6 +365,7 @@ namespace BRStrap.UI
             Palette.ApplyGlass(_state.Settings.Glass);
             Background = Palette.Back;
             ApplyBackdrop();
+            if (_logs != null) _logs.RefreshTheme();
             ApplyWindowGlass();
         }
 
@@ -527,6 +550,10 @@ namespace BRStrap.UI
                 new string[] { IconLogs, IconSettings },
                 new string[] { "Logs", "Configurações" },
                 new int[] { 4, 5 }));
+            groups.Children.Add(NavGroup("AJUDA",
+                new string[] { IconSupport },
+                new string[] { "Suporte" },
+                new int[] { 6 }));
             line.Children.Add(groups);
 
             StackPanel status = new StackPanel();
@@ -829,6 +856,7 @@ namespace BRStrap.UI
             _customization.Visibility = page == 3 ? Visibility.Visible : Visibility.Collapsed;
             _logs.Visibility = page == 4 ? Visibility.Visible : Visibility.Collapsed;
             _settings.Visibility = page == 5 ? Visibility.Visible : Visibility.Collapsed;
+            _support.Visibility = page == 6 ? Visibility.Visible : Visibility.Collapsed;
 
             for (int i = 0; i < _nav.Length; i++)
             {

@@ -695,8 +695,8 @@ namespace BRStrap
                 window.ShowInTaskbar = false;
                 window.Show();
 
-                // Visit all six pages so each page template is applied/sealed.
-                for (int page = 0; page < 6; page++)
+                // Visit all seven pages so each page template is applied/sealed.
+                for (int page = 0; page < 7; page++)
                 {
                     window.ShowPage(page);
                     window.UpdateLayout();
@@ -722,6 +722,16 @@ namespace BRStrap
                 check(Palette.Back.Color.A == 255 && Palette.Panel.Color.A == 255 &&
                       Palette.PanelAlt.Color.A == 255,
                     "vidro: superfícies opacas ao desligar");
+
+                string wallpaper = Palette.DesktopWallpaper();
+                check(!string.IsNullOrEmpty(wallpaper) && File.Exists(wallpaper),
+                    "vidro: papel de parede do Windows localizado");
+
+                check(SupportView.Links.Length == 3 &&
+                      SupportView.Links[0] == SupportView.ProfileUrl &&
+                      SupportView.Links[1] == SupportView.ServerOne &&
+                      SupportView.Links[2] == SupportView.ServerTwo,
+                    "suporte: links do Discord e dos servidores");
 
                 bool frozen = false;
                 SolidColorBrush[] brushes = Palette.ThemeBrushes();

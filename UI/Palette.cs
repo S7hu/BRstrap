@@ -3,7 +3,10 @@ using System;
 using System.Globalization;
 using System.IO;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Windows;
+using Microsoft.Win32;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
@@ -342,6 +345,65 @@ namespace BRStrap.UI
                 return null;
             }
         }
+
+        // Finds the image Windows is currently using as the desktop wallpaper.
+        // The theme file is the reliable fallback when the wallpaper is a
+        // slideshow or when SystemParametersInfo returns an empty path.
+        public static string DesktopWallpaper()
+        {
+            const int SpiGetDesktopWallpaper = 0x0014;
+
+            try
+            {
+                StringBuilder buffer = new StringBuilder(1024);
+                if (SystemParametersInfo(SpiGetDesktopWallpaper, buffer.Capacity, buffer, 0))
+                {
+                    string path = buffer.ToString();
+                    if (!string.IsNullOrEmpty(path) && File.Exists(path)) return path;
+                }
+            }
+            catch (Exception)
+            {
+            }
+
+            try
+            {
+                using (RegistryKey key = Registry.CurrentUser.OpenSubKey(@"Control Panel\Desktop"))
+                {
+                    string path = key == null ? null : key.GetValue("WallPaper") as string;
+                    if (!string.IsNullOrEmpty(path) && File.Exists(path)) return path;
+                }
+            }
+            catch (Exception)
+            {
+            }
+
+            string themes = System.IO.Path.Combine(Environment.GetFolderPath(
+                Environment.SpecialFolder.ApplicationData), @"Microsoft\Windows\Themes");
+            string transcoded = System.IO.Path.Combine(themes, "TranscodedWallpaper");
+            if (File.Exists(transcoded)) return transcoded;
+
+            try
+            {
+                string cached = System.IO.Path.Combine(themes, "CachedFiles");
+                if (Directory.Exists(cached))
+                {
+                    string[] files = Directory.GetFiles(cached, "*.jpg");
+                    if (files.Length > 0) return files[0];
+                }
+            }
+            catch (Exception)
+            {
+            }
+
+            string stock = System.IO.Path.Combine(Environment.GetFolderPath(
+                Environment.SpecialFolder.Windows), @"Web\Wallpaper\Windows\img0.jpg");
+            return File.Exists(stock) ? stock : null;
+        }
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern bool SystemParametersInfo(int action, int param,
+            StringBuilder value, int update);
 
         public static TextBlock Label(string text, double size, Brush colour, FontWeight weight)
         {
