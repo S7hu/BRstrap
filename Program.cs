@@ -713,6 +713,16 @@ namespace BRStrap
                 check(Palette.ButtonSecondary.Color == secondary,
                     "tema: fundo dos botões aplica depois dos templates");
 
+                Palette.ApplyGlass(true);
+                check(Palette.Back.Color.A < 255 && Palette.Panel.Color.A < 255 &&
+                      Palette.PanelAlt.Color.A < 255,
+                    "vidro: superfícies translúcidas");
+
+                Palette.ApplyGlass(false);
+                check(Palette.Back.Color.A == 255 && Palette.Panel.Color.A == 255 &&
+                      Palette.PanelAlt.Color.A == 255,
+                    "vidro: superfícies opacas ao desligar");
+
                 bool frozen = false;
                 SolidColorBrush[] brushes = Palette.ThemeBrushes();
                 for (int i = 0; i < brushes.Length; i++)
@@ -727,6 +737,7 @@ namespace BRStrap
             {
                 Palette.ResetAccent();
                 Palette.ResetSecondary();
+                Palette.ApplyGlass(false);
                 if (window != null) window.Close();
                 if (ownsApplication) app.Shutdown();
             }

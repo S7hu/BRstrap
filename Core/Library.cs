@@ -17,8 +17,12 @@ namespace BRStrap.Core
         // When true, only flags that also exist in a saved preset are applied.
         public bool PresetOnly = false;
 
-        // Renders every log row in white for extra contrast on the dark page.
-        public bool WhiteLogs = false;
+        // Light log mode: white list background with dark text.
+        public bool LightLogs = false;
+
+        // Windows glass: lowers the shell alpha and enables a DWM blur behind
+        // the window so the desktop wallpaper stays visible.
+        public bool Glass = false;
 
         // Appearance: empty strings mean the built-in palette.
         public string AccentColor = string.Empty;
@@ -50,7 +54,13 @@ namespace BRStrap.Core
                 if (root["autoApplyOnLaunch"] is bool)
                     settings.AutoApplyOnLaunch = (bool)root["autoApplyOnLaunch"];
                 if (root["presetOnly"] is bool) settings.PresetOnly = (bool)root["presetOnly"];
-                if (root["whiteLogs"] is bool) settings.WhiteLogs = (bool)root["whiteLogs"];
+
+                // whiteLogs was the old name for the inverted log mode. Reading
+                // it keeps a setting chosen before this update from vanishing.
+                if (root["lightLogs"] is bool) settings.LightLogs = (bool)root["lightLogs"];
+                else if (root["whiteLogs"] is bool) settings.LightLogs = (bool)root["whiteLogs"];
+
+                if (root["glass"] is bool) settings.Glass = (bool)root["glass"];
 
                 string preferred = root["preferredVersion"] as string;
                 if (!string.IsNullOrEmpty(preferred)) settings.PreferredVersion = preferred.Trim();
@@ -95,7 +105,8 @@ namespace BRStrap.Core
             root["intervalSeconds"] = (long)IntervalSeconds;
             root["autoApplyOnLaunch"] = AutoApplyOnLaunch;
             root["presetOnly"] = PresetOnly;
-            root["whiteLogs"] = WhiteLogs;
+            root["lightLogs"] = LightLogs;
+            root["glass"] = Glass;
             root["preferredVersion"] = PreferredVersion ?? string.Empty;
             root["accentColor"] = AccentColor ?? string.Empty;
             root["secondaryColor"] = SecondaryColor ?? string.Empty;

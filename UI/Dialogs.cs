@@ -32,7 +32,7 @@ namespace BRStrap.UI
             Height = 540;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
             ShowInTaskbar = false;
-            Background = Palette.Back;
+            Background = Palette.OpaqueBack;
             Foreground = Palette.Text;
             FontFamily = Palette.Ui;
             Icon = AppIcon.Window();
@@ -243,7 +243,7 @@ namespace BRStrap.UI
             ResizeMode = ResizeMode.NoResize;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
             ShowInTaskbar = false;
-            Background = Palette.Back;
+            Background = Palette.OpaqueBack;
             Foreground = Palette.Text;
             FontFamily = Palette.Ui;
             Icon = AppIcon.Window();

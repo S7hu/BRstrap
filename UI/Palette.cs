@@ -17,9 +17,13 @@ namespace BRStrap.UI
 {
     internal static class Palette
     {
-        public static readonly Brush Back = Frozen("#050506");
-        public static readonly Brush Panel = Frozen("#0B0C0E");
-        public static readonly Brush PanelAlt = Frozen("#141518");
+        // The three surfaces below are mutable because the glass mode changes
+        // their alpha at runtime. Dialogs keep OpaqueBack so they never turn
+        // see-through when the main window is using the Windows glass effect.
+        public static readonly SolidColorBrush Back = Mutable("#050506");
+        public static readonly SolidColorBrush Panel = Mutable("#0B0C0E");
+        public static readonly SolidColorBrush PanelAlt = Mutable("#141518");
+        public static readonly Brush OpaqueBack = Frozen("#050506");
         public static readonly Brush Line = Frozen("#24262B");
         public static readonly Brush Text = Frozen("#F2F3F5");
         public static readonly Brush Muted = Frozen("#8A8F98");
@@ -63,6 +67,7 @@ namespace BRStrap.UI
         // hover state.
         public static readonly SolidColorBrush NavActive = Mutable("#13223A");
         public static readonly SolidColorBrush NavActiveText = Mutable("#CFE0FF");
+        public static readonly Brush NavHover = Frozen("#141518");
 
         // Corbel is a humanist face with a large x-height, easier to read on
         // the dark panels than Segoe UI at the same size. The fallback covers
@@ -165,6 +170,7 @@ namespace BRStrap.UI
         {
             return new SolidColorBrush[]
             {
+                Back, Panel, PanelAlt,
                 Accent, AccentDim, AccentHover,
                 ToolbarButton, ToolbarButtonBorder, ToolbarButtonHover,
                 ToolbarPrimary, ToolbarPrimaryHover, ToolbarPrimaryText,
@@ -233,6 +239,16 @@ namespace BRStrap.UI
             SetColor(ToolbarButton, Hex("#30343A"));
             SetColor(ToolbarButtonHover, Hex("#3A3E45"));
             SetColor(ToolbarButtonBorder, Hex("#3B3F46"));
+        }
+
+        // The glass option keeps the text opaque and only lowers the alpha of
+        // the large surfaces. That is what lets the Windows wallpaper show
+        // through while the cards remain readable.
+        public static void ApplyGlass(bool glass)
+        {
+            SetColor(Back, Hex(glass ? "#80050506" : "#050506"));
+            SetColor(Panel, Hex(glass ? "#B30B0C0E" : "#0B0C0E"));
+            SetColor(PanelAlt, Hex(glass ? "#D9141518" : "#141518"));
         }
 
         private static Color BackColor { get { return ((SolidColorBrush)Back).Color; } }

@@ -74,7 +74,7 @@ namespace BRStrap.UI
             Height = 592;
             MinWidth = 720;
             MinHeight = 520;
-            Background = Palette.Back;
+            Background = Palette.OpaqueBack;
             Foreground = Palette.Text;
             FontFamily = Palette.Ui;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;

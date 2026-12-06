@@ -43,8 +43,8 @@ em `ClientAppSettings.json`, que o cliente le na inicializacao.
 | Hub | cartoes de status, acesso rapido, auto-reapply, framerate cap, console |
 | FastFlags | formulario de nova FastFlag, tabela ativa/nome/valor/tipo/origem, barra com aplicar/salvar/importar/exportar/selecionar/remover/excluir |
 | Presets | conjuntos nomeados salvos em disco, carregar e apagar; a troca de preset fica registrada no log |
-| Customizacao | cor dos botoes com paleta HSV e hexadecimal, cor secundaria, imagem de fundo e escurecimento |
-| Logs | busca, filtro por nivel, valor alterado de cada flag, opcao de texto branco e limpeza total |
+| Customizacao | cor dos botoes com paleta HSV e hexadecimal, cor secundaria, vidro do Windows, imagem de fundo e escurecimento |
+| Logs | busca, filtro por nivel, valor alterado de cada flag, fundo branco com texto preto e limpeza total |
 | Configuracoes | aplicacao (so flags dos presets), caminhos dos alvos, backups, catalogo, versao |
 
 ## Auto-reapply
@@ -58,11 +58,21 @@ e em quais clientes; ele some sozinho.
 ## Logs
 
 A pagina **Logs** mostra a sessao atual junto com os arquivos diarios de
-`%LOCALAPPDATA%\BRStrap\logs`. O toggle **texto branco** deixa todas as linhas em
-branco para melhorar o contraste no fundo escuro; a escolha fica salva.
-**Limpar** apaga as entradas em memoria, o historico carregado e todos os
-arquivos de log, inclusive o `brstrap.log` antigo. A rolagem acompanha as novas
-entradas automaticamente.
+`%LOCALAPPDATA%\BRStrap\logs`. O toggle **fundo branco** troca o leitor para
+papel branco com texto preto e cores de nivel mais escuras; a escolha fica
+salva. **Limpar** apaga as entradas em memoria, o historico carregado e todos
+os arquivos de log, inclusive o `brstrap.log` antigo. A rolagem acompanha as
+novas entradas automaticamente.
+
+## Vidro do Windows
+
+Em **Customizacao > EFEITO VIDRO**, o toggle **vidro do Windows** deixa o
+desktop visivel atraves da janela usando o acrylic/blur do DWM (Windows 10 e
+11). As superficies ficam translucidas, a barra de titulo fica escura e a
+imagem de fundo do Strap e ocultada enquanto o efeito esta ligado. Ao desligar,
+as cores voltam a ser opacas e a imagem de fundo reaparece. O estado fica salvo
+em `settings.json`. Se o sistema nao oferecer o blur, a janela continua com as
+superficies translucidas em vez de quebrar.
 
 ## Modo presets
 
@@ -138,7 +148,7 @@ BRStrap.exe --apply <arquivo>   aplica um .json/.txt sem abrir a janela
 BRStrap.exe --restore           restaura o ultimo backup
 BRStrap.exe --list <termo>      busca no catalogo e imprime nome + offset
 BRStrap.exe --fps 240           grava o framerate cap e reaplica
-BRStrap.exe --selftest          checagens internas (59)
+BRStrap.exe --selftest          checagens internas (61)
 BRStrap.exe --offsets <path>    usa outro catalogo
 ```
 

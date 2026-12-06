@@ -1,10 +1,12 @@
 // Shell: brand bar, grouped horizontal navigation, page host, the watchdog tick.
 using System;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
@@ -78,6 +80,7 @@ namespace BRStrap.UI
             Palette.InstallScrollbars();
             Palette.ApplyAccent(_state.Settings.AccentColor);
             Palette.ApplySecondary(_state.Settings.SecondaryColor);
+            Palette.ApplyGlass(_state.Settings.Glass);
 
             Title = "BRstrap " + AppIcon.Version;
             Width = 1180;
@@ -93,7 +96,7 @@ namespace BRStrap.UI
             _dashboard = new DashboardView(_state, Show, delegate { Show(1); });
             _flags = new FlagsView(_state);
             _presets = new PresetsView(_state);
-            _customization = new CustomizationView(_state, ApplyBackdrop);
+            _customization = new CustomizationView(_state, ApplyBackdrop, ApplyGlass);
             _settings = new SettingsView(_state);
             _logs = new LogsView(_state);
 
@@ -134,6 +137,7 @@ namespace BRStrap.UI
 
             Content = root;
             ApplyBackdrop();
+            SourceInitialized += delegate { ApplyWindowGlass(); };
 
             _toastTimer = new DispatcherTimer();
             _toastTimer.Interval = TimeSpan.FromSeconds(5.5);
@@ -311,7 +315,11 @@ namespace BRStrap.UI
             if (_backdrop == null) return;
 
             BitmapSource image = Palette.LoadImage(_state.Settings.BackgroundImage);
-            if (image == null)
+
+            // Glass shows the live Windows wallpaper. Keeping an opaque custom
+            // photo in front of it would hide the effect, so the photo pauses
+            // while glass is on and returns as soon as it is turned off.
+            if (image == null || _state.Settings.Glass)
             {
                 _backdropImage.Source = null;
                 _backdrop.Visibility = Visibility.Collapsed;
@@ -326,6 +334,171 @@ namespace BRStrap.UI
             _backdropShade.Background = new SolidColorBrush(
                 Color.FromArgb((byte)(dim * 255 / 100), 5, 5, 6));
             _backdrop.Visibility = Visibility.Visible;
+        }
+
+        // ---------- Windows glass ----------
+
+        private void ApplyGlass()
+        {
+            Palette.ApplyGlass(_state.Settings.Glass);
+            Background = Palette.Back;
+            ApplyBackdrop();
+            ApplyWindowGlass();
+        }
+
+        private void ApplyWindowGlass()
+        {
+            IntPtr handle = new WindowInteropHelper(this).Handle;
+            if (handle == IntPtr.Zero) return;
+
+            bool on = _state.Settings.Glass;
+
+            try
+            {
+                HwndSource source = HwndSource.FromHwnd(handle);
+                if (source != null && source.CompositionTarget != null)
+                {
+                    source.CompositionTarget.BackgroundColor = on
+                        ? Colors.Transparent
+                        : Color.FromRgb(5, 5, 6);
+                }
+
+                string mode = WindowGlass.Apply(handle, on);
+                if (on) _state.Log("OK", "vidro: " + mode);
+            }
+            catch (Exception ex)
+            {
+                _state.Log("WARN", "vidro: " + ex.Message);
+            }
+        }
+
+        // DWM acrylic on Windows 11 22H2+; the older composition attribute is
+        // the fallback for Windows 10 and early Windows 11 builds. The methods
+        // are undocumented, so every call is guarded and failure is harmless:
+        // the translucent palette still gives a glass-like window.
+        private static class WindowGlass
+        {
+            private const int WcaAccentPolicy = 19;
+            private const int DwmwaUseImmersiveDarkMode = 20;
+            private const int DwmwaSystemBackdropType = 38;
+            private const int DwmsbtNone = 1;
+            private const int DwmsbtTransientWindow = 3;
+            private const int AccentDisabled = 0;
+            private const int AccentEnableBlurBehind = 3;
+            private const int AccentEnableAcrylicBlurBehind = 4;
+
+            public static string Apply(IntPtr handle, bool on)
+            {
+                // A dark title bar matches the shell and makes DWM use the
+                // dark acrylic variant on Windows 11.
+                int dark = 1;
+                if (DwmSetWindowAttribute(handle, DwmwaUseImmersiveDarkMode,
+                        ref dark, sizeof(int)) != 0)
+                {
+                    DwmSetWindowAttribute(handle, 19, ref dark, sizeof(int));
+                }
+
+                if (!on)
+                {
+                    int none = DwmsbtNone;
+                    DwmSetWindowAttribute(handle, DwmwaSystemBackdropType,
+                        ref none, sizeof(int));
+
+                    Margins zero = new Margins();
+                    DwmExtendFrameIntoClientArea(handle, ref zero);
+                    SetAccent(handle, AccentDisabled, false);
+                    return "desligado";
+                }
+
+                Margins full = new Margins
+                {
+                    LeftWidth = -1,
+                    RightWidth = -1,
+                    TopHeight = -1,
+                    BottomHeight = -1
+                };
+                DwmExtendFrameIntoClientArea(handle, ref full);
+
+                int acrylic = DwmsbtTransientWindow;
+                int result = DwmSetWindowAttribute(handle, DwmwaSystemBackdropType,
+                    ref acrylic, sizeof(int));
+
+                if (result == 0) return "DWM acrylic";
+
+                // The accent path does not use an extended frame.
+                Margins reset = new Margins();
+                DwmExtendFrameIntoClientArea(handle, ref reset);
+
+                if (SetAccent(handle, AccentEnableAcrylicBlurBehind, true))
+                    return "acrylic";
+                if (SetAccent(handle, AccentEnableBlurBehind, true))
+                    return "blur";
+                return "indisponível";
+            }
+
+            private static bool SetAccent(IntPtr handle, int state, bool tint)
+            {
+                AccentPolicy policy = new AccentPolicy();
+                policy.AccentState = state;
+                policy.AccentFlags = tint ? 2 : 0;
+                policy.GradientColor = tint ? 0x33000000 : 0;
+
+                int size = Marshal.SizeOf(policy);
+                IntPtr pointer = Marshal.AllocHGlobal(size);
+                try
+                {
+                    Marshal.StructureToPtr(policy, pointer, false);
+
+                    WindowCompositionAttributeData data = new WindowCompositionAttributeData();
+                    data.Attribute = WcaAccentPolicy;
+                    data.Data = pointer;
+                    data.SizeOfData = size;
+
+                    return SetWindowCompositionAttribute(handle, ref data) != 0;
+                }
+                finally
+                {
+                    Marshal.FreeHGlobal(pointer);
+                }
+            }
+
+            [StructLayout(LayoutKind.Sequential)]
+            private struct AccentPolicy
+            {
+                public int AccentState;
+                public int AccentFlags;
+                public int GradientColor;
+                public int AnimationId;
+            }
+
+            [StructLayout(LayoutKind.Sequential)]
+            private struct WindowCompositionAttributeData
+            {
+                public int Attribute;
+                public IntPtr Data;
+                public int SizeOfData;
+            }
+
+            [StructLayout(LayoutKind.Sequential)]
+            private struct Margins
+            {
+                public int LeftWidth;
+                public int RightWidth;
+                public int TopHeight;
+                public int BottomHeight;
+            }
+
+            [DllImport("dwmapi.dll")]
+            private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute,
+                ref int value, int size);
+
+            [DllImport("dwmapi.dll")]
+            private static extern int DwmExtendFrameIntoClientArea(IntPtr hwnd,
+                ref Margins margins);
+
+            [DllImport("user32.dll")]
+            private static extern int SetWindowCompositionAttribute(IntPtr hwnd,
+                ref WindowCompositionAttributeData data);
         }
 
         private UIElement BuildNav()
@@ -444,7 +617,7 @@ namespace BRStrap.UI
             Trigger hover = new Trigger();
             hover.Property = UIElement.IsMouseOverProperty;
             hover.Value = true;
-            hover.Setters.Add(new Setter(Border.BackgroundProperty, Palette.PanelAlt, "shell"));
+            hover.Setters.Add(new Setter(Border.BackgroundProperty, Palette.NavHover, "shell"));
             template.Triggers.Add(hover);
 
             return template;

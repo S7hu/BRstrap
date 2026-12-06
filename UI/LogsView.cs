@@ -25,7 +25,10 @@ namespace BRStrap.UI
         private readonly TextBlock _count;
         private readonly TextBlock _empty;
         private readonly TextBlock _path;
-        private readonly ToggleSwitch _whiteLogs;
+        private readonly ToggleSwitch _lightLogs;
+        private readonly TextBlock[] _tableLabels = new TextBlock[4];
+        private Border _tableHeader;
+        private Border _listCard;
         private int _liveAdded;
 
         public LogsView(AppState state)
@@ -51,13 +54,15 @@ namespace BRStrap.UI
             _path.TextTrimming = TextTrimming.CharacterEllipsis;
             _path.VerticalAlignment = VerticalAlignment.Center;
 
-            _whiteLogs = new ToggleSwitch(_state.Settings.WhiteLogs);
-            _whiteLogs.ToolTip = "deixa todo o texto das logs em branco";
-            _whiteLogs.Changed += delegate
+            _lightLogs = new ToggleSwitch(_state.Settings.LightLogs);
+            _lightLogs.ToolTip = "mostra as logs com fundo branco e texto preto";
+            _lightLogs.Changed += delegate
             {
-                _state.Settings.WhiteLogs = _whiteLogs.IsOn;
+                _state.Settings.LightLogs = _lightLogs.IsOn;
                 _state.Settings.Save();
-                _list.ItemTemplate = RowTemplate(_whiteLogs.IsOn);
+                ApplyLogTheme();
+                _state.Log("INFO", _lightLogs.IsOn
+                    ? "logs: fundo branco ligado" : "logs: fundo branco desligado");
             };
 
             _view = new ListCollectionView(_rows);
@@ -71,7 +76,7 @@ namespace BRStrap.UI
             _list.BorderThickness = new Thickness(0);
             _list.Foreground = Palette.Text;
             _list.FontFamily = Palette.Ui;
-            _list.ItemTemplate = RowTemplate(_state.Settings.WhiteLogs);
+            _list.ItemTemplate = RowTemplate(_state.Settings.LightLogs);
             _list.ItemContainerStyle = RowStyle();
             _list.SelectionMode = SelectionMode.Single;
             _list.Padding = new Thickness(0);
@@ -100,8 +105,8 @@ namespace BRStrap.UI
             Children.Add(tableHeader);
 
             Grid area = new Grid();
-            Border card = Palette.Card(_list, new Thickness(8, 6, 8, 6));
-            area.Children.Add(card);
+            _listCard = Palette.Card(_list, new Thickness(8, 6, 8, 6));
+            area.Children.Add(_listCard);
             area.Children.Add(_empty);
             Grid.SetRow(area, 3);
             Children.Add(area);
@@ -109,6 +114,8 @@ namespace BRStrap.UI
             Grid footer = BuildFooter();
             Grid.SetRow(footer, 4);
             Children.Add(footer);
+
+            ApplyLogTheme();
 
             _state.LogAdded += OnLogAdded;
             ApplyFilter();
@@ -414,6 +421,7 @@ namespace BRStrap.UI
             bar.CornerRadius = new CornerRadius(6);
             bar.Padding = new Thickness(8, 6, 8, 6);
             bar.Margin = new Thickness(0, 0, 0, 6);
+            _tableHeader = bar;
 
             Grid row = new Grid();
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(64) });
@@ -421,22 +429,59 @@ namespace BRStrap.UI
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(44) });
 
-            row.Children.Add(Palette.Label("HORA", 9.5, Palette.Muted, FontWeights.SemiBold));
-            TextBlock level = Palette.Label("NÍVEL", 9.5, Palette.Muted, FontWeights.SemiBold);
-            Grid.SetColumn(level, 1);
-            row.Children.Add(level);
+            _tableLabels[0] = Palette.Label("HORA", 9.5, Palette.Muted, FontWeights.SemiBold);
+            row.Children.Add(_tableLabels[0]);
 
-            TextBlock message = Palette.Label("MENSAGEM", 9.5, Palette.Muted, FontWeights.SemiBold);
-            Grid.SetColumn(message, 2);
-            row.Children.Add(message);
+            _tableLabels[1] = Palette.Label("NÍVEL", 9.5, Palette.Muted, FontWeights.SemiBold);
+            Grid.SetColumn(_tableLabels[1], 1);
+            row.Children.Add(_tableLabels[1]);
 
-            TextBlock repeat = Palette.Label("REP", 9.5, Palette.Muted, FontWeights.SemiBold);
-            Grid.SetColumn(repeat, 3);
-            repeat.HorizontalAlignment = HorizontalAlignment.Right;
-            row.Children.Add(repeat);
+            _tableLabels[2] = Palette.Label("MENSAGEM", 9.5, Palette.Muted, FontWeights.SemiBold);
+            Grid.SetColumn(_tableLabels[2], 2);
+            row.Children.Add(_tableLabels[2]);
+
+            _tableLabels[3] = Palette.Label("REP", 9.5, Palette.Muted, FontWeights.SemiBold);
+            Grid.SetColumn(_tableLabels[3], 3);
+            _tableLabels[3].HorizontalAlignment = HorizontalAlignment.Right;
+            row.Children.Add(_tableLabels[3]);
 
             bar.Child = row;
             return bar;
+        }
+
+        // The light mode inverts only the log reader: white paper, dark ink.
+        // The surrounding page keeps the dark shell so the switch does not
+        // repaint the whole application.
+        private void ApplyLogTheme()
+        {
+            bool light = _state.Settings.LightLogs;
+
+            if (_listCard != null)
+            {
+                _listCard.Background = light ? Brushes.White : (Brush)Palette.Panel;
+                _listCard.BorderBrush = light ? Brushes.Gainsboro : Palette.Line;
+            }
+
+            if (_list != null)
+            {
+                _list.Background = light ? Brushes.White : Brushes.Transparent;
+                _list.ItemTemplate = RowTemplate(light);
+            }
+
+            if (_empty != null)
+                _empty.Foreground = light ? Brushes.DimGray : Palette.Muted;
+
+            if (_tableHeader != null)
+            {
+                _tableHeader.Background = light ? Brushes.WhiteSmoke : (Brush)Palette.PanelAlt;
+                _tableHeader.BorderBrush = light ? Brushes.Gainsboro : Palette.Line;
+            }
+
+            for (int i = 0; i < _tableLabels.Length; i++)
+            {
+                if (_tableLabels[i] == null) continue;
+                _tableLabels[i].Foreground = light ? Brushes.DimGray : Palette.Muted;
+            }
         }
 
         private Grid BuildFooter()
@@ -448,15 +493,15 @@ namespace BRStrap.UI
 
             footer.Children.Add(_path);
 
-            StackPanel white = new StackPanel();
-            white.Orientation = Orientation.Horizontal;
-            white.VerticalAlignment = VerticalAlignment.Center;
-            TextBlock label = Palette.Label("texto branco", 10.5, Palette.Muted, FontWeights.Normal);
+            StackPanel light = new StackPanel();
+            light.Orientation = Orientation.Horizontal;
+            light.VerticalAlignment = VerticalAlignment.Center;
+            TextBlock label = Palette.Label("fundo branco", 10.5, Palette.Muted, FontWeights.Normal);
             label.Margin = new Thickness(0, 0, 8, 0);
-            white.Children.Add(label);
-            white.Children.Add(_whiteLogs);
-            Grid.SetColumn(white, 1);
-            footer.Children.Add(white);
+            light.Children.Add(label);
+            light.Children.Add(_lightLogs);
+            Grid.SetColumn(light, 1);
+            footer.Children.Add(light);
 
             return footer;
         }
@@ -542,25 +587,29 @@ namespace BRStrap.UI
 
         // ---------- rows ----------
 
-        private static DataTemplate RowTemplate(bool white)
+        private static DataTemplate RowTemplate(bool light)
         {
-            // White mode raises the entire row to #FFFFFF. The normal mode keeps
-            // the quieter grey scale and only colours the level badge.
-            string timeColour = white ? "#FFFFFF" : "#6E727A";
-            string levelColour = white ? "#FFFFFF" : "#8A8F98";
-            string textColour = white ? "#FFFFFF" : "#C7CACF";
-            string repeatColour = white ? "#FFFFFF" : "#6E727A";
+            // Light mode simulates paper: white behind, dark ink on top. The
+            // level badge keeps a darker shade of its usual colour so it still
+            // reads as OK/WARN/ERRO without glowing on the white background.
+            string timeColour = light ? "#555555" : "#6E727A";
+            string levelColour = light ? "#555555" : "#8A8F98";
+            string textColour = light ? "#101010" : "#C7CACF";
+            string repeatColour = light ? "#555555" : "#6E727A";
+            string okColour = light ? "#1F5FBF" : "#4A8CFF";
+            string warnColour = light ? "#8A6100" : "#E0B15C";
+            string erroColour = light ? "#B33A3A" : "#E08585";
 
-            string triggers = white ? string.Empty :
+            string triggers =
                 "  <DataTemplate.Triggers>" +
                 "    <DataTrigger Binding='{Binding Level}' Value='OK'>" +
-                "      <Setter TargetName='lvl' Property='Foreground' Value='#4A8CFF'/>" +
+                "      <Setter TargetName='lvl' Property='Foreground' Value='" + okColour + "'/>" +
                 "    </DataTrigger>" +
                 "    <DataTrigger Binding='{Binding Level}' Value='WARN'>" +
-                "      <Setter TargetName='lvl' Property='Foreground' Value='#E0B15C'/>" +
+                "      <Setter TargetName='lvl' Property='Foreground' Value='" + warnColour + "'/>" +
                 "    </DataTrigger>" +
                 "    <DataTrigger Binding='{Binding Level}' Value='ERRO'>" +
-                "      <Setter TargetName='lvl' Property='Foreground' Value='#E08585'/>" +
+                "      <Setter TargetName='lvl' Property='Foreground' Value='" + erroColour + "'/>" +
                 "    </DataTrigger>" +
                 "  </DataTemplate.Triggers>";
 

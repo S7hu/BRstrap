@@ -43,10 +43,13 @@ namespace BRStrap.UI
 
         private readonly AppState _state;
         private readonly Action _backdropChanged;
+        private readonly Action _glassChanged;
         private readonly TextBox _accentInput;
         private readonly TextBox _secondaryInput;
         private readonly TextBlock _accentStatus;
         private readonly TextBlock _secondaryStatus;
+        private readonly ToggleSwitch _glassToggle;
+        private readonly TextBlock _glassStatus;
         private readonly List<Border> _accentChips = new List<Border>();
         private readonly List<Border> _secondaryChips = new List<Border>();
         private readonly Border _previewPhoto;
@@ -55,10 +58,11 @@ namespace BRStrap.UI
         private readonly TextBlock _imagePath;
         private readonly Button[] _dimButtons = new Button[4];
 
-        public CustomizationView(AppState state, Action backdropChanged)
+        public CustomizationView(AppState state, Action backdropChanged, Action glassChanged)
         {
             _state = state;
             _backdropChanged = backdropChanged;
+            _glassChanged = glassChanged;
 
             Margin = new Thickness(20, 16, 20, 12);
             RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -93,10 +97,16 @@ namespace BRStrap.UI
             _imagePath = Palette.MonoLabel(string.Empty, 10, Palette.Muted);
             _imagePath.TextTrimming = TextTrimming.CharacterEllipsis;
 
+            _glassToggle = new ToggleSwitch(_state.Settings.Glass);
+            _glassToggle.ToolTip = "deixa o fundo do Windows visível atrás do Strap";
+            _glassToggle.Changed += delegate { ApplyGlass(); };
+            _glassStatus = Palette.Label(string.Empty, 10, Palette.Muted, FontWeights.Normal);
+
             Children.Add(BuildHeader());
 
             StackPanel stack = new StackPanel();
             stack.Children.Add(ColorCard());
+            stack.Children.Add(GlassCard());
             stack.Children.Add(BackdropCard());
 
             ScrollViewer scroll = new ScrollViewer();
@@ -128,6 +138,7 @@ namespace BRStrap.UI
 
             UpdateBackdropPreview();
             UpdateDimButtons();
+            UpdateGlass();
         }
 
         // ---------- header ----------
@@ -138,7 +149,7 @@ namespace BRStrap.UI
             head.Margin = new Thickness(0, 0, 0, 14);
             head.Children.Add(Palette.Label("CUSTOMIZAÇÃO", 26, Palette.Text, FontWeights.Bold));
 
-            TextBlock sub = Palette.Label("cores dos botões e imagem de fundo do BRstrap",
+            TextBlock sub = Palette.Label("cores dos botões, vidro do Windows e imagem de fundo do BRstrap",
                 11.5, Palette.Muted, FontWeights.Normal);
             sub.Margin = new Thickness(0, 1, 0, 0);
             head.Children.Add(sub);
@@ -216,6 +227,94 @@ namespace BRStrap.UI
             Border card = Palette.Card(body);
             card.Margin = new Thickness(0, 0, 0, 10);
             return card;
+        }
+
+        // ---------- Windows glass ----------
+
+        private UIElement GlassCard()
+        {
+            StackPanel body = new StackPanel();
+
+            Grid head = new Grid();
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            StackPanel title = new StackPanel();
+            title.Orientation = Orientation.Horizontal;
+            title.Children.Add(Palette.Icon(
+                "M12 3 L20 8 V16 L12 21 L4 16 V8 Z M12 5.7 L6 9.3 V14.7 L12 18.3 L18 14.7 V9.3 Z",
+                14, Palette.Accent));
+
+            TextBlock titleText = Palette.Label("EFEITO VIDRO", 10.5, Palette.Accent,
+                FontWeights.SemiBold);
+            titleText.Margin = new Thickness(8, 0, 0, 0);
+            title.Children.Add(titleText);
+            head.Children.Add(title);
+
+            TextBlock hint = Palette.Label("Windows 10/11", 9.5, Palette.Muted,
+                FontWeights.Normal);
+            hint.HorizontalAlignment = HorizontalAlignment.Right;
+            hint.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(hint, 1);
+            head.Children.Add(hint);
+            body.Children.Add(head);
+
+            TextBlock desc = Palette.Label(
+                "deixa o papel de parede do Windows aparecer atrás do Strap, com desfoque.",
+                10, Palette.Muted, FontWeights.Normal);
+            desc.Margin = new Thickness(0, 4, 0, 0);
+            desc.TextWrapping = TextWrapping.Wrap;
+            body.Children.Add(desc);
+
+            Grid row = new Grid();
+            row.Margin = new Thickness(0, 12, 0, 0);
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            TextBlock label = Palette.Label("vidro do Windows", 11.5, Palette.Text,
+                FontWeights.SemiBold);
+            row.Children.Add(label);
+
+            StackPanel control = new StackPanel();
+            control.Orientation = Orientation.Horizontal;
+            control.VerticalAlignment = VerticalAlignment.Center;
+            _glassStatus.Margin = new Thickness(0, 0, 9, 0);
+            control.Children.Add(_glassStatus);
+            control.Children.Add(_glassToggle);
+            Grid.SetColumn(control, 1);
+            row.Children.Add(control);
+            body.Children.Add(row);
+
+            TextBlock note = Palette.Label(
+                "a imagem de fundo fica oculta enquanto o vidro estiver ligado.",
+                9.5, Palette.Muted, FontWeights.Normal);
+            note.Margin = new Thickness(0, 8, 0, 0);
+            note.TextWrapping = TextWrapping.Wrap;
+            body.Children.Add(note);
+
+            Border card = Palette.Card(body);
+            card.Margin = new Thickness(0, 0, 0, 10);
+            return card;
+        }
+
+        private void ApplyGlass()
+        {
+            _state.Settings.Glass = _glassToggle.IsOn;
+            _state.Settings.Save();
+
+            if (_glassChanged != null) _glassChanged();
+            UpdateGlass();
+            _state.Log("OK", _glassToggle.IsOn
+                ? "vidro: fundo do Windows ligado" : "vidro: desligado");
+        }
+
+        private void UpdateGlass()
+        {
+            if (_glassStatus == null) return;
+
+            _glassToggle.IsOn = _state.Settings.Glass;
+            _glassStatus.Text = _state.Settings.Glass ? "ligado" : "desligado";
+            _glassStatus.Foreground = _state.Settings.Glass ? Palette.Good : Palette.Muted;
         }
 
         private UIElement ColorSection(string title, string description, TextBox input,
