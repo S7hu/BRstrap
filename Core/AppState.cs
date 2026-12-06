@@ -149,6 +149,10 @@ namespace BRStrap.Core
         public int Injected;
         public string LastApplyText = "nunca";
 
+        // Name of the preset currently loaded in the list, if any. Used to
+        // write a clear old -> new entry when the user switches presets.
+        public string ActivePreset { get; private set; }
+
         // Direct injection counters, refreshed by the manual apply and the
         // auto-reapply timer. MemoryRunning is false while the client is closed.
         public int MemoryApplied;
@@ -331,7 +335,14 @@ namespace BRStrap.Core
         public void Clear()
         {
             Loaded.Clear();
+            ActivePreset = null;
             Notify();
+        }
+
+        // Called when the active preset file is deleted.
+        public void ForgetActivePreset()
+        {
+            ActivePreset = null;
         }
 
         public JObj Payload()
@@ -794,10 +805,22 @@ namespace BRStrap.Core
                 return;
             }
 
+            string previous = ActivePreset;
             Clear();
             for (int i = 0; i < saved.Count; i++) Add(saved[i]);
             Save();
-            Log("OK", "Preset carregado: " + name + " (" + saved.Count + " flags)");
+            ActivePreset = name;
+
+            if (!string.IsNullOrEmpty(previous) &&
+                !string.Equals(previous, name, StringComparison.OrdinalIgnoreCase))
+            {
+                Log("OK", "Preset alterado: " + previous + " -> " + name +
+                    " (" + saved.Count + " flags)");
+            }
+            else
+            {
+                Log("OK", "Preset carregado: " + name + " (" + saved.Count + " flags)");
+            }
         }
 
         public bool SavePreset(string name)

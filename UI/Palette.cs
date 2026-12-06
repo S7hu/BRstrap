@@ -64,7 +64,10 @@ namespace BRStrap.UI
         public static readonly SolidColorBrush NavActive = Mutable("#13223A");
         public static readonly SolidColorBrush NavActiveText = Mutable("#CFE0FF");
 
-        public static readonly FontFamily Ui = new FontFamily("Segoe UI");
+        // Corbel is a humanist face with a large x-height, easier to read on
+        // the dark panels than Segoe UI at the same size. The fallback covers
+        // machines where the font was removed from Windows.
+        public static readonly FontFamily Ui = new FontFamily("Corbel, Segoe UI");
         public static readonly FontFamily Mono = new FontFamily("Consolas");
 
         // The stock WPF scrollbar is a light Aero strip that clashes with the

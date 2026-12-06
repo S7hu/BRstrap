@@ -17,6 +17,9 @@ namespace BRStrap.Core
         // When true, only flags that also exist in a saved preset are applied.
         public bool PresetOnly = false;
 
+        // Renders every log row in white for extra contrast on the dark page.
+        public bool WhiteLogs = false;
+
         // Appearance: empty strings mean the built-in palette.
         public string AccentColor = string.Empty;
         public string SecondaryColor = string.Empty;
@@ -47,6 +50,7 @@ namespace BRStrap.Core
                 if (root["autoApplyOnLaunch"] is bool)
                     settings.AutoApplyOnLaunch = (bool)root["autoApplyOnLaunch"];
                 if (root["presetOnly"] is bool) settings.PresetOnly = (bool)root["presetOnly"];
+                if (root["whiteLogs"] is bool) settings.WhiteLogs = (bool)root["whiteLogs"];
 
                 string preferred = root["preferredVersion"] as string;
                 if (!string.IsNullOrEmpty(preferred)) settings.PreferredVersion = preferred.Trim();
@@ -91,6 +95,7 @@ namespace BRStrap.Core
             root["intervalSeconds"] = (long)IntervalSeconds;
             root["autoApplyOnLaunch"] = AutoApplyOnLaunch;
             root["presetOnly"] = PresetOnly;
+            root["whiteLogs"] = WhiteLogs;
             root["preferredVersion"] = PreferredVersion ?? string.Empty;
             root["accentColor"] = AccentColor ?? string.Empty;
             root["secondaryColor"] = SecondaryColor ?? string.Empty;

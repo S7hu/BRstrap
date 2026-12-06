@@ -8,7 +8,7 @@ em `ClientAppSettings.json`, que o cliente le na inicializacao.
 - Merge: as chaves que ja existem no arquivo ficam, so as suas sao sobrescritas.
 - Backup automatico antes de cada gravacao, com manifesto, e restauracao em um clique.
 - Sem protocolo sequestrado, sem troca de `RobloxPlayerLauncher`. O app so abre o Roblox.
-- Interface escura: fundo `#050506`, texto `#F2F3F5`. A barra de acoes usa azul no **Aplicar no Roblox** e azul-escuro nas acoes destrutivas.
+- Interface escura: fundo `#050506`, texto `#F2F3F5` e fonte Corbel (com Segoe UI de reserva), mais confortavel para leitura. A barra de acoes usa azul no **Aplicar no Roblox** e azul-escuro nas acoes destrutivas.
 
 ## Como usar
 
@@ -42,9 +42,9 @@ em `ClientAppSettings.json`, que o cliente le na inicializacao.
 |---|---|
 | Hub | cartoes de status, acesso rapido, auto-reapply, framerate cap, console |
 | FastFlags | formulario de nova FastFlag, tabela ativa/nome/valor/tipo/origem, barra com aplicar/salvar/importar/exportar/selecionar/remover/excluir |
-| Presets | conjuntos nomeados salvos em disco, carregar e apagar; modo que aplica só flags dos presets |
+| Presets | conjuntos nomeados salvos em disco, carregar e apagar; a troca de preset fica registrada no log |
 | Customizacao | cor dos botoes com paleta HSV e hexadecimal, cor secundaria, imagem de fundo e escurecimento |
-| Logs | busca, filtro por nivel, valor alterado de cada flag, exportar e acompanhar ao vivo |
+| Logs | busca, filtro por nivel, valor alterado de cada flag, opcao de texto branco e limpeza total |
 | Configuracoes | aplicacao (so flags dos presets), caminhos dos alvos, backups, catalogo, versao |
 
 ## Auto-reapply
@@ -54,6 +54,15 @@ antigo (o cliente reescreve o arquivo ao sair, em algumas instalacoes). Se volto
 reaplica o conjunto sem duplicar backup. Desliga no toggle do Hub.
 Quando a injecao na memoria termina, um aviso no canto confirma quantas flags entraram
 e em quais clientes; ele some sozinho.
+
+## Logs
+
+A pagina **Logs** mostra a sessao atual junto com os arquivos diarios de
+`%LOCALAPPDATA%\BRStrap\logs`. O toggle **texto branco** deixa todas as linhas em
+branco para melhorar o contraste no fundo escuro; a escolha fica salva.
+**Limpar** apaga as entradas em memoria, o historico carregado e todos os
+arquivos de log, inclusive o `brstrap.log` antigo. A rolagem acompanha as novas
+entradas automaticamente.
 
 ## Modo presets
 
@@ -82,7 +91,8 @@ Se voce adicionar `TaskSchedulerTargetFps` a mao na lista de flags, a sua vence 
   backdrop.*        imagem de fundo escolhida
   presets\*.json    conjuntos nomeados
   backups\<data>\   copia + manifesto de cada aplicacao
-  brstrap.log       log de eventos
+  logs\app-*.log    log diario de eventos
+  brstrap.log       log antigo (limpo junto com a pagina Logs)
 ```
 
 ## Build
