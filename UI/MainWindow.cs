@@ -63,9 +63,12 @@ namespace BRStrap.UI
         private Border _statusDot;
         private TextBlock _clock;
         private Border _toast;
+        private Border _toastIcon;
+        private TextBlock _toastTick;
         private TextBlock _toastEyebrow;
         private TextBlock _toastHeadline;
         private TextBlock _toastSub;
+        private Grid _toastBar;
         private DispatcherTimer _toastTimer;
 
         public MainWindow(Catalog catalog)
@@ -302,9 +305,6 @@ namespace BRStrap.UI
             _backdropImage.Stretch = Stretch.UniformToFill;
             _backdropImage.HorizontalAlignment = HorizontalAlignment.Stretch;
             _backdropImage.VerticalAlignment = VerticalAlignment.Stretch;
-            // The blur softens the borders of the wallpaper copy and hides the
-            // difference between the in-app backdrop and a moving window.
-            _backdropImage.Margin = new Thickness(-48);
             RenderOptions.SetBitmapScalingMode(_backdropImage, BitmapScalingMode.HighQuality);
 
             _backdropShade = new Border();
@@ -321,16 +321,18 @@ namespace BRStrap.UI
         {
             if (_backdrop == null) return;
 
-            bool glass = _state.Settings.Glass;
+            // Glass keeps the window surface transparent so DWM acrylic shows
+            // the live content behind the Strap, including other windows. The
+            // custom photo would cover that live view, so it is not even
+            // loaded while the effect is on; it returns when glass is off.
+            if (_state.Settings.Glass)
+            {
+                _backdropImage.Source = null;
+                _backdrop.Visibility = Visibility.Collapsed;
+                return;
+            }
 
-            // Glass pins a blurred copy of the Windows wallpaper inside the
-            // window. The DWM acrylic still runs underneath, but the copy is
-            // what keeps the wallpaper visible even when the Strap is on top
-            // of a browser, game or another app instead of the desktop.
-            BitmapSource image = Palette.LoadImage(glass
-                ? Palette.DesktopWallpaper()
-                : _state.Settings.BackgroundImage);
-
+            BitmapSource image = Palette.LoadImage(_state.Settings.BackgroundImage);
             if (image == null)
             {
                 _backdropImage.Source = null;
@@ -339,18 +341,8 @@ namespace BRStrap.UI
             }
 
             _backdropImage.Source = image;
-            _backdropImage.Margin = glass ? new Thickness(-48) : new Thickness(0);
-            _backdropImage.Opacity = glass ? 0.94 : 1.0;
-            _backdropImage.Effect = glass
-                ? new BlurEffect
-                {
-                    Radius = 36,
-                    KernelType = KernelType.Gaussian,
-                    RenderingBias = RenderingBias.Performance
-                }
-                : null;
 
-            int dim = glass ? 44 : _state.Settings.BackgroundDim;
+            int dim = _state.Settings.BackgroundDim;
             if (dim < 0) dim = 0;
             if (dim > 90) dim = 90;
             _backdropShade.Background = new SolidColorBrush(
@@ -718,29 +710,33 @@ namespace BRStrap.UI
             line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-            Border icon = new Border();
-            icon.Width = 32;
-            icon.Height = 32;
-            icon.CornerRadius = new CornerRadius(8);
-            icon.Background = Palette.GoodDim;
-            icon.VerticalAlignment = VerticalAlignment.Top;
-            icon.Margin = new Thickness(0, 1, 11, 0);
+            _toastIcon = new Border();
+            _toastIcon.Width = 32;
+            _toastIcon.Height = 32;
+            _toastIcon.CornerRadius = new CornerRadius(8);
+            _toastIcon.Background = Palette.GoodDim;
+            _toastIcon.VerticalAlignment = VerticalAlignment.Top;
+            _toastIcon.Margin = new Thickness(0, 1, 11, 0);
 
-            TextBlock tick = Palette.Label("✓", 15, Palette.Good, FontWeights.Bold);
-            tick.HorizontalAlignment = HorizontalAlignment.Center;
-            tick.VerticalAlignment = VerticalAlignment.Center;
-            icon.Child = tick;
-            line.Children.Add(icon);
+            _toastTick = Palette.Label("✓", 15, Palette.Good, FontWeights.Bold);
+            _toastTick.FontFamily = Palette.Display;
+            _toastTick.HorizontalAlignment = HorizontalAlignment.Center;
+            _toastTick.VerticalAlignment = VerticalAlignment.Center;
+            _toastIcon.Child = _toastTick;
+            line.Children.Add(_toastIcon);
 
             StackPanel words = new StackPanel();
-            _toastEyebrow = Palette.Label("INJEÇÃO CONCLUÍDA", 9.5, Palette.Good, FontWeights.SemiBold);
+            _toastEyebrow = Palette.Label("INJEÇÃO CONCLUÍDA", 10, Palette.Accent, FontWeights.SemiBold);
             words.Children.Add(_toastEyebrow);
 
-            _toastHeadline = Palette.Label("0 flags injetadas na memória", 15, Palette.Text, FontWeights.Bold);
+            _toastHeadline = Palette.Label("0 flags injetadas na memória", 16,
+                Palette.Text, FontWeights.SemiBold);
+            _toastHeadline.FontFamily = Palette.Display;
             _toastHeadline.Margin = new Thickness(0, 2, 0, 0);
             words.Children.Add(_toastHeadline);
 
-            _toastSub = Palette.Label(string.Empty, 10.5, Palette.Muted, FontWeights.Normal);
+            _toastSub = Palette.Label(string.Empty, 11, Palette.Muted, FontWeights.Normal);
+            _toastSub.FontFamily = Palette.Display;
             _toastSub.Margin = new Thickness(0, 3, 0, 0);
             _toastSub.TextWrapping = TextWrapping.Wrap;
             words.Children.Add(_toastSub);
@@ -757,7 +753,32 @@ namespace BRStrap.UI
             Grid.SetColumn(close, 2);
             line.Children.Add(close);
 
-            shell.Child = line;
+            // Small progress bar showing how many flags reached memory. The
+            // fill uses the same mutable accent brush as the primary buttons,
+            // so it follows the colour chosen in Customizacao.
+            _toastBar = new Grid();
+            _toastBar.ColumnDefinitions.Add(
+                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            _toastBar.ColumnDefinitions.Add(
+                new ColumnDefinition { Width = new GridLength(0, GridUnitType.Star) });
+
+            Border fill = new Border();
+            fill.Background = Palette.Accent;
+            fill.CornerRadius = new CornerRadius(1.5);
+            _toastBar.Children.Add(fill);
+
+            Border track = new Border();
+            track.Height = 3;
+            track.CornerRadius = new CornerRadius(1.5);
+            track.Background = Palette.PanelAlt;
+            track.ClipToBounds = true;
+            track.Margin = new Thickness(0, 11, 0, 0);
+            track.Child = _toastBar;
+
+            StackPanel body = new StackPanel();
+            body.Children.Add(line);
+            body.Children.Add(track);
+            shell.Child = body;
             return shell;
         }
 
@@ -767,11 +788,26 @@ namespace BRStrap.UI
 
             bool full = report.Failed == 0 && report.Missing == 0 &&
                         report.Applied >= report.Total - report.Skipped;
-            Brush accent = full ? Palette.Good : Palette.Amber;
 
-            _toast.BorderBrush = accent;
+            // Outline and progress bar follow the primary button colour. The
+            // icon keeps the semantic green check or partial warning.
+            _toast.BorderBrush = Palette.Accent;
             _toastEyebrow.Text = full ? "INJEÇÃO CONCLUÍDA" : "INJEÇÃO PARCIAL";
-            _toastEyebrow.Foreground = accent;
+            _toastEyebrow.Foreground = Palette.Accent;
+            _toastIcon.Background = full ? Palette.GoodDim : Palette.AccentDim;
+            _toastTick.Text = full ? "✓" : "!";
+            _toastTick.Foreground = full ? Palette.Good : (Brush)Palette.Accent;
+
+            double fraction = report.Total > 0
+                ? (double)report.Applied / report.Total
+                : 0.0;
+            if (fraction < 0) fraction = 0;
+            if (fraction > 1) fraction = 1;
+            _toastBar.ColumnDefinitions[0].Width =
+                new GridLength(fraction, GridUnitType.Star);
+            _toastBar.ColumnDefinitions[1].Width =
+                new GridLength(1.0 - fraction, GridUnitType.Star);
+
             _toastHeadline.Text = full
                 ? report.Applied.ToString(CultureInfo.InvariantCulture) + " flags injetadas na memória"
                 : report.Applied.ToString(CultureInfo.InvariantCulture) + " de " +

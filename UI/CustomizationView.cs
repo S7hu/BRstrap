@@ -98,7 +98,7 @@ namespace BRStrap.UI
             _imagePath.TextTrimming = TextTrimming.CharacterEllipsis;
 
             _glassToggle = new ToggleSwitch(_state.Settings.Glass);
-            _glassToggle.ToolTip = "deixa o fundo do Windows visível atrás do Strap";
+            _glassToggle.ToolTip = "deixa o app aberto atrás do Strap visível através da janela";
             _glassToggle.Changed += delegate { ApplyGlass(); };
             _glassStatus = Palette.Label(string.Empty, 10, Palette.Muted, FontWeights.Normal);
 
@@ -260,7 +260,7 @@ namespace BRStrap.UI
             body.Children.Add(head);
 
             TextBlock desc = Palette.Label(
-                "deixa o papel de parede do Windows aparecer atrás do Strap, com desfoque.",
+                "deixa o app aberto atrás do Strap aparecer através da janela, com desfoque.",
                 10, Palette.Muted, FontWeights.Normal);
             desc.Margin = new Thickness(0, 4, 0, 0);
             desc.TextWrapping = TextWrapping.Wrap;
@@ -286,7 +286,7 @@ namespace BRStrap.UI
             body.Children.Add(row);
 
             TextBlock note = Palette.Label(
-                "o papel de parede aparece mesmo sobre outras janelas; a imagem de fundo fica oculta enquanto o vidro estiver ligado.",
+                "o conteúdo do app que estiver atrás do Strap aparece ao vivo; a imagem de fundo fica oculta enquanto o vidro estiver ligado.",
                 9.5, Palette.Muted, FontWeights.Normal);
             note.Margin = new Thickness(0, 8, 0, 0);
             note.TextWrapping = TextWrapping.Wrap;
@@ -305,7 +305,7 @@ namespace BRStrap.UI
             if (_glassChanged != null) _glassChanged();
             UpdateGlass();
             _state.Log("OK", _glassToggle.IsOn
-                ? "vidro: fundo do Windows ligado" : "vidro: desligado");
+                ? "vidro: fundo do app ligado" : "vidro: desligado");
         }
 
         private void UpdateGlass()

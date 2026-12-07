@@ -45,7 +45,7 @@ em `ClientAppSettings.json`, que o cliente le na inicializacao.
 | Presets | conjuntos nomeados salvos em disco, carregar e apagar; a troca de preset fica registrada no log |
 | Customizacao | cor dos botoes com paleta HSV e hexadecimal, cor secundaria, vidro do Windows, imagem de fundo e escurecimento |
 | Logs | busca, filtro por nivel, valor alterado de cada flag, fundo branco com texto preto e limpeza total |
-| Configuracoes | aplicacao (so flags dos presets), caminhos dos alvos, backups, catalogo, versao |
+| Configuracoes | aplicacao (so flags preset), caminhos dos alvos, backups, catalogo, versao |
 | Suporte | meu Discord, os dois servidores da comunidade e o passo a passo para pedir ajuda |
 
 ## Auto-reapply
@@ -67,17 +67,15 @@ novas entradas automaticamente.
 
 ## Vidro do Windows
 
-Em **Customizacao > EFEITO VIDRO**, o toggle **vidro do Windows** deixa o fundo
-do Windows visivel atraves da janela usando o acrylic/blur do DWM (Windows 10 e
-11). O Strap tambem carrega uma copia desfocada do papel de parede atual e a
-mantem atras das superficies, entao o efeito continua aparecendo mesmo quando a
-janela esta sobre um navegador, jogo ou outro aplicativo, e nao apenas sobre a
-area de trabalho. As superficies ficam translucidas, a barra de titulo fica
+Em **Customizacao > EFEITO VIDRO**, o toggle **vidro do Windows** deixa o
+conteudo que esta atras da janela visivel atraves do acrylic/blur do DWM
+(Windows 10 e 11). O efeito mostra ao vivo o aplicativo aberto naquele momento,
+seja o navegador, um jogo ou a propria area de trabalho; nenhuma copia do papel
+de parede e carregada. As superficies ficam translucidas, a barra de titulo fica
 escura e a imagem de fundo personalizada e ocultada enquanto o efeito esta
 ligado. Ao desligar, as cores voltam a ser opacas e a imagem de fundo reaparece.
-O estado fica salvo em `settings.json`. Se o sistema nao oferecer o blur ou o
-papel de parede nao for encontrado, a janela continua com as superficies
-translucidas em vez de quebrar.
+O estado fica salvo em `settings.json`. Se o sistema nao oferecer o blur, a
+janela continua com as superficies translucidas em vez de quebrar.
 
 ## Suporte
 
@@ -92,7 +90,7 @@ explica onde abrir um ticket e o que enviar junto com o problema.
 
 ## Modo presets
 
-Em **Configuracoes > APLICACAO**, o toggle **aplicar somente flags dos presets**
+Em **Configuracoes > APLICACAO**, o toggle **aplicar apenas flags preset**
 faz a injecao e o `ClientAppSettings` receberem apenas flags que existem em pelo
 menos um preset salvo. Flags marcadas na lista que nao estao em nenhum preset sao
 ignoradas e aparecem no log. Com o modo ligado, a pagina FastFlags bloqueia
@@ -164,7 +162,7 @@ BRStrap.exe --apply <arquivo>   aplica um .json/.txt sem abrir a janela
 BRStrap.exe --restore           restaura o ultimo backup
 BRStrap.exe --list <termo>      busca no catalogo e imprime nome + offset
 BRStrap.exe --fps 240           grava o framerate cap e reaplica
-BRStrap.exe --selftest          checagens internas (63)
+BRStrap.exe --selftest          checagens internas (62)
 BRStrap.exe --offsets <path>    usa outro catalogo
 ```
 

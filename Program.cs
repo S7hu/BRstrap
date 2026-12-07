@@ -723,10 +723,6 @@ namespace BRStrap
                       Palette.PanelAlt.Color.A == 255,
                     "vidro: superfícies opacas ao desligar");
 
-                string wallpaper = Palette.DesktopWallpaper();
-                check(!string.IsNullOrEmpty(wallpaper) && File.Exists(wallpaper),
-                    "vidro: papel de parede do Windows localizado");
-
                 check(SupportView.Links.Length == 3 &&
                       SupportView.Links[0] == SupportView.ProfileUrl &&
                       SupportView.Links[1] == SupportView.ServerOne &&

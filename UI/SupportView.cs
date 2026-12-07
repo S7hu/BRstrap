@@ -113,8 +113,13 @@ namespace BRStrap.UI
             StackPanel body = new StackPanel();
             body.Children.Add(CardTitle(IconChat, "MEU DISCORD", "fale comigo no direct"));
 
-            TextBlock name = Palette.Label("S7hu", 23, Palette.Text, FontWeights.Bold);
-            name.Margin = new Thickness(0, 12, 0, 0);
+            // Display face at a larger size: the profile name is the focus of
+            // the card, and Segoe UI renders the "7" much cleaner than the
+            // old-style figures in Corbel.
+            TextBlock name = Palette.Label("S7hu", 30, Palette.Accent, FontWeights.Bold);
+            name.FontFamily = Palette.Display;
+            name.Margin = new Thickness(0, 10, 0, 0);
+            TextOptions.SetTextFormattingMode(name, TextFormattingMode.Display);
             body.Children.Add(name);
 
             TextBlock id = Palette.MonoLabel("ID " + ProfileId, 10.5, Palette.Muted);

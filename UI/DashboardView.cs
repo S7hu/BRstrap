@@ -85,6 +85,9 @@ namespace BRStrap.UI
             _systemTargets = Palette.Label("--", 10, Palette.Muted, FontWeights.Normal);
             _systemCatalog = Palette.Label("--", 10, Palette.Muted, FontWeights.Normal);
             _systemVersion = Palette.Label("--", 10, Palette.Muted, FontWeights.Normal);
+            _systemTargets.FontFamily = Palette.Display;
+            _systemCatalog.FontFamily = Palette.Display;
+            _systemVersion.FontFamily = Palette.Display;
             _systemDot = Palette.Dot(Palette.Muted, 7);
 
             _consoleEmpty = Palette.Label("sem eventos ainda", 11, Palette.Muted, FontWeights.Normal);
@@ -136,7 +139,7 @@ namespace BRStrap.UI
 
             if (install == null)
             {
-                _robloxValue.Text = "sem cliente";
+                _robloxValue.Text = "Sem cliente";
                 _robloxSub.Text = "Roblox nao instalado";
                 _systemRoblox.Text = "Roblox não instalado";
                 _systemBuild.Text = "build --";
@@ -144,7 +147,7 @@ namespace BRStrap.UI
             }
             else if (running > 0)
             {
-                _robloxValue.Text = "rodando";
+                _robloxValue.Text = "Rodando";
                 _robloxSub.Text = "build " + install.Version;
                 _systemRoblox.Text = "Roblox rodando";
                 _systemBuild.Text = "build " + install.Version;
@@ -152,7 +155,7 @@ namespace BRStrap.UI
             }
             else
             {
-                _robloxValue.Text = "parado";
+                _robloxValue.Text = "Parado";
                 _robloxSub.Text = "build " + install.Version;
                 _systemRoblox.Text = "Roblox parado";
                 _systemBuild.Text = "build " + install.Version;
@@ -219,8 +222,11 @@ namespace BRStrap.UI
 
         private static TextBlock Big(string text)
         {
-            TextBlock block = Palette.Label(text, 28, Palette.Text, FontWeights.Bold);
-            block.Margin = new Thickness(0, 4, 0, 0);
+            // Segoe UI has lining figures, so counts such as 15305 stay even
+            // and legible; Corbel's old-style digits made them look uneven.
+            TextBlock block = Palette.Label(text, 30, Palette.Text, FontWeights.Bold);
+            block.FontFamily = Palette.Display;
+            block.Margin = new Thickness(0, 2, 0, 0);
             return block;
         }
 
@@ -582,6 +588,7 @@ namespace BRStrap.UI
 
             string currentInterval = _state.Settings.IntervalSeconds.ToString(CultureInfo.InvariantCulture);
             ComboBox interval = Palette.MakeCombo("1", "2", "3", "5", "10", "30", "60");
+            interval.FontFamily = Palette.Display;
             interval.Width = 64;
             bool hasInterval = false;
             for (int i = 0; i < interval.Items.Count; i++)
@@ -635,6 +642,7 @@ namespace BRStrap.UI
             {
                 int value = presets[i];
                 Button preset = Palette.MakeButton(value.ToString(CultureInfo.InvariantCulture), false);
+                preset.FontFamily = Palette.Display;
                 preset.Padding = new Thickness(9, 5, 9, 5);
                 preset.Margin = new Thickness(6, 0, 0, 0);
                 preset.Click += delegate { _cap.Text = value.ToString(CultureInfo.InvariantCulture); };

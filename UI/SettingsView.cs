@@ -486,8 +486,8 @@ namespace BRStrap.UI
                     " xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'" +
                     " TargetType='ProgressBar'>" +
                     "  <Grid x:Name='PART_Track'>" +
-                    "    <Border Background='#141518' CornerRadius='2'/>" +
-                    "    <Border x:Name='PART_Indicator' Background='#4A8CFF'" +
+                    "    <Border Background='{TemplateBinding Background}' CornerRadius='2'/>" +
+                    "    <Border x:Name='PART_Indicator' Background='{TemplateBinding Foreground}'" +
                     "            CornerRadius='2' HorizontalAlignment='Left'/>" +
                     "  </Grid>" +
                     "</ControlTemplate>");
@@ -1156,12 +1156,12 @@ namespace BRStrap.UI
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
             StackPanel text = new StackPanel();
-            text.Children.Add(Palette.Label("aplicar somente flags dos presets", 12,
+            text.Children.Add(Palette.Label("aplicar apenas flags preset", 12,
                 Palette.Text, FontWeights.SemiBold));
 
             TextBlock hint = Palette.Label(
-                "quando ligado, flags da lista que não existem em nenhum preset salvo " +
-                "são ignoradas na injeção e no ClientAppSettings",
+                "quando ligado, apenas flags que existem em algum preset salvo são " +
+                "aplicadas; as demais são ignoradas na injeção e no ClientAppSettings",
                 10.5, Palette.Muted, FontWeights.Normal);
             hint.Margin = new Thickness(0, 3, 14, 0);
             hint.TextWrapping = TextWrapping.Wrap;
@@ -1180,7 +1180,7 @@ namespace BRStrap.UI
                 int presets = Library.Presets().Length;
                 if (toggle.IsOn)
                 {
-                    _state.Log("INFO", "modo presets ATIVADO: só flags dos presets serão " +
+                    _state.Log("INFO", "modo presets ATIVADO: só flags preset serão " +
                         "aplicadas; adicionar e importar bloqueados");
                     if (presets == 0)
                         _state.Log("WARN", "modo presets: nenhum preset salvo; carregue ou " +
