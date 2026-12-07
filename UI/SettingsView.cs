@@ -1141,6 +1141,7 @@ namespace BRStrap.UI
                 File.Exists(path) ? Palette.Muted : Palette.Bad, FontWeights.Normal);
             value.FontFamily = Palette.Mono;
             value.TextTrimming = TextTrimming.CharacterEllipsis;
+            value.ToolTip = path;
             Grid.SetColumn(value, 1);
             row.Children.Add(value);
 

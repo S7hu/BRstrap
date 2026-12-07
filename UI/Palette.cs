@@ -69,15 +69,11 @@ namespace BRStrap.UI
         public static readonly SolidColorBrush NavActiveText = Mutable("#CFE0FF");
         public static readonly Brush NavHover = Frozen("#141518");
 
-        // Corbel is a humanist face with a large x-height, easier to read on
-        // the dark panels than Segoe UI at the same size. The fallback covers
-        // machines where the font was removed from Windows.
-        public static readonly FontFamily Ui = new FontFamily("Corbel, Segoe UI");
+        // Segoe UI has even lining figures, so versions and counters do not
+        // bounce up and down like they did with Corbel.
+        public static readonly FontFamily Ui =
+            new FontFamily("Segoe UI Variable Text, Segoe UI, Arial");
         public static readonly FontFamily Mono = new FontFamily("Consolas");
-
-        // Corbel uses old-style (text) figures: the digits sit at different
-        // heights, which makes big counters such as 15305 look uneven. Segoe
-        // UI has lining figures, so numbers line up and are easier to read.
         public static readonly FontFamily Display =
             new FontFamily("Segoe UI Variable Display, Segoe UI, Arial");
 
@@ -358,6 +354,7 @@ namespace BRStrap.UI
             block.FontWeight = weight;
             block.FontFamily = Ui;
             block.VerticalAlignment = VerticalAlignment.Center;
+            TextOptions.SetTextFormattingMode(block, TextFormattingMode.Display);
             return block;
         }
 

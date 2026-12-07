@@ -1,9 +1,10 @@
-// Shell: brand bar, grouped horizontal navigation, page host, the watchdog tick.
+// Shell: brand bar, grouped navigation, page host, the watchdog tick.
 using System;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -49,15 +50,19 @@ namespace BRStrap.UI
         private readonly SupportView _support;
         private readonly Grid _host;
         private readonly bool _preview;
+        private readonly Grid _root;
+        private readonly Grid _body;
 
         private readonly Button[] _nav;
         private readonly Path[] _glyphs;
         private readonly TextBlock[] _navLabels;
         private DispatcherTimer _timer;
+        private int _page;
 
         private Grid _backdrop;
         private Image _backdropImage;
         private Border _backdropShade;
+        private GifPlayer _backdropPlayer;
 
         private TextBlock _statusText;
         private Border _statusDot;
@@ -88,20 +93,20 @@ namespace BRStrap.UI
             Palette.ApplyGlass(_state.Settings.Glass);
 
             Title = "BRstrap " + AppIcon.Version;
-            Width = 1180;
-            Height = 790;
-            MinWidth = 1000;
-            MinHeight = 640;
+            ApplyWindowSize(IsVerticalLayout);
             Background = Palette.Back;
             Foreground = Palette.Text;
             FontFamily = Palette.Ui;
+            UseLayoutRounding = true;
+            SnapsToDevicePixels = true;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             Icon = AppIcon.Window();
 
             _dashboard = new DashboardView(_state, Show, delegate { Show(1); });
             _flags = new FlagsView(_state);
             _presets = new PresetsView(_state);
-            _customization = new CustomizationView(_state, ApplyBackdrop, ApplyGlass);
+            _customization = new CustomizationView(_state, ApplyBackdrop, ApplyGlass,
+                ApplyWindowLayout);
             _settings = new SettingsView(_state);
             _logs = new LogsView(_state);
             _support = new SupportView(_state);
@@ -119,30 +124,27 @@ namespace BRStrap.UI
             _glyphs = new Path[7];
             _navLabels = new TextBlock[7];
 
-            Grid root = new Grid();
-            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            _root = new Grid();
+            _root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            _root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
             _backdrop = BuildBackdrop();
-            Grid.SetRowSpan(_backdrop, 3);
-            root.Children.Add(_backdrop);
+            Grid.SetRowSpan(_backdrop, 2);
+            _root.Children.Add(_backdrop);
 
-            root.Children.Add(BuildTopBar());
+            _root.Children.Add(BuildTopBar());
 
-            UIElement nav = BuildNav();
-            Grid.SetRow(nav, 1);
-            root.Children.Add(nav);
-
-            Grid.SetRow(_host, 2);
-            root.Children.Add(_host);
+            _body = new Grid();
+            Grid.SetRow(_body, 1);
+            _root.Children.Add(_body);
 
             _toast = BuildToast();
-            Grid.SetRowSpan(_toast, 3);
+            Grid.SetRowSpan(_toast, 2);
             Panel.SetZIndex(_toast, 100);
-            root.Children.Add(_toast);
+            _root.Children.Add(_toast);
 
-            Content = root;
+            BuildShell();
+            Content = _root;
             ApplyBackdrop();
             SourceInitialized += delegate { ApplyWindowGlass(); };
 
@@ -221,9 +223,78 @@ namespace BRStrap.UI
             Closed += delegate
             {
                 if (_timer != null) _timer.Stop();
+                if (_backdropPlayer != null) _backdropPlayer.Stop();
                 if (!_preview) _state.Save();
                 RobloxClient.ReleaseSingleton();
             };
+        }
+
+        private bool IsVerticalLayout
+        {
+            get
+            {
+                return string.Equals(_state.Settings.WindowLayout, "vertical",
+                    StringComparison.OrdinalIgnoreCase);
+            }
+        }
+
+        private void ApplyWindowSize(bool vertical)
+        {
+            Rect area = SystemParameters.WorkArea;
+            double width = vertical ? 900 : 1180;
+            double height = vertical ? 1000 : 790;
+
+            width = Math.Min(width, Math.Max(760, area.Width - 40));
+            height = Math.Min(height, Math.Max(620, area.Height - 40));
+
+            MinWidth = Math.Min(vertical ? 760 : 1000, width);
+            MinHeight = Math.Min(vertical ? 700 : 640, height);
+            Width = width;
+            Height = height;
+        }
+
+        private void ApplyWindowLayout()
+        {
+            if (WindowState != WindowState.Normal) WindowState = WindowState.Normal;
+            ApplyWindowSize(IsVerticalLayout);
+            BuildShell();
+
+            Rect area = SystemParameters.WorkArea;
+            Left = area.Left + Math.Max(0, (area.Width - Width) / 2);
+            Top = area.Top + Math.Max(0, (area.Height - Height) / 2);
+        }
+
+        private void BuildShell()
+        {
+            bool vertical = IsVerticalLayout;
+
+            _body.Children.Clear();
+            _body.RowDefinitions.Clear();
+            _body.ColumnDefinitions.Clear();
+            Grid.SetRow(_host, 0);
+            Grid.SetColumn(_host, 0);
+
+            UIElement nav = BuildNav(vertical);
+
+            if (vertical)
+            {
+                _body.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                _body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                _body.Children.Add(nav);
+                Grid.SetColumn(_host, 1);
+                _body.Children.Add(_host);
+            }
+            else
+            {
+                _body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                _body.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+                _body.Children.Add(nav);
+                Grid.SetRow(_host, 1);
+                _body.Children.Add(_host);
+            }
+
+            _dashboard.SetVertical(vertical);
+            ApplyNavSelection();
         }
 
         private UIElement BuildTopBar()
@@ -277,8 +348,9 @@ namespace BRStrap.UI
             right.HorizontalAlignment = HorizontalAlignment.Right;
             right.VerticalAlignment = VerticalAlignment.Center;
 
-            _clock = Palette.Label(NowText(), 10, Palette.Muted, FontWeights.Normal);
+            _clock = Palette.Label(NowText(), 10.5, Palette.Muted, FontWeights.Normal);
             _clock.Margin = new Thickness(0, 0, 14, 0);
+            TextOptions.SetTextFormattingMode(_clock, TextFormattingMode.Ideal);
             right.Children.Add(_clock);
 
             Border version = new Border();
@@ -307,6 +379,11 @@ namespace BRStrap.UI
             _backdropImage.VerticalAlignment = VerticalAlignment.Stretch;
             RenderOptions.SetBitmapScalingMode(_backdropImage, BitmapScalingMode.HighQuality);
 
+            _backdropPlayer = new GifPlayer(delegate(BitmapSource source)
+            {
+                _backdropImage.Source = source;
+            });
+
             _backdropShade = new Border();
             _backdropShade.Background = new SolidColorBrush(Color.FromArgb(115, 5, 5, 6));
 
@@ -321,32 +398,26 @@ namespace BRStrap.UI
         {
             if (_backdrop == null) return;
 
-            // Glass keeps the window surface transparent so DWM acrylic shows
-            // the live content behind the Strap, including other windows. The
-            // custom photo would cover that live view, so it is not even
-            // loaded while the effect is on; it returns when glass is off.
             if (_state.Settings.Glass)
             {
-                _backdropImage.Source = null;
+                _backdropPlayer.Clear();
                 _backdrop.Visibility = Visibility.Collapsed;
                 return;
             }
-
-            BitmapSource image = Palette.LoadImage(_state.Settings.BackgroundImage);
-            if (image == null)
-            {
-                _backdropImage.Source = null;
-                _backdrop.Visibility = Visibility.Collapsed;
-                return;
-            }
-
-            _backdropImage.Source = image;
 
             int dim = _state.Settings.BackgroundDim;
             if (dim < 0) dim = 0;
             if (dim > 90) dim = 90;
             _backdropShade.Background = new SolidColorBrush(
                 Color.FromArgb((byte)(dim * 255 / 100), 5, 5, 6));
+
+            _backdropPlayer.Play(_state.Settings.BackgroundImage);
+            if (_backdropImage.Source == null)
+            {
+                _backdrop.Visibility = Visibility.Collapsed;
+                return;
+            }
+
             _backdrop.Visibility = Visibility.Visible;
         }
 
@@ -516,42 +587,92 @@ namespace BRStrap.UI
                 ref WindowCompositionAttributeData data);
         }
 
-        private UIElement BuildNav()
+        private UIElement BuildNav(bool vertical)
         {
             Border nav = new Border();
             nav.Background = Palette.Panel;
             nav.BorderBrush = Palette.Line;
+
+            if (vertical)
+            {
+                nav.Width = 172;
+                nav.BorderThickness = new Thickness(0, 0, 1, 0);
+                nav.Padding = new Thickness(12, 16, 12, 14);
+
+                Grid line = new Grid();
+                line.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                line.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+                line.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+                StackPanel groups = new StackPanel();
+                groups.Children.Add(NavGroup("VISÃO GERAL",
+                    new string[] { IconHome },
+                    new string[] { "Início" },
+                    new int[] { 0 }, true));
+                groups.Children.Add(NavGroup("CONFIGURAR",
+                    new string[] { IconFlags, IconPresets, IconCustomization },
+                    new string[] { "FastFlags", "Presets", "Customização" },
+                    new int[] { 1, 2, 3 }, true));
+                groups.Children.Add(NavGroup("FERRAMENTAS",
+                    new string[] { IconLogs, IconSettings },
+                    new string[] { "Logs", "Configurações" },
+                    new int[] { 4, 5 }, true));
+                groups.Children.Add(NavGroup("AJUDA",
+                    new string[] { IconSupport },
+                    new string[] { "Suporte" },
+                    new int[] { 6 }, true));
+                line.Children.Add(groups);
+
+                StackPanel status = BuildStatus();
+                status.Margin = new Thickness(2, 0, 0, 0);
+                Grid.SetRow(status, 2);
+                line.Children.Add(status);
+
+                nav.Child = line;
+                return nav;
+            }
+
             nav.BorderThickness = new Thickness(0, 0, 0, 1);
             nav.Padding = new Thickness(20, 8, 20, 8);
 
-            Grid line = new Grid();
-            line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            Grid horizontal = new Grid();
+            horizontal.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            horizontal.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-            StackPanel groups = new StackPanel();
-            groups.Orientation = Orientation.Horizontal;
-            groups.Children.Add(NavGroup("VISÃO GERAL",
+            StackPanel groupsH = new StackPanel();
+            groupsH.Orientation = Orientation.Horizontal;
+            groupsH.Children.Add(NavGroup("VISÃO GERAL",
                 new string[] { IconHome },
                 new string[] { "Início" },
-                new int[] { 0 }));
-            groups.Children.Add(NavGroup("CONFIGURAR",
+                new int[] { 0 }, false));
+            groupsH.Children.Add(NavGroup("CONFIGURAR",
                 new string[] { IconFlags, IconPresets, IconCustomization },
                 new string[] { "FastFlags", "Presets", "Customização" },
-                new int[] { 1, 2, 3 }));
-            groups.Children.Add(NavGroup("FERRAMENTAS",
+                new int[] { 1, 2, 3 }, false));
+            groupsH.Children.Add(NavGroup("FERRAMENTAS",
                 new string[] { IconLogs, IconSettings },
                 new string[] { "Logs", "Configurações" },
-                new int[] { 4, 5 }));
-            groups.Children.Add(NavGroup("AJUDA",
+                new int[] { 4, 5 }, false));
+            groupsH.Children.Add(NavGroup("AJUDA",
                 new string[] { IconSupport },
                 new string[] { "Suporte" },
-                new int[] { 6 }));
-            line.Children.Add(groups);
+                new int[] { 6 }, false));
+            horizontal.Children.Add(groupsH);
 
+            StackPanel statusH = BuildStatus();
+            statusH.Margin = new Thickness(0, 0, 0, 7);
+            Grid.SetColumn(statusH, 1);
+            horizontal.Children.Add(statusH);
+
+            nav.Child = horizontal;
+            return nav;
+        }
+
+        private StackPanel BuildStatus()
+        {
             StackPanel status = new StackPanel();
             status.Orientation = Orientation.Horizontal;
             status.VerticalAlignment = VerticalAlignment.Bottom;
-            status.Margin = new Thickness(0, 0, 0, 7);
 
             _statusDot = Palette.Dot(Palette.Accent, 7);
             _statusDot.Margin = new Thickness(0, 0, 7, 0);
@@ -559,33 +680,31 @@ namespace BRStrap.UI
 
             _statusText = Palette.Label("verificando", 10.5, Palette.Text, FontWeights.Normal);
             status.Children.Add(_statusText);
-
-            Grid.SetColumn(status, 1);
-            line.Children.Add(status);
-
-            nav.Child = line;
-            return nav;
+            return status;
         }
 
-        private UIElement NavGroup(string title, string[] icons, string[] labels, int[] pages)
+        private UIElement NavGroup(string title, string[] icons, string[] labels, int[] pages,
+            bool vertical)
         {
             StackPanel group = new StackPanel();
-            group.Margin = new Thickness(0, 0, 20, 0);
+            group.Margin = vertical
+                ? new Thickness(0, 0, 0, 14)
+                : new Thickness(0, 0, 20, 0);
 
             TextBlock caption = Palette.Label(title, 8.5, Palette.Muted, FontWeights.SemiBold);
             caption.Margin = new Thickness(2, 0, 0, 4);
             group.Children.Add(caption);
 
             StackPanel row = new StackPanel();
-            row.Orientation = Orientation.Horizontal;
+            row.Orientation = vertical ? Orientation.Vertical : Orientation.Horizontal;
             for (int i = 0; i < labels.Length; i++)
-                row.Children.Add(Nav(icons[i], labels[i], pages[i]));
+                row.Children.Add(Nav(icons[i], labels[i], pages[i], vertical));
             group.Children.Add(row);
 
             return group;
         }
 
-        private Button Nav(string icon, string text, int index)
+        private Button Nav(string icon, string text, int index, bool vertical)
         {
             Path glyph = Palette.Icon(icon, 15, Palette.Muted);
             glyph.Margin = new Thickness(0, 0, 7, 0);
@@ -601,14 +720,25 @@ namespace BRStrap.UI
             Button button = new Button();
             button.Content = content;
             button.Height = 34;
-            button.Margin = new Thickness(0, 0, 4, 0);
-            button.Padding = new Thickness(12, 0, 12, 0);
             button.Background = Brushes.Transparent;
             button.BorderThickness = new Thickness(0);
             button.Cursor = System.Windows.Input.Cursors.Hand;
             button.ToolTip = text;
             button.Template = NavTemplate();
+            AutomationProperties.SetName(button, text);
             button.Click += delegate { Show(index); };
+
+            if (vertical)
+            {
+                button.HorizontalAlignment = HorizontalAlignment.Stretch;
+                button.Margin = new Thickness(0, 0, 0, 3);
+                button.Padding = new Thickness(10, 0, 10, 0);
+            }
+            else
+            {
+                button.Margin = new Thickness(0, 0, 4, 0);
+                button.Padding = new Thickness(12, 0, 12, 0);
+            }
 
             _nav[index] = button;
             _glyphs[index] = glyph;
@@ -624,7 +754,7 @@ namespace BRStrap.UI
             border.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Border.BackgroundProperty));
 
             FrameworkElementFactory content = new FrameworkElementFactory(typeof(ContentPresenter));
-            content.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+            content.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Left);
             content.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
             content.SetValue(FrameworkElement.MarginProperty,
                 new TemplateBindingExtension(Control.PaddingProperty));
@@ -886,6 +1016,8 @@ namespace BRStrap.UI
 
         private void Show(int page)
         {
+            _page = page;
+
             _dashboard.Visibility = page == 0 ? Visibility.Visible : Visibility.Collapsed;
             _flags.Visibility = page == 1 ? Visibility.Visible : Visibility.Collapsed;
             _presets.Visibility = page == 2 ? Visibility.Visible : Visibility.Collapsed;
@@ -894,14 +1026,7 @@ namespace BRStrap.UI
             _settings.Visibility = page == 5 ? Visibility.Visible : Visibility.Collapsed;
             _support.Visibility = page == 6 ? Visibility.Visible : Visibility.Collapsed;
 
-            for (int i = 0; i < _nav.Length; i++)
-            {
-                bool active = i == page;
-                _nav[i].Background = active ? Palette.NavActive : Brushes.Transparent;
-                _glyphs[i].Fill = active ? Palette.ToolbarPrimary : Palette.Muted;
-                _navLabels[i].Foreground = active ? Palette.NavActiveText : Palette.Muted;
-                _navLabels[i].FontWeight = active ? FontWeights.SemiBold : FontWeights.Normal;
-            }
+            ApplyNavSelection();
 
             if (page == 0) _dashboard.Refresh();
             if (page == 1) _flags.Refresh();
@@ -909,6 +1034,18 @@ namespace BRStrap.UI
             if (page == 3) _customization.Refresh();
             if (page == 4) _logs.Refresh();
             if (page == 5) _settings.Refresh();
+        }
+
+        private void ApplyNavSelection()
+        {
+            for (int i = 0; i < _nav.Length; i++)
+            {
+                bool active = i == _page;
+                _nav[i].Background = active ? Palette.NavActive : Brushes.Transparent;
+                _glyphs[i].Fill = active ? Palette.ToolbarPrimary : Palette.Muted;
+                _navLabels[i].Foreground = active ? Palette.NavActiveText : Palette.Muted;
+                _navLabels[i].FontWeight = active ? FontWeights.SemiBold : FontWeights.Normal;
+            }
         }
 
         // Used by --shotflags so the build can verify the list page too.

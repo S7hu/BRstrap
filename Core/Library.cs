@@ -29,6 +29,7 @@ namespace BRStrap.Core
         public string SecondaryColor = string.Empty;
         public string BackgroundImage = string.Empty;
         public int BackgroundDim = 45;
+        public string WindowLayout = "horizontal";
 
         // Full version-<hash> folder the user picked on the settings page.
         // Empty means "use the newest installed build".
@@ -71,6 +72,13 @@ namespace BRStrap.Core
                 string background = root["backgroundImage"] as string;
                 if (!string.IsNullOrEmpty(background)) settings.BackgroundImage = background.Trim();
 
+                string layout = root["windowLayout"] as string;
+                if (!string.IsNullOrEmpty(layout))
+                {
+                    layout = layout.Trim().ToLowerInvariant();
+                    if (layout == "vertical" || layout == "horizontal") settings.WindowLayout = layout;
+                }
+
                 object dim = root["backgroundDim"];
                 if (dim is long)
                 {
@@ -112,6 +120,7 @@ namespace BRStrap.Core
             root["secondaryColor"] = SecondaryColor ?? string.Empty;
             root["backgroundImage"] = BackgroundImage ?? string.Empty;
             root["backgroundDim"] = (long)BackgroundDim;
+            root["windowLayout"] = WindowLayout ?? "horizontal";
 
             File.WriteAllText(ClientSettings.SettingsPath, Json.Write(root, true),
                 new UTF8Encoding(false));

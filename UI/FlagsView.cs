@@ -505,6 +505,8 @@ namespace BRStrap.UI
             utility.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             utility.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             utility.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            utility.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            utility.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
             StackPanel tools = new StackPanel();
             tools.Orientation = Orientation.Horizontal;
@@ -545,6 +547,24 @@ namespace BRStrap.UI
 
             Grid.SetColumn(danger, 2);
             utility.Children.Add(danger);
+
+            // The destructive pair drops under the tools when the page is
+            // narrow, instead of running past the card edge.
+            bool stacked = false;
+            utility.SizeChanged += delegate
+            {
+                bool narrow = utility.ActualWidth < 700;
+                if (narrow == stacked) return;
+                stacked = narrow;
+
+                Grid.SetRow(danger, narrow ? 1 : 0);
+                Grid.SetColumn(danger, narrow ? 0 : 2);
+                Grid.SetColumnSpan(danger, narrow ? 3 : 1);
+                danger.HorizontalAlignment = narrow
+                    ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+                danger.Margin = narrow ? new Thickness(0, 8, 0, 0) : new Thickness(0);
+            };
+
             body.Children.Add(utility);
 
             shell.Child = body;

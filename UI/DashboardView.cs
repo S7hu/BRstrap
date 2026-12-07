@@ -49,6 +49,11 @@ namespace BRStrap.UI
         private readonly TextBlock _systemVersion;
         private readonly Border _systemDot;
 
+        private Grid _cards;
+        private readonly UIElement[] _cardItems = new UIElement[4];
+        private Grid _quick;
+        private readonly Button[] _quickTiles = new Button[4];
+
         public DashboardView(AppState state, Action<int> navigate, Action openFlags)
         {
             _state = state;
@@ -222,8 +227,6 @@ namespace BRStrap.UI
 
         private static TextBlock Big(string text)
         {
-            // Segoe UI has lining figures, so counts such as 15305 stay even
-            // and legible; Corbel's old-style digits made them look uneven.
             TextBlock block = Palette.Label(text, 30, Palette.Text, FontWeights.Bold);
             block.FontFamily = Palette.Display;
             block.Margin = new Thickness(0, 2, 0, 0);
@@ -232,18 +235,50 @@ namespace BRStrap.UI
 
         private UIElement BuildCards()
         {
-            Grid row = new Grid();
-            row.Margin = new Thickness(0, 0, 0, 12);
-            for (int i = 0; i < 4; i++)
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            _cards = new Grid();
+            _cards.Margin = new Thickness(0, 0, 0, 12);
 
-            row.Children.Add(CardAt(StatCard(IconFlag, "flags carregadas", _flagsValue,
-                Palette.Label("no conjunto atual", 11, Palette.Muted, FontWeights.Normal)), 0));
-            row.Children.Add(CardAt(StatCard(IconChip, "roblox", _robloxValue, _robloxSub), 1));
-            row.Children.Add(CardAt(StatCard(IconBolt, "offsets", _offsetsValue, _offsetsSub), 2));
-            row.Children.Add(CardAt(StatCard(IconPlay, "injetadas", _injectedValue, _injectedSub), 3));
+            _cardItems[0] = StatCard(IconFlag, "flags carregadas", _flagsValue,
+                Palette.Label("no conjunto atual", 11, Palette.Muted, FontWeights.Normal));
+            _cardItems[1] = StatCard(IconChip, "roblox", _robloxValue, _robloxSub);
+            _cardItems[2] = StatCard(IconBolt, "offsets", _offsetsValue, _offsetsSub);
+            _cardItems[3] = StatCard(IconPlay, "injetadas", _injectedValue, _injectedSub);
 
-            return row;
+            for (int i = 0; i < _cardItems.Length; i++) _cards.Children.Add(_cardItems[i]);
+            LayoutCards(false);
+            return _cards;
+        }
+
+        public void SetVertical(bool vertical)
+        {
+            LayoutCards(vertical);
+            LayoutQuickAccess(vertical);
+        }
+
+        private void LayoutCards(bool vertical)
+        {
+            if (_cards == null) return;
+
+            _cards.ColumnDefinitions.Clear();
+            _cards.RowDefinitions.Clear();
+
+            int columns = vertical ? 2 : 4;
+            for (int i = 0; i < columns; i++)
+                _cards.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            for (int i = 0; i < (vertical ? 2 : 1); i++)
+                _cards.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+            for (int i = 0; i < _cardItems.Length; i++)
+            {
+                UIElement card = _cardItems[i];
+                int column = i % columns;
+                int row = i / columns;
+
+                Grid.SetColumn(card, column);
+                Grid.SetRow(card, row);
+                ((FrameworkElement)card).Margin = new Thickness(0, 0,
+                    column < columns - 1 ? 10 : 0, vertical && row == 0 ? 10 : 0);
+            }
         }
 
         private static Border StatCard(string icon, string title, TextBlock value, TextBlock sub)
@@ -262,15 +297,7 @@ namespace BRStrap.UI
             sub.Margin = new Thickness(0, 2, 0, 0);
             body.Children.Add(sub);
 
-            Border card = Palette.Card(body, new Thickness(14, 12, 14, 12));
-            card.Margin = new Thickness(0, 0, 10, 0);
-            return card;
-        }
-
-        private static UIElement CardAt(UIElement card, int column)
-        {
-            Grid.SetColumn(card, column);
-            return card;
+            return Palette.Card(body, new Thickness(14, 12, 14, 12));
         }
 
         // ---------- hub ----------
@@ -339,37 +366,46 @@ namespace BRStrap.UI
 
         private UIElement BuildQuickAccess()
         {
-            Grid row = new Grid();
-            row.Margin = new Thickness(0, 0, 0, 0);
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            row.RowDefinitions.Add(new RowDefinition { Height = new GridLength(76) });
-            row.RowDefinitions.Add(new RowDefinition { Height = new GridLength(76) });
-
-            Button flags = Tile(IconFlag, "FastFlags", "editor, tabela e importação",
+            _quick = new Grid();
+            _quickTiles[0] = Tile(IconFlag, "FastFlags", "editor, tabela e importação",
                 _tileFlagsBadge, 1);
-            flags.Margin = new Thickness(0, 0, 8, 8);
-            row.Children.Add(flags);
-
-            Button presets = Tile(IconPresets, "Presets", "conjuntos salvos em disco",
+            _quickTiles[1] = Tile(IconPresets, "Presets", "conjuntos salvos em disco",
                 _tilePresetsBadge, 2);
-            presets.Margin = new Thickness(0, 0, 0, 8);
-            Grid.SetColumn(presets, 1);
-            row.Children.Add(presets);
-
-            Button logs = Tile(IconLogs, "Logs", "eventos e histórico ao vivo",
+            _quickTiles[2] = Tile(IconLogs, "Logs", "eventos e histórico ao vivo",
                 _tileLogsBadge, 4);
-            logs.Margin = new Thickness(0, 0, 8, 0);
-            Grid.SetRow(logs, 1);
-            row.Children.Add(logs);
-
-            Button settings = Tile(IconSettings, "Configurações", "versões, caminhos e backups",
+            _quickTiles[3] = Tile(IconSettings, "Configurações", "versões, caminhos e backups",
                 _tileSettingsBadge, 5);
-            Grid.SetRow(settings, 1);
-            Grid.SetColumn(settings, 1);
-            row.Children.Add(settings);
 
-            return row;
+            for (int i = 0; i < _quickTiles.Length; i++) _quick.Children.Add(_quickTiles[i]);
+            LayoutQuickAccess(false);
+            return _quick;
+        }
+
+        private void LayoutQuickAccess(bool vertical)
+        {
+            if (_quick == null) return;
+
+            _quick.ColumnDefinitions.Clear();
+            _quick.RowDefinitions.Clear();
+
+            int columns = vertical ? 1 : 2;
+            for (int i = 0; i < columns; i++)
+                _quick.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            for (int i = 0; i < (vertical ? 4 : 2); i++)
+                _quick.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+            for (int i = 0; i < _quickTiles.Length; i++)
+            {
+                Button tile = _quickTiles[i];
+                int column = i % columns;
+                int row = i / columns;
+
+                Grid.SetColumn(tile, column);
+                Grid.SetRow(tile, row);
+                tile.Height = vertical ? 58 : 76;
+                tile.Margin = new Thickness(0, 0,
+                    column < columns - 1 ? 8 : 0, row < (vertical ? 3 : 1) ? 8 : 0);
+            }
         }
 
         private Button Tile(string icon, string title, string sub, TextBlock badge, int page)
@@ -390,6 +426,7 @@ namespace BRStrap.UI
             words.Children.Add(Palette.Label(title, 12.5, Palette.Text, FontWeights.SemiBold));
             TextBlock subLabel = Palette.Label(sub, 10, Palette.Muted, FontWeights.Normal);
             subLabel.Margin = new Thickness(0, 1, 0, 0);
+            subLabel.TextTrimming = TextTrimming.CharacterEllipsis;
             words.Children.Add(subLabel);
 
             Border badgeBox = new Border();

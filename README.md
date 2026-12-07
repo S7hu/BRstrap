@@ -8,7 +8,7 @@ em `ClientAppSettings.json`, que o cliente le na inicializacao.
 - Merge: as chaves que ja existem no arquivo ficam, so as suas sao sobrescritas.
 - Backup automatico antes de cada gravacao, com manifesto, e restauracao em um clique.
 - Sem protocolo sequestrado, sem troca de `RobloxPlayerLauncher`. O app so abre o Roblox.
-- Interface escura: fundo `#050506`, texto `#F2F3F5` e fonte Corbel (com Segoe UI de reserva), mais confortavel para leitura. A barra de acoes usa azul no **Aplicar no Roblox** e azul-escuro nas acoes destrutivas.
+- Interface escura: fundo `#050506`, texto `#F2F3F5` e fonte Segoe UI, com numerais alinhados e leitura confortavel. A barra de acoes usa azul no **Aplicar no Roblox** e azul-escuro nas acoes destrutivas.
 
 ## Como usar
 
@@ -43,7 +43,7 @@ em `ClientAppSettings.json`, que o cliente le na inicializacao.
 | Hub | cartoes de status, acesso rapido, auto-reapply, framerate cap, console |
 | FastFlags | formulario de nova FastFlag, tabela ativa/nome/valor/tipo/origem, barra com aplicar/salvar/importar/exportar/selecionar/remover/excluir |
 | Presets | conjuntos nomeados salvos em disco, carregar e apagar; a troca de preset fica registrada no log |
-| Customizacao | cor dos botoes com paleta HSV e hexadecimal, cor secundaria, vidro do Windows, imagem de fundo e escurecimento |
+| Customizacao | cor dos botoes com paleta HSV e hexadecimal, cor secundaria, efeito vidro, imagem ou GIF de fundo, escurecimento e formato da janela |
 | Logs | busca, filtro por nivel, valor alterado de cada flag, fundo branco com texto preto e limpeza total |
 | Configuracoes | aplicacao (so flags preset), caminhos dos alvos, backups, catalogo, versao |
 | Suporte | meu Discord, os dois servidores da comunidade e o passo a passo para pedir ajuda |
@@ -65,17 +65,27 @@ salva. **Limpar** apaga as entradas em memoria, o historico carregado e todos
 os arquivos de log, inclusive o `brstrap.log` antigo. A rolagem acompanha as
 novas entradas automaticamente.
 
-## Vidro do Windows
+## Efeito vidro
 
-Em **Customizacao > EFEITO VIDRO**, o toggle **vidro do Windows** deixa o
-conteudo que esta atras da janela visivel atraves do acrylic/blur do DWM
-(Windows 10 e 11). O efeito mostra ao vivo o aplicativo aberto naquele momento,
-seja o navegador, um jogo ou a propria area de trabalho; nenhuma copia do papel
-de parede e carregada. As superficies ficam translucidas, a barra de titulo fica
-escura e a imagem de fundo personalizada e ocultada enquanto o efeito esta
-ligado. Ao desligar, as cores voltam a ser opacas e a imagem de fundo reaparece.
-O estado fica salvo em `settings.json`. Se o sistema nao oferecer o blur, a
-janela continua com as superficies translucidas em vez de quebrar.
+Em **Customizacao > EFEITO VIDRO**, o toggle **janela translucida** deixa o
+conteudo que esta atras da janela visivel atraves do acrylic/blur do DWM. O
+efeito mostra ao vivo o aplicativo aberto naquele momento, seja o navegador, um
+jogo ou a propria area de trabalho; nenhuma copia do papel de parede e carregada.
+As superficies ficam translucidas, a barra de titulo fica escura e o fundo
+personalizado e ocultado enquanto o efeito esta ligado. Ao desligar, as cores
+voltam a ser opacas e o fundo reaparece. O estado fica salvo em `settings.json`.
+Se o sistema nao oferecer o blur, a janela continua com as superficies
+translucidas em vez de quebrar.
+
+## Fundo e formato
+
+Em **Customizacao > FUNDO DO STRAP** voce escolhe uma imagem (png, jpg, bmp) ou
+um GIF animado. O arquivo e copiado para a pasta de dados, e o controle de
+escurecimento ajusta o quanto ele aparece atras dos cards.
+
+Em **FORMATO DA JANELA** da para alternar entre **Horizontal** (navegacao no
+topo) e **Vertical** (navegacao na lateral). A escolha fica salva e o app reabre
+no mesmo formato.
 
 ## Suporte
 
@@ -111,8 +121,8 @@ Se voce adicionar `TaskSchedulerTargetFps` a mao na lista de flags, a sua vence 
 ```
 %LOCALAPPDATA%\BRStrap\
   flags.json        conjunto carregado
-  settings.json     auto-reapply, framerate cap, tema e fundo
-  backdrop.*        imagem de fundo escolhida
+  settings.json     auto-reapply, framerate cap, tema, formato e fundo
+  backdrop.*        imagem ou GIF de fundo escolhido
   presets\*.json    conjuntos nomeados
   backups\<data>\   copia + manifesto de cada aplicacao
   logs\app-*.log    log diario de eventos

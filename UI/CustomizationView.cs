@@ -44,6 +44,7 @@ namespace BRStrap.UI
         private readonly AppState _state;
         private readonly Action _backdropChanged;
         private readonly Action _glassChanged;
+        private readonly Action _layoutChanged;
         private readonly TextBox _accentInput;
         private readonly TextBox _secondaryInput;
         private readonly TextBlock _accentStatus;
@@ -54,15 +55,21 @@ namespace BRStrap.UI
         private readonly List<Border> _secondaryChips = new List<Border>();
         private readonly Border _previewPhoto;
         private readonly Border _previewShade;
+        private readonly ImageBrush _previewBrush;
+        private readonly GifPlayer _previewPlayer;
         private readonly TextBlock _previewEmpty;
         private readonly TextBlock _imagePath;
         private readonly Button[] _dimButtons = new Button[4];
+        private readonly Button _layoutWide;
+        private readonly Button _layoutTall;
 
-        public CustomizationView(AppState state, Action backdropChanged, Action glassChanged)
+        public CustomizationView(AppState state, Action backdropChanged, Action glassChanged,
+            Action layoutChanged)
         {
             _state = state;
             _backdropChanged = backdropChanged;
             _glassChanged = glassChanged;
+            _layoutChanged = layoutChanged;
 
             Margin = new Thickness(20, 16, 20, 12);
             RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -83,13 +90,20 @@ namespace BRStrap.UI
 
             _previewPhoto = new Border();
             _previewPhoto.CornerRadius = new CornerRadius(8);
-            _previewPhoto.Background = Brushes.Transparent;
+
+            _previewBrush = new ImageBrush();
+            _previewBrush.Stretch = Stretch.UniformToFill;
+            _previewPhoto.Background = _previewBrush;
+            _previewPlayer = new GifPlayer(delegate(BitmapSource source)
+            {
+                _previewBrush.ImageSource = source;
+            });
 
             _previewShade = new Border();
             _previewShade.CornerRadius = new CornerRadius(8);
             _previewShade.Background = Brushes.Transparent;
 
-            _previewEmpty = Palette.Label("nenhuma imagem escolhida", 11, Palette.Muted,
+            _previewEmpty = Palette.Label("nenhum fundo escolhido", 11, Palette.Muted,
                 FontWeights.Normal);
             _previewEmpty.HorizontalAlignment = HorizontalAlignment.Center;
             _previewEmpty.VerticalAlignment = VerticalAlignment.Center;
@@ -102,11 +116,24 @@ namespace BRStrap.UI
             _glassToggle.Changed += delegate { ApplyGlass(); };
             _glassStatus = Palette.Label(string.Empty, 10, Palette.Muted, FontWeights.Normal);
 
+            _layoutWide = Palette.MakeButton("Horizontal", false);
+            _layoutWide.Padding = new Thickness(18, 6, 18, 6);
+            _layoutWide.Margin = new Thickness(0, 0, 8, 0);
+            _layoutWide.ToolTip = "janela larga, com a navegação no topo";
+            _layoutWide.Click += delegate { SetLayout("horizontal"); };
+
+            _layoutTall = Palette.MakeButton("Vertical", false);
+            _layoutTall.Padding = new Thickness(18, 6, 18, 6);
+            _layoutTall.Margin = new Thickness(0);
+            _layoutTall.ToolTip = "janela alta, com a navegação na lateral";
+            _layoutTall.Click += delegate { SetLayout("vertical"); };
+
             Children.Add(BuildHeader());
 
             StackPanel stack = new StackPanel();
             stack.Children.Add(ColorCard());
             stack.Children.Add(GlassCard());
+            stack.Children.Add(LayoutCard());
             stack.Children.Add(BackdropCard());
 
             ScrollViewer scroll = new ScrollViewer();
@@ -115,6 +142,13 @@ namespace BRStrap.UI
             scroll.Content = stack;
             Grid.SetRow(scroll, 1);
             Children.Add(scroll);
+
+            IsVisibleChanged += delegate
+            {
+                if (IsVisible) UpdateBackdropPreview();
+                else _previewPlayer.Stop();
+            };
+            Unloaded += delegate { _previewPlayer.Stop(); };
 
             Refresh();
         }
@@ -139,6 +173,7 @@ namespace BRStrap.UI
             UpdateBackdropPreview();
             UpdateDimButtons();
             UpdateGlass();
+            UpdateLayoutButtons();
         }
 
         // ---------- header ----------
@@ -149,7 +184,7 @@ namespace BRStrap.UI
             head.Margin = new Thickness(0, 0, 0, 14);
             head.Children.Add(Palette.Label("CUSTOMIZAÇÃO", 26, Palette.Text, FontWeights.Bold));
 
-            TextBlock sub = Palette.Label("cores dos botões, vidro do Windows e imagem de fundo do BRstrap",
+            TextBlock sub = Palette.Label("cores, efeito vidro, formato da janela e fundo do BRstrap",
                 11.5, Palette.Muted, FontWeights.Normal);
             sub.Margin = new Thickness(0, 1, 0, 0);
             head.Children.Add(sub);
@@ -229,15 +264,11 @@ namespace BRStrap.UI
             return card;
         }
 
-        // ---------- Windows glass ----------
+        // ---------- glass ----------
 
         private UIElement GlassCard()
         {
             StackPanel body = new StackPanel();
-
-            Grid head = new Grid();
-            head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
             StackPanel title = new StackPanel();
             title.Orientation = Orientation.Horizontal;
@@ -249,15 +280,7 @@ namespace BRStrap.UI
                 FontWeights.SemiBold);
             titleText.Margin = new Thickness(8, 0, 0, 0);
             title.Children.Add(titleText);
-            head.Children.Add(title);
-
-            TextBlock hint = Palette.Label("Windows 10/11", 9.5, Palette.Muted,
-                FontWeights.Normal);
-            hint.HorizontalAlignment = HorizontalAlignment.Right;
-            hint.VerticalAlignment = VerticalAlignment.Center;
-            Grid.SetColumn(hint, 1);
-            head.Children.Add(hint);
-            body.Children.Add(head);
+            body.Children.Add(title);
 
             TextBlock desc = Palette.Label(
                 "deixa o app aberto atrás do Strap aparecer através da janela, com desfoque.",
@@ -271,7 +294,7 @@ namespace BRStrap.UI
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-            TextBlock label = Palette.Label("vidro do Windows", 11.5, Palette.Text,
+            TextBlock label = Palette.Label("janela translúcida", 11.5, Palette.Text,
                 FontWeights.SemiBold);
             row.Children.Add(label);
 
@@ -286,7 +309,7 @@ namespace BRStrap.UI
             body.Children.Add(row);
 
             TextBlock note = Palette.Label(
-                "o conteúdo do app que estiver atrás do Strap aparece ao vivo; a imagem de fundo fica oculta enquanto o vidro estiver ligado.",
+                "o app que estiver atrás do Strap aparece ao vivo; o fundo personalizado fica oculto enquanto o efeito estiver ligado.",
                 9.5, Palette.Muted, FontWeights.Normal);
             note.Margin = new Thickness(0, 8, 0, 0);
             note.TextWrapping = TextWrapping.Wrap;
@@ -315,6 +338,78 @@ namespace BRStrap.UI
             _glassToggle.IsOn = _state.Settings.Glass;
             _glassStatus.Text = _state.Settings.Glass ? "ligado" : "desligado";
             _glassStatus.Foreground = _state.Settings.Glass ? Palette.Good : Palette.Muted;
+        }
+
+        // ---------- window layout ----------
+
+        private UIElement LayoutCard()
+        {
+            StackPanel body = new StackPanel();
+
+            StackPanel title = new StackPanel();
+            title.Orientation = Orientation.Horizontal;
+            title.Children.Add(Palette.Icon("M3 5 H21 V19 H3 Z M3 9 H21", 14, Palette.Accent));
+
+            TextBlock titleText = Palette.Label("FORMATO DA JANELA", 10.5, Palette.Accent,
+                FontWeights.SemiBold);
+            titleText.Margin = new Thickness(8, 0, 0, 0);
+            title.Children.Add(titleText);
+            body.Children.Add(title);
+
+            TextBlock desc = Palette.Label(
+                "escolha a janela larga, com a navegação no topo, ou a alta, com a navegação na lateral.",
+                10, Palette.Muted, FontWeights.Normal);
+            desc.Margin = new Thickness(0, 4, 0, 0);
+            desc.TextWrapping = TextWrapping.Wrap;
+            body.Children.Add(desc);
+
+            StackPanel buttons = new StackPanel();
+            buttons.Orientation = Orientation.Horizontal;
+            buttons.Margin = new Thickness(0, 10, 0, 0);
+            buttons.Children.Add(_layoutWide);
+            buttons.Children.Add(_layoutTall);
+            body.Children.Add(buttons);
+
+            TextBlock note = Palette.Label(
+                "a troca é imediata; a janela volta ao tamanho padrão do formato escolhido.",
+                9.5, Palette.Muted, FontWeights.Normal);
+            note.Margin = new Thickness(0, 8, 0, 0);
+            note.TextWrapping = TextWrapping.Wrap;
+            body.Children.Add(note);
+
+            Border card = Palette.Card(body);
+            card.Margin = new Thickness(0, 0, 0, 10);
+            return card;
+        }
+
+        private void SetLayout(string layout)
+        {
+            if (string.Equals(_state.Settings.WindowLayout, layout,
+                    StringComparison.OrdinalIgnoreCase))
+                return;
+
+            _state.Settings.WindowLayout = layout;
+            _state.Settings.Save();
+            UpdateLayoutButtons();
+            if (_layoutChanged != null) _layoutChanged();
+
+            _state.Log("INFO", "janela: " + (layout == "vertical" ? "vertical" : "horizontal"));
+        }
+
+        private void UpdateLayoutButtons()
+        {
+            bool vertical = string.Equals(_state.Settings.WindowLayout, "vertical",
+                StringComparison.OrdinalIgnoreCase);
+
+            Palette.SetButtonBase(_layoutWide,
+                vertical ? (Brush)Palette.ButtonSecondary : Palette.Accent,
+                vertical ? Palette.Line : (Brush)Palette.Accent,
+                vertical ? Palette.Text : (Brush)Palette.PrimaryButtonText);
+
+            Palette.SetButtonBase(_layoutTall,
+                vertical ? (Brush)Palette.Accent : Palette.ButtonSecondary,
+                vertical ? (Brush)Palette.Accent : Palette.Line,
+                vertical ? (Brush)Palette.PrimaryButtonText : Palette.Text);
         }
 
         private UIElement ColorSection(string title, string description, TextBox input,
@@ -537,7 +632,7 @@ namespace BRStrap.UI
             title.Children.Add(titleText);
             head.Children.Add(title);
 
-            TextBlock hint = Palette.Label("png, jpg, bmp ou gif", 9.5, Palette.Muted,
+            TextBlock hint = Palette.Label("png, jpg, bmp ou gif animado", 9.5, Palette.Muted,
                 FontWeights.Normal);
             hint.HorizontalAlignment = HorizontalAlignment.Right;
             hint.VerticalAlignment = VerticalAlignment.Center;
@@ -546,7 +641,7 @@ namespace BRStrap.UI
             body.Children.Add(head);
 
             TextBlock desc = Palette.Label(
-                "a foto aparece atrás dos cards do Strap. A imagem é copiada para a pasta de dados.",
+                "a imagem ou o GIF aparece atrás dos cards do Strap. o arquivo é copiado para a pasta de dados.",
                 10, Palette.Muted, FontWeights.Normal);
             desc.Margin = new Thickness(0, 4, 0, 0);
             desc.TextWrapping = TextWrapping.Wrap;
@@ -575,7 +670,7 @@ namespace BRStrap.UI
             actions.Orientation = Orientation.Horizontal;
             actions.Margin = new Thickness(0, 9, 0, 0);
 
-            Button choose = Palette.MakeButton("Escolher imagem", true);
+            Button choose = Palette.MakeButton("Escolher fundo", true);
             choose.Padding = new Thickness(13, 6, 13, 6);
             choose.Click += delegate { ChooseImage(); };
             actions.Children.Add(choose);
@@ -607,7 +702,7 @@ namespace BRStrap.UI
             body.Children.Add(dimRow);
 
             TextBlock dimHint = Palette.Label(
-                "mais escuro = foto mais discreta atrás dos cards.", 9.5, Palette.Muted,
+                "mais escuro = fundo mais discreto atrás dos cards.", 9.5, Palette.Muted,
                 FontWeights.Normal);
             dimHint.Margin = new Thickness(0, 6, 0, 0);
             body.Children.Add(dimHint);
@@ -620,15 +715,15 @@ namespace BRStrap.UI
         private void ChooseImage()
         {
             Microsoft.Win32.OpenFileDialog dialog = new Microsoft.Win32.OpenFileDialog();
-            dialog.Title = "Escolher imagem de fundo";
-            dialog.Filter = "Imagens (*.png;*.jpg;*.jpeg;*.bmp;*.gif)|*.png;*.jpg;*.jpeg;*.bmp;*.gif|" +
+            dialog.Title = "Escolher fundo do Strap";
+            dialog.Filter = "Imagens e GIFs (*.png;*.jpg;*.jpeg;*.bmp;*.gif)|*.png;*.jpg;*.jpeg;*.bmp;*.gif|" +
                             "Todos os arquivos (*.*)|*.*";
 
             if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
 
             if (Palette.LoadImage(dialog.FileName) == null)
             {
-                _state.Log("WARN", "fundo: imagem inválida ou formato não suportado");
+                _state.Log("WARN", "fundo: arquivo inválido ou formato não suportado");
                 return;
             }
 
@@ -660,7 +755,7 @@ namespace BRStrap.UI
             }
             catch (Exception ex)
             {
-                _state.Log("WARN", "fundo: não foi possível copiar a imagem: " + ex.Message);
+                _state.Log("WARN", "fundo: não foi possível copiar o arquivo: " + ex.Message);
             }
         }
 
@@ -675,7 +770,7 @@ namespace BRStrap.UI
 
             if (_backdropChanged != null) _backdropChanged();
             UpdateBackdropPreview();
-            _state.Log("INFO", "fundo: imagem removida");
+            _state.Log("INFO", "fundo: removido");
         }
 
         private static void TryDeleteBackdrop(string path)
@@ -712,26 +807,24 @@ namespace BRStrap.UI
             if (_previewPhoto == null) return;
 
             string path = _state.Settings.BackgroundImage;
-            BitmapSource image = Palette.LoadImage(path);
+            bool empty = string.IsNullOrEmpty(path);
 
-            if (image == null)
+            if (empty) _previewPlayer.Clear();
+            else _previewPlayer.Play(path);
+
+            if (_previewBrush.ImageSource == null)
             {
-                _previewPhoto.Background = Brushes.Transparent;
                 _previewShade.Background = Brushes.Transparent;
                 _previewEmpty.Visibility = Visibility.Visible;
-                _previewEmpty.Text = string.IsNullOrEmpty(path)
-                    ? "nenhuma imagem escolhida"
-                    : "não foi possível abrir a imagem";
+                _previewEmpty.Text = empty
+                    ? "nenhum fundo escolhido"
+                    : "não foi possível abrir o fundo";
 
-                _imagePath.Text = string.IsNullOrEmpty(path)
-                    ? "nenhuma imagem escolhida" : path;
-                _imagePath.Foreground = string.IsNullOrEmpty(path) ? Palette.Muted : Palette.Bad;
+                _imagePath.Text = empty ? "nenhum fundo escolhido" : path;
+                _imagePath.Foreground = empty ? Palette.Muted : Palette.Bad;
                 return;
             }
 
-            ImageBrush brush = new ImageBrush(image);
-            brush.Stretch = Stretch.UniformToFill;
-            _previewPhoto.Background = brush;
             _previewShade.Background = ShadeBrush();
             _previewEmpty.Visibility = Visibility.Collapsed;
 
