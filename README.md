@@ -80,8 +80,9 @@ translucidas em vez de quebrar.
 ## Fundo e formato
 
 Em **Customizacao > FUNDO DO STRAP** voce escolhe uma imagem (png, jpg, bmp) ou
-um GIF animado. O arquivo e copiado para a pasta de dados, e o controle de
-escurecimento ajusta o quanto ele aparece atras dos cards.
+um GIF animado. GIFs sao reconstruidos na importacao para tocar sem falhas, e o
+arquivo final vai para a pasta de dados. O controle de escurecimento ajusta o
+quanto ele aparece atras dos cards.
 
 Em **FORMATO DA JANELA** da para alternar entre **Horizontal** (navegacao no
 topo) e **Vertical** (navegacao na lateral). A escolha fica salva e o app reabre

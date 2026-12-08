@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -62,6 +63,9 @@ namespace BRStrap.UI
         private readonly Button[] _dimButtons = new Button[4];
         private readonly Button _layoutWide;
         private readonly Button _layoutTall;
+        private Button _chooseButton;
+        private Button _removeButton;
+        private bool _importing;
 
         public CustomizationView(AppState state, Action backdropChanged, Action glassChanged,
             Action layoutChanged)
@@ -641,7 +645,7 @@ namespace BRStrap.UI
             body.Children.Add(head);
 
             TextBlock desc = Palette.Label(
-                "a imagem ou o GIF aparece atrás dos cards do Strap. o arquivo é copiado para a pasta de dados.",
+                "a imagem ou o GIF aparece atrás dos cards do Strap. GIFs são ajustados na importação para tocar sem falhas.",
                 10, Palette.Muted, FontWeights.Normal);
             desc.Margin = new Thickness(0, 4, 0, 0);
             desc.TextWrapping = TextWrapping.Wrap;
@@ -673,11 +677,13 @@ namespace BRStrap.UI
             Button choose = Palette.MakeButton("Escolher fundo", true);
             choose.Padding = new Thickness(13, 6, 13, 6);
             choose.Click += delegate { ChooseImage(); };
+            _chooseButton = choose;
             actions.Children.Add(choose);
 
             Button remove = Palette.MakeButton("Remover fundo", false);
             remove.Padding = new Thickness(13, 6, 13, 6);
             remove.Click += delegate { RemoveBackdrop(); };
+            _removeButton = remove;
             actions.Children.Add(remove);
             body.Children.Add(actions);
 
@@ -714,6 +720,8 @@ namespace BRStrap.UI
 
         private void ChooseImage()
         {
+            if (_importing) return;
+
             Microsoft.Win32.OpenFileDialog dialog = new Microsoft.Win32.OpenFileDialog();
             dialog.Title = "Escolher fundo do Strap";
             dialog.Filter = "Imagens e GIFs (*.png;*.jpg;*.jpeg;*.bmp;*.gif)|*.png;*.jpg;*.jpeg;*.bmp;*.gif|" +
@@ -727,17 +735,68 @@ namespace BRStrap.UI
                 return;
             }
 
+            string source = dialog.FileName;
+            string name = Path.GetFileName(source);
+            string extension = Path.GetExtension(source);
+            if (string.IsNullOrEmpty(extension)) extension = ".png";
+            string destination = Path.Combine(ClientSettings.AppDir,
+                "backdrop" + extension.ToLowerInvariant());
+
             try
             {
                 ClientSettings.EnsureFolders();
+            }
+            catch (Exception ex)
+            {
+                _state.Log("WARN", "fundo: não foi possível preparar a pasta: " + ex.Message);
+                return;
+            }
 
-                string extension = Path.GetExtension(dialog.FileName);
-                if (string.IsNullOrEmpty(extension)) extension = ".png";
-                string destination = Path.Combine(ClientSettings.AppDir,
-                    "backdrop" + extension.ToLowerInvariant());
+            _importing = true;
+            if (_chooseButton != null) _chooseButton.IsEnabled = false;
+            if (_removeButton != null) _removeButton.IsEnabled = false;
+            Mouse.OverrideCursor = Cursors.Wait;
 
-                File.Copy(dialog.FileName, destination, true);
+            if (string.Equals(extension, ".gif", StringComparison.OrdinalIgnoreCase))
+            {
+                _previewEmpty.Text = "preparando o GIF...";
+                _previewEmpty.Visibility = Visibility.Visible;
+            }
 
+            Task.Factory.StartNew(delegate { Backdrop.Import(source, destination); })
+                .ContinueWith(delegate(Task task)
+                {
+                    try
+                    {
+                        Dispatcher.BeginInvoke(new Action(delegate
+                        {
+                            FinishImport(task, name, destination);
+                        }));
+                    }
+                    catch (InvalidOperationException)
+                    {
+                    }
+                });
+        }
+
+        private void FinishImport(Task task, string name, string destination)
+        {
+            _importing = false;
+            if (_chooseButton != null) _chooseButton.IsEnabled = true;
+            if (_removeButton != null) _removeButton.IsEnabled = true;
+            Mouse.OverrideCursor = null;
+
+            if (task.IsFaulted)
+            {
+                Exception error = task.Exception == null ? null : task.Exception.GetBaseException();
+                _state.Log("WARN", "fundo: não foi possível importar o arquivo" +
+                    (error == null ? string.Empty : ": " + error.Message));
+                UpdateBackdropPreview();
+                return;
+            }
+
+            try
+            {
                 string[] old = Directory.GetFiles(ClientSettings.AppDir, "backdrop.*");
                 for (int i = 0; i < old.Length; i++)
                 {
@@ -751,16 +810,19 @@ namespace BRStrap.UI
                 _state.Settings.Save();
                 if (_backdropChanged != null) _backdropChanged();
                 UpdateBackdropPreview();
-                _state.Log("OK", "fundo: " + Path.GetFileName(dialog.FileName));
+                _state.Log("OK", "fundo: " + name);
             }
             catch (Exception ex)
             {
-                _state.Log("WARN", "fundo: não foi possível copiar o arquivo: " + ex.Message);
+                _state.Log("WARN", "fundo: falha ao salvar a escolha: " + ex.Message);
+                UpdateBackdropPreview();
             }
         }
 
         private void RemoveBackdrop()
         {
+            if (_importing) return;
+
             string path = _state.Settings.BackgroundImage;
             if (string.IsNullOrEmpty(path)) return;
 
