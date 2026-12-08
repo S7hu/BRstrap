@@ -24,6 +24,9 @@ namespace BRStrap.Core
         // the window so the desktop wallpaper stays visible.
         public bool Glass = false;
 
+        // Show BRstrap on the Discord profile while the app is open.
+        public bool DiscordPresence = true;
+
         // Appearance: empty strings mean the built-in palette.
         public string AccentColor = string.Empty;
         public string SecondaryColor = string.Empty;
@@ -62,6 +65,8 @@ namespace BRStrap.Core
                 else if (root["whiteLogs"] is bool) settings.LightLogs = (bool)root["whiteLogs"];
 
                 if (root["glass"] is bool) settings.Glass = (bool)root["glass"];
+                if (root["discordPresence"] is bool)
+                    settings.DiscordPresence = (bool)root["discordPresence"];
 
                 string preferred = root["preferredVersion"] as string;
                 if (!string.IsNullOrEmpty(preferred)) settings.PreferredVersion = preferred.Trim();
@@ -115,6 +120,7 @@ namespace BRStrap.Core
             root["presetOnly"] = PresetOnly;
             root["lightLogs"] = LightLogs;
             root["glass"] = Glass;
+            root["discordPresence"] = DiscordPresence;
             root["preferredVersion"] = PreferredVersion ?? string.Empty;
             root["accentColor"] = AccentColor ?? string.Empty;
             root["secondaryColor"] = SecondaryColor ?? string.Empty;

@@ -13,6 +13,7 @@ using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
+using System.Windows.Shell;
 using System.Windows.Threading;
 using BRStrap.Core;
 
@@ -53,6 +54,12 @@ namespace BRStrap.UI
         private readonly Grid _root;
         private readonly Grid _body;
 
+        private Button _maxButton;
+        private Path _maxGlyph;
+        private Path _restoreGlyph;
+        private DiscordPresence _presence;
+        private bool _maximizeHooked;
+
         private readonly Button[] _nav;
         private readonly Path[] _glyphs;
         private readonly TextBlock[] _navLabels;
@@ -87,6 +94,7 @@ namespace BRStrap.UI
         {
             _preview = preview;
             _state = new AppState(catalog, Settings.Load(), !preview);
+            _presence = new DiscordPresence(_state.Settings.DiscordPresence);
             Palette.InstallScrollbars();
             Palette.ApplyAccent(_state.Settings.AccentColor);
             Palette.ApplySecondary(_state.Settings.SecondaryColor);
@@ -102,12 +110,22 @@ namespace BRStrap.UI
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             Icon = AppIcon.Window();
 
+            WindowStyle = WindowStyle.None;
+            WindowChrome chrome = new WindowChrome();
+            chrome.CaptionHeight = 32;
+            chrome.ResizeBorderThickness = new Thickness(6);
+            chrome.GlassFrameThickness = new Thickness(0);
+            chrome.CornerRadius = new CornerRadius(0);
+            chrome.UseAeroCaptionButtons = false;
+            WindowChrome.SetWindowChrome(this, chrome);
+            StateChanged += delegate { UpdateMaximizeGlyph(); };
+
             _dashboard = new DashboardView(_state, Show, delegate { Show(1); });
             _flags = new FlagsView(_state);
             _presets = new PresetsView(_state);
             _customization = new CustomizationView(_state, ApplyBackdrop, ApplyGlass,
                 ApplyWindowLayout);
-            _settings = new SettingsView(_state);
+            _settings = new SettingsView(_state, ApplyDiscordPresence);
             _logs = new LogsView(_state);
             _support = new SupportView(_state);
 
@@ -126,20 +144,25 @@ namespace BRStrap.UI
 
             _root = new Grid();
             _root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            _root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             _root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
             _backdrop = BuildBackdrop();
-            Grid.SetRowSpan(_backdrop, 2);
+            Grid.SetRowSpan(_backdrop, 3);
             _root.Children.Add(_backdrop);
 
-            _root.Children.Add(BuildTopBar());
+            _root.Children.Add(BuildTitleBar());
+
+            UIElement topBar = BuildTopBar();
+            Grid.SetRow(topBar, 1);
+            _root.Children.Add(topBar);
 
             _body = new Grid();
-            Grid.SetRow(_body, 1);
+            Grid.SetRow(_body, 2);
             _root.Children.Add(_body);
 
             _toast = BuildToast();
-            Grid.SetRowSpan(_toast, 2);
+            Grid.SetRowSpan(_toast, 3);
             Panel.SetZIndex(_toast, 100);
             _root.Children.Add(_toast);
 
@@ -147,6 +170,7 @@ namespace BRStrap.UI
             Content = _root;
             ApplyBackdrop();
             SourceInitialized += delegate { ApplyWindowGlass(); };
+            Loaded += delegate { InstallMaximizeHook(); };
 
             _toastTimer = new DispatcherTimer();
             _toastTimer.Interval = TimeSpan.FromSeconds(5.5);
@@ -224,9 +248,12 @@ namespace BRStrap.UI
             {
                 if (_timer != null) _timer.Stop();
                 if (_backdropPlayer != null) _backdropPlayer.Stop();
+                if (_presence != null) _presence.Dispose();
                 if (!_preview) _state.Save();
                 RobloxClient.ReleaseSingleton();
             };
+
+            if (!_preview) _presence.Start();
         }
 
         private bool IsVerticalLayout
@@ -295,6 +322,254 @@ namespace BRStrap.UI
 
             _dashboard.SetVertical(vertical);
             ApplyNavSelection();
+        }
+
+        private UIElement BuildTitleBar()
+        {
+            Border bar = new Border();
+            bar.Height = 32;
+            bar.Background = Palette.OpaqueBack;
+            bar.BorderBrush = Palette.Line;
+            bar.BorderThickness = new Thickness(0, 0, 0, 1);
+
+            Grid line = new Grid();
+            line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            StackPanel brand = new StackPanel();
+            brand.Orientation = Orientation.Horizontal;
+            brand.VerticalAlignment = VerticalAlignment.Center;
+            brand.Margin = new Thickness(10, 0, 0, 0);
+            brand.IsHitTestVisible = false;
+
+            Image icon = new Image();
+            icon.Source = AppIcon.Mark();
+            icon.Width = 15;
+            icon.Height = 15;
+            icon.Stretch = Stretch.Uniform;
+            RenderOptions.SetBitmapScalingMode(icon, BitmapScalingMode.HighQuality);
+            brand.Children.Add(icon);
+
+            TextBlock title = Palette.Label("BRstrap " + AppIcon.Version, 10.5,
+                Palette.Text, FontWeights.Normal);
+            title.Margin = new Thickness(7, 0, 0, 0);
+            title.VerticalAlignment = VerticalAlignment.Center;
+            brand.Children.Add(title);
+            line.Children.Add(brand);
+
+            SolidColorBrush hover = new SolidColorBrush(Color.FromRgb(0x23, 0x24, 0x27));
+            hover.Freeze();
+            SolidColorBrush closeHover = new SolidColorBrush(Color.FromRgb(0xC4, 0x2B, 0x1C));
+            closeHover.Freeze();
+
+            StackPanel controls = new StackPanel();
+            controls.Orientation = Orientation.Horizontal;
+            controls.HorizontalAlignment = HorizontalAlignment.Right;
+
+            controls.Children.Add(CaptionButton("minimizar", "M 0,5 L 10,5", hover,
+                delegate { SystemCommands.MinimizeWindow(this); }));
+
+            _maxGlyph = CaptionPath("M 0.5,0.5 L 9.5,0.5 L 9.5,9.5 L 0.5,9.5 Z");
+            _restoreGlyph = CaptionPath("M 0,2.5 L 7.5,2.5 L 7.5,10 L 0,10 Z M 2.5,0 L 10,0 L 10,7.5 L 7.5,7.5");
+            _restoreGlyph.Visibility = Visibility.Collapsed;
+
+            Canvas glyphs = new Canvas();
+            glyphs.Width = 10;
+            glyphs.Height = 10;
+            glyphs.Children.Add(_maxGlyph);
+            glyphs.Children.Add(_restoreGlyph);
+
+            _maxButton = CaptionButton("maximizar", null, hover,
+                delegate { ToggleMaximize(); });
+            _maxButton.Content = glyphs;
+            controls.Children.Add(_maxButton);
+
+            controls.Children.Add(CaptionButton("fechar", "M 0,0 L 10,10 M 10,0 L 0,10",
+                closeHover, delegate { SystemCommands.CloseWindow(this); }));
+
+            Grid.SetColumn(controls, 2);
+            line.Children.Add(controls);
+
+            bar.Child = line;
+            return bar;
+        }
+
+        private Button CaptionButton(string tooltip, string glyph, Brush hover, Action click)
+        {
+            Button button = new Button();
+            button.Width = 46;
+            button.Height = 31;
+            button.ToolTip = tooltip;
+            button.Focusable = false;
+            button.Cursor = Cursors.Arrow;
+            button.Background = Brushes.Transparent;
+            button.BorderThickness = new Thickness(0);
+            button.Padding = new Thickness(0);
+            button.Template = CaptionTemplate();
+            AutomationProperties.SetName(button, tooltip);
+
+            if (glyph != null) button.Content = CaptionPath(glyph);
+
+            button.Click += delegate { click(); };
+            button.MouseEnter += delegate { button.Background = hover; };
+            button.MouseLeave += delegate { button.Background = Brushes.Transparent; };
+            WindowChrome.SetIsHitTestVisibleInChrome(button, true);
+            return button;
+        }
+
+        private static Path CaptionPath(string data)
+        {
+            Path path = new Path();
+            path.Data = Geometry.Parse(data);
+            path.Stroke = Palette.Text;
+            path.StrokeThickness = 1;
+            path.StrokeLineJoin = PenLineJoin.Miter;
+            path.SnapsToDevicePixels = true;
+            path.UseLayoutRounding = true;
+            return path;
+        }
+
+        private static ControlTemplate CaptionTemplate()
+        {
+            FrameworkElementFactory border = new FrameworkElementFactory(typeof(Border));
+            border.Name = "shell";
+            border.SetValue(Border.BackgroundProperty,
+                new TemplateBindingExtension(Border.BackgroundProperty));
+
+            FrameworkElementFactory content = new FrameworkElementFactory(typeof(ContentPresenter));
+            content.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+            content.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+            border.AppendChild(content);
+
+            ControlTemplate template = new ControlTemplate(typeof(Button));
+            template.VisualTree = border;
+            return template;
+        }
+
+        private void ToggleMaximize()
+        {
+            if (WindowState == WindowState.Maximized)
+                SystemCommands.RestoreWindow(this);
+            else
+                SystemCommands.MaximizeWindow(this);
+        }
+
+        private void UpdateMaximizeGlyph()
+        {
+            if (_maxButton == null || _maxGlyph == null || _restoreGlyph == null) return;
+
+            bool maximized = WindowState == WindowState.Maximized;
+            _maxGlyph.Visibility = maximized ? Visibility.Collapsed : Visibility.Visible;
+            _restoreGlyph.Visibility = maximized ? Visibility.Visible : Visibility.Collapsed;
+
+            string name = maximized ? "restaurar" : "maximizar";
+            _maxButton.ToolTip = name;
+            AutomationProperties.SetName(_maxButton, name);
+        }
+
+        private void InstallMaximizeHook()
+        {
+            if (_maximizeHooked) return;
+
+            HwndSource source = HwndSource.FromHwnd(new WindowInteropHelper(this).Handle);
+            if (source == null) return;
+
+            source.AddHook(MaximizeHook);
+            _maximizeHooked = true;
+        }
+
+        // WindowChrome lets a maximized window cover the taskbar. The work
+        // area is the honest boundary; the invisible resize border still
+        // hangs outside it, which is normal for custom chrome.
+        private IntPtr MaximizeHook(IntPtr hwnd, int message, IntPtr wParam,
+            IntPtr lParam, ref bool handled)
+        {
+            if (message != 0x0024) return IntPtr.Zero;
+
+            IntPtr monitor = MonitorFromWindow(hwnd, 2);
+            if (monitor == IntPtr.Zero) return IntPtr.Zero;
+
+            MonitorInfo info = new MonitorInfo();
+            info.Size = Marshal.SizeOf(typeof(MonitorInfo));
+            if (!GetMonitorInfo(monitor, ref info)) return IntPtr.Zero;
+
+            MinMaxInfo bounds = (MinMaxInfo)Marshal.PtrToStructure(lParam, typeof(MinMaxInfo));
+            bounds.MaxPosition.X = info.Work.Left - info.Monitor.Left;
+            bounds.MaxPosition.Y = info.Work.Top - info.Monitor.Top;
+            bounds.MaxSize.X = info.Work.Right - info.Work.Left;
+            bounds.MaxSize.Y = info.Work.Bottom - info.Work.Top;
+            Marshal.StructureToPtr(bounds, lParam, true);
+
+            handled = true;
+            return IntPtr.Zero;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct PixelPoint
+        {
+            public int X;
+            public int Y;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct MinMaxInfo
+        {
+            public PixelPoint Reserved;
+            public PixelPoint MaxSize;
+            public PixelPoint MaxPosition;
+            public PixelPoint MinTrackSize;
+            public PixelPoint MaxTrackSize;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct PixelRect
+        {
+            public int Left;
+            public int Top;
+            public int Right;
+            public int Bottom;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct MonitorInfo
+        {
+            public int Size;
+            public PixelRect Monitor;
+            public PixelRect Work;
+            public uint Flags;
+        }
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
+
+        [DllImport("user32.dll")]
+        private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
+
+        private const uint SwpNoSize = 0x0001;
+        private const uint SwpNoMove = 0x0002;
+        private const uint SwpNoZOrder = 0x0004;
+        private const uint SwpNoActivate = 0x0010;
+        private const uint SwpFrameChanged = 0x0020;
+        private const uint RdwInvalidate = 0x0001;
+        private const uint RdwFrame = 0x0400;
+        private const uint RdwAllChildren = 0x0080;
+        private const uint RdwUpdateNow = 0x0100;
+
+        [DllImport("user32.dll")]
+        private static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y,
+            int width, int height, uint flags);
+
+        [DllImport("user32.dll")]
+        private static extern bool RedrawWindow(IntPtr hwnd, IntPtr update,
+            IntPtr region, uint flags);
+
+        private void ApplyDiscordPresence()
+        {
+            if (_presence == null) return;
+
+            _presence.Enabled = _state.Settings.DiscordPresence;
+            if (_state.Settings.DiscordPresence) RefreshChrome();
         }
 
         private UIElement BuildTopBar()
@@ -451,6 +726,14 @@ namespace BRStrap.UI
 
                 string mode = WindowGlass.Apply(handle, on);
                 if (on) _state.Log("OK", "vidro: " + mode);
+
+                // Toggling the accent can leave a stale band until something
+                // forces DWM to rebuild the frame, so ask for it here.
+                SetWindowPos(handle, IntPtr.Zero, 0, 0, 0, 0,
+                    SwpNoSize | SwpNoMove | SwpNoZOrder | SwpNoActivate |
+                    SwpFrameChanged);
+                RedrawWindow(handle, IntPtr.Zero, IntPtr.Zero,
+                    RdwInvalidate | RdwAllChildren | RdwUpdateNow | RdwFrame);
             }
             catch (Exception ex)
             {
@@ -807,6 +1090,13 @@ namespace BRStrap.UI
                 _statusText.Text = "Roblox parado";
                 _statusText.Foreground = Palette.Text;
                 _statusDot.Background = Palette.Muted;
+            }
+
+            if (_presence != null)
+            {
+                string state = install == null ? "Roblox não instalado"
+                    : running > 0 ? "Roblox rodando" : "Roblox parado";
+                _presence.SetState("injetor de FFLaGS", state);
             }
 
             _clock.Text = NowText();

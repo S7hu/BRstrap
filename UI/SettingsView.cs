@@ -17,6 +17,7 @@ namespace BRStrap.UI
     internal sealed class SettingsView : Grid
     {
         private readonly AppState _state;
+        private readonly Action _presenceChanged;
         private readonly StackPanel _paths;
         private readonly TextBlock _installedValue;
         private readonly TextBlock _installedSub;
@@ -49,9 +50,10 @@ namespace BRStrap.UI
         private string _pendingVersion;
         private DateTime _lastFetchAttempt = DateTime.MinValue;
 
-        public SettingsView(AppState state)
+        public SettingsView(AppState state, Action presenceChanged)
         {
             _state = state;
+            _presenceChanged = presenceChanged;
 
             _versionCombo = Palette.MakeCombo();
             _versionCombo.SelectionChanged += delegate
@@ -123,6 +125,7 @@ namespace BRStrap.UI
             _paths = new StackPanel();
             stack.Children.Add(VersionCard());
             stack.Children.Add(ApplyCard());
+            stack.Children.Add(DiscordCard());
             stack.Children.Add(Section("ONDE GRAVA",
                 "merge em cada ClientAppSettings; o arquivo antigo vai para o backup", _paths));
 
@@ -1199,6 +1202,47 @@ namespace BRStrap.UI
             body.Children.Add(row);
             return Section("APLICAÇÃO",
                 "controle o que entra no Roblox e no ClientAppSettings", body);
+        }
+
+        private UIElement DiscordCard()
+        {
+            StackPanel body = new StackPanel();
+
+            Grid row = new Grid();
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            StackPanel text = new StackPanel();
+            text.Children.Add(Palette.Label("atividade no Discord", 12,
+                Palette.Text, FontWeights.SemiBold));
+
+            TextBlock hint = Palette.Label(
+                "mostra o BRstrap no seu perfil enquanto o app estiver aberto; " +
+                "o aplicativo do Discord precisa estar aberto",
+                10.5, Palette.Muted, FontWeights.Normal);
+            hint.Margin = new Thickness(0, 3, 14, 0);
+            hint.TextWrapping = TextWrapping.Wrap;
+            text.Children.Add(hint);
+            row.Children.Add(text);
+
+            ToggleSwitch toggle = new ToggleSwitch(_state.Settings.DiscordPresence);
+            toggle.HorizontalAlignment = HorizontalAlignment.Right;
+            toggle.VerticalAlignment = VerticalAlignment.Center;
+            toggle.Changed += delegate
+            {
+                _state.Settings.DiscordPresence = toggle.IsOn;
+                _state.Settings.Save();
+                if (_presenceChanged != null) _presenceChanged();
+
+                _state.Log("INFO", "discord: atividade " +
+                    (toggle.IsOn ? "ligada" : "desligada"));
+            };
+            Grid.SetColumn(toggle, 1);
+            row.Children.Add(toggle);
+
+            body.Children.Add(row);
+            return Section("DISCORD",
+                "presença no perfil, sem bot e sem login", body);
         }
 
         private UIElement BackupCard()
