@@ -1120,9 +1120,12 @@ namespace BRStrap.UI
             StackPanel content = new StackPanel();
             content.Children.Add(Palette.Label(title, 9.5, Palette.Muted, FontWeights.SemiBold));
 
-            TextBlock hintBlock = Palette.Label(hint, 10.5, Palette.Muted, FontWeights.Normal);
-            hintBlock.Margin = new Thickness(0, 2, 0, 10);
-            content.Children.Add(hintBlock);
+            if (!string.IsNullOrEmpty(hint))
+            {
+                TextBlock hintBlock = Palette.Label(hint, 10.5, Palette.Muted, FontWeights.Normal);
+                hintBlock.Margin = new Thickness(0, 2, 0, 10);
+                content.Children.Add(hintBlock);
+            }
             content.Children.Add(body);
 
             Border card = Palette.Card(content);
@@ -1241,8 +1244,7 @@ namespace BRStrap.UI
             row.Children.Add(toggle);
 
             body.Children.Add(row);
-            return Section("DISCORD",
-                "presença no perfil, sem bot e sem login", body);
+            return Section("DISCORD", string.Empty, body);
         }
 
         private UIElement BackupCard()
