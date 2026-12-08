@@ -678,6 +678,8 @@ namespace BRStrap.Core
             {
                 LastApplyText = DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
                 Log("OK", "Reaplicado (" + reason + ") em " + result.Files + " arquivo(s)");
+                for (int i = 0; i < result.Changes.Count; i++)
+                    Log("INFO", "valor alterado: " + result.Changes[i].Text);
                 for (int i = 0; i < result.Errors.Count; i++) Log("WARN", result.Errors[i]);
                 Notify();
             }
@@ -740,8 +742,16 @@ namespace BRStrap.Core
             MemoryReport report = MemoryEngine.Apply(MemoryEntries(), false);
             ApplyMemoryCounters(report);
 
-            string signature = report.Applied + "/" + report.Total + "/" + report.Failed +
-                "/" + report.Missing + "/" + report.Clients + "/" + (report.Error ?? string.Empty);
+            // The changed values are part of the stamp so a real change is
+            // always logged, even when the counters stay the same.
+            StringBuilder stamp = new StringBuilder();
+            stamp.Append(report.Applied).Append('/').Append(report.Total).Append('/')
+                .Append(report.Failed).Append('/').Append(report.Missing).Append('/')
+                .Append(report.Clients).Append('/').Append(report.Error ?? string.Empty);
+            for (int i = 0; i < report.Changes.Count; i++)
+                stamp.Append('|').Append(report.Changes[i].Text);
+
+            string signature = stamp.ToString();
             if (signature == _lastMemorySignature) return;
             _lastMemorySignature = signature;
             Notify();
@@ -758,6 +768,9 @@ namespace BRStrap.Core
                 Log("WARN", "memoria: " + (report.Error ?? "cliente nao acessivel"));
                 return;
             }
+
+            for (int i = 0; i < report.Changes.Count; i++)
+                Log("INFO", "valor alterado: " + report.Changes[i].Text);
 
             if (report.Applied > 0)
                 Log("OK", "memoria: " + report.Applied + "/" + report.Total +
