@@ -595,6 +595,9 @@ namespace BRStrap
                 "presets: flag nova bloqueada no núcleo");
             guardState.Add("DFIntTaskSchedulerTargetFps", "240", FlagType.Number, "teste");
             check(guardEntry.Value == "60", "presets: importação não sobrescreve valor");
+            ApplyResult blockedCap = guardState.SetFrameCap(360);
+            check(blockedCap == null && guardSettings.FrameCap == 0 && guardEntry.Value == "60",
+                "presets: framerate cap bloqueado no núcleo");
             guardSettings.PresetOnly = false;
             guardState.RefreshViews();
             guardEntry.Value = "240";
