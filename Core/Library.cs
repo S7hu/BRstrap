@@ -17,6 +17,9 @@ namespace BRStrap.Core
         // When true, only flags that also exist in a saved preset are applied.
         public bool PresetOnly = false;
 
+        // Ask GitHub for a newer BRstrap when the app starts.
+        public bool AutoUpdateCheck = true;
+
         // Light log mode: white list background with dark text.
         public bool LightLogs = false;
 
@@ -58,6 +61,8 @@ namespace BRStrap.Core
                 if (root["autoApplyOnLaunch"] is bool)
                     settings.AutoApplyOnLaunch = (bool)root["autoApplyOnLaunch"];
                 if (root["presetOnly"] is bool) settings.PresetOnly = (bool)root["presetOnly"];
+                if (root["autoUpdateCheck"] is bool)
+                    settings.AutoUpdateCheck = (bool)root["autoUpdateCheck"];
 
                 // whiteLogs was the old name for the inverted log mode. Reading
                 // it keeps a setting chosen before this update from vanishing.
@@ -116,7 +121,22 @@ namespace BRStrap.Core
 
         public void Save()
         {
-            ClientSettings.EnsureFolders();
+            try
+            {
+                ClientSettings.EnsureFolders();
+            }
+            catch (IOException)
+            {
+                return;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return;
+            }
+            catch (System.Security.SecurityException)
+            {
+                return;
+            }
 
             JObj root = new JObj();
             root["frameCap"] = (long)FrameCap;
@@ -124,6 +144,7 @@ namespace BRStrap.Core
             root["intervalSeconds"] = (long)IntervalSeconds;
             root["autoApplyOnLaunch"] = AutoApplyOnLaunch;
             root["presetOnly"] = PresetOnly;
+            root["autoUpdateCheck"] = AutoUpdateCheck;
             root["lightLogs"] = LightLogs;
             root["glass"] = Glass;
             root["discordPresence"] = DiscordPresence;
@@ -409,13 +430,36 @@ namespace BRStrap.Core
             }
             catch (FormatException)
             {
+                // Keep the unreadable file instead of letting the next save
+                // overwrite it with an empty set.
+                PreserveBroken(path);
                 return list;
             }
             catch (IOException)
             {
                 return list;
             }
+            catch (UnauthorizedAccessException)
+            {
+                return list;
+            }
             return list;
+        }
+
+        private static void PreserveBroken(string path)
+        {
+            try
+            {
+                string broken = path + ".broken-" +
+                    DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
+                if (!File.Exists(broken)) File.Move(path, broken);
+            }
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
         }
 
         public static List<KeyValuePair<string, string>> LoadSet(string path)
@@ -462,23 +506,48 @@ namespace BRStrap.Core
         }
 
         // A temp file plus replace keeps the previous content intact if the
-        // process dies halfway through the write.
+        // process dies halfway through the write. The temp name is unique so
+        // the app and the CLI can write at the same time.
         internal static void WriteAtomic(string path, string text)
         {
-            string temp = path + ".tmp";
+            string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
             {
-                File.WriteAllText(temp, text, new UTF8Encoding(false));
-                if (File.Exists(path))
-                    File.Replace(temp, path, null);
-                else
-                    File.Move(temp, path);
+                using (FileStream stream = new FileStream(temp, FileMode.CreateNew,
+                    FileAccess.Write, FileShare.None))
+                using (StreamWriter writer = new StreamWriter(stream, new UTF8Encoding(false)))
+                {
+                    writer.Write(text);
+                    writer.Flush();
+                    stream.Flush(true);
+                }
+
+                int attempt = 0;
+                while (true)
+                {
+                    try
+                    {
+                        if (File.Exists(path))
+                            File.Replace(temp, path, null);
+                        else
+                            File.Move(temp, path);
+                        return;
+                    }
+                    catch (IOException)
+                    {
+                        // Another process may hold the target for a moment.
+                        if (++attempt >= 5) throw;
+                        System.Threading.Thread.Sleep(50);
+                    }
+                }
             }
             finally
             {
                 if (File.Exists(temp))
                 {
-                    try { File.Delete(temp); } catch (IOException) { }
+                    try { File.Delete(temp); }
+                    catch (IOException) { }
+                    catch (UnauthorizedAccessException) { }
                 }
             }
         }
@@ -519,6 +588,7 @@ namespace BRStrap.Core
             StringBuilder builder = new StringBuilder();
             char[] invalid = Path.GetInvalidFileNameChars();
 
+            name = name ?? string.Empty;
             for (int i = 0; i < name.Length; i++)
             {
                 char c = name[i];

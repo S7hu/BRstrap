@@ -34,7 +34,10 @@ namespace BRStrap
             get
             {
                 Version version = Assembly.GetExecutingAssembly().GetName().Version;
-                return version.Major + "." + version.Minor;
+                string text = version.Major + "." + version.Minor;
+                if (version.Build > 0) text += "." + version.Build;
+                if (version.Revision > 0) text += "." + version.Revision;
+                return text;
             }
         }
 

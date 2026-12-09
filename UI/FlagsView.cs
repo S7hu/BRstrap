@@ -99,6 +99,11 @@ namespace BRStrap.UI
             _list.KeyDown += delegate(object sender, KeyEventArgs e)
             {
                 if (e.Key != Key.Delete) return;
+
+                // Delete inside the value field (or any editor) must edit the
+                // text, not remove the selected flags.
+                if (Keyboard.FocusedElement is System.Windows.Controls.Primitives.TextBoxBase) return;
+
                 RemoveSelected();
                 e.Handled = true;
             };
@@ -946,6 +951,16 @@ namespace BRStrap.UI
                 Library.SaveSetDetailed(dialog.FileName, seeds);
             }
             catch (IOException ex)
+            {
+                _state.Log("WARN", "nao gravou o arquivo: " + ex.Message);
+                return;
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                _state.Log("WARN", "nao gravou o arquivo: " + ex.Message);
+                return;
+            }
+            catch (System.Security.SecurityException ex)
             {
                 _state.Log("WARN", "nao gravou o arquivo: " + ex.Message);
                 return;

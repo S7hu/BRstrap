@@ -60,6 +60,7 @@ usado separadamente depois do build do aplicativo.
 | Customizacao | cor dos botoes com paleta HSV e hexadecimal, cor secundaria, efeito vidro, imagem ou GIF de fundo, escurecimento e formato da janela |
 | Logs | busca, filtro por nivel, valor alterado de cada flag, fundo branco com texto preto e limpeza total |
 | Configuracoes | aplicacao (so flags preset), caminhos dos alvos, backups, catalogo, versao |
+| Atualizar | verifica no GitHub a ultima release, baixa e instala a atualizacao do BRstrap |
 | Suporte | meu Discord, os dois servidores da comunidade e o passo a passo para pedir ajuda |
 
 ## Auto-reapply
@@ -112,6 +113,14 @@ A pagina **Suporte** reune o perfil e os servidores oficiais:
 
 Cada card tem botoes para abrir o link e copiar o ID ou o convite. O texto
 explica onde abrir um ticket e o que enviar junto com o problema.
+
+## Atualizacoes
+
+A pagina **Atualizar** consulta a ultima release publica em
+`github.com/S7hu/BRstrap`, compara com a versao instalada e, se houver uma
+mais nova, baixa o instalador e executa a atualizacao automaticamente (o app
+fecha, instala e reabre). O toggle **verificar ao abrir** fica salvo em
+`settings.json`; a consulta tambem acontece quando a pagina e aberta.
 
 ## Modo presets
 
@@ -186,9 +195,10 @@ powershell -ExecutionPolicy Bypass -File uninstall.ps1 -Purge   # remove app + d
 BRStrap.exe                     abre a interface
 BRStrap.exe --apply <arquivo>   aplica um .json/.txt sem abrir a janela
 BRStrap.exe --restore           restaura o ultimo backup
+BRStrap.exe --checkupdate       consulta a ultima release (0 atual, 1 nova, 2 erro)
 BRStrap.exe --list <termo>      busca no catalogo e imprime nome + offset
 BRStrap.exe --fps 240           grava o framerate cap e reaplica
-BRStrap.exe --selftest          checagens internas (67)
+BRStrap.exe --selftest          checagens internas (77)
 BRStrap.exe --offsets <path>    usa outro catalogo
 ```
 

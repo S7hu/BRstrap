@@ -64,7 +64,9 @@ namespace BRStrap.Core
                 // every binding and internal write goes through this setter.
                 if (_valueLocked)
                 {
+                    // Re-announce the old value so the editor snaps back.
                     Raise("Value");
+                    Raise("EffectiveText");
                     return;
                 }
 
@@ -283,7 +285,7 @@ namespace BRStrap.Core
             if (string.IsNullOrEmpty(name)) return null;
             for (int i = 0; i < Loaded.Count; i++)
             {
-                if (string.Equals(Loaded[i].Name, name.Trim(), StringComparison.Ordinal))
+                if (string.Equals(Loaded[i].Name, name.Trim(), StringComparison.OrdinalIgnoreCase))
                     return Loaded[i];
             }
             return null;
@@ -326,7 +328,7 @@ namespace BRStrap.Core
             {
                 for (int i = 0; i < Loaded.Count; i++)
                 {
-                    if (!string.Equals(Loaded[i].Name, name, StringComparison.Ordinal)) continue;
+                    if (!string.Equals(Loaded[i].Name, name, StringComparison.OrdinalIgnoreCase)) continue;
                     Log("WARN", "modo presets: alteração de flags está bloqueada; " +
                         "carregue um preset na página Presets");
                     return Loaded[i];
@@ -339,7 +341,7 @@ namespace BRStrap.Core
 
             for (int i = 0; i < Loaded.Count; i++)
             {
-                if (!string.Equals(Loaded[i].Name, name, StringComparison.Ordinal)) continue;
+                if (!string.Equals(Loaded[i].Name, name, StringComparison.OrdinalIgnoreCase)) continue;
                 if (internalWrite) Loaded[i].ValueLocked = false;
                 if (value != null) Loaded[i].Value = value;
                 if (type.HasValue) Loaded[i].Type = type.Value;
@@ -473,7 +475,7 @@ namespace BRStrap.Core
             if (_presetFlags != null && (now - _presetFlagsAt).TotalSeconds < 10)
                 return _presetFlags;
 
-            HashSet<string> names = new HashSet<string>(StringComparer.Ordinal);
+            HashSet<string> names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             string[] presets = Library.Presets();
             for (int i = 0; i < presets.Length; i++)
             {
@@ -859,6 +861,14 @@ namespace BRStrap.Core
             {
                 Log("WARN", "nao salvou o conjunto: " + ex.Message);
             }
+            catch (UnauthorizedAccessException ex)
+            {
+                Log("WARN", "nao salvou o conjunto: " + ex.Message);
+            }
+            catch (System.Security.SecurityException ex)
+            {
+                Log("WARN", "nao salvou o conjunto: " + ex.Message);
+            }
         }
 
         public int LoadSaved()
@@ -933,6 +943,16 @@ namespace BRStrap.Core
                 return true;
             }
             catch (IOException ex)
+            {
+                Log("WARN", "nao salvou o preset: " + ex.Message);
+                return false;
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                Log("WARN", "nao salvou o preset: " + ex.Message);
+                return false;
+            }
+            catch (System.Security.SecurityException ex)
             {
                 Log("WARN", "nao salvou o preset: " + ex.Message);
                 return false;

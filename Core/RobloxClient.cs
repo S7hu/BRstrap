@@ -85,9 +85,22 @@ namespace BRStrap.Core
         {
             List<ClientInstall> list = new List<ClientInstall>();
             string versions = Path.Combine(ClientSettings.RobloxRoot, "Versions");
-            if (!Directory.Exists(versions)) return list;
 
-            string[] dirs = Directory.GetDirectories(versions, "version-*");
+            string[] dirs;
+            try
+            {
+                if (!Directory.Exists(versions)) return list;
+                dirs = Directory.GetDirectories(versions, "version-*");
+            }
+            catch (IOException)
+            {
+                return list;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return list;
+            }
+
             Array.Sort(dirs, StringComparer.OrdinalIgnoreCase);
 
             for (int i = 0; i < dirs.Length; i++)

@@ -529,6 +529,11 @@ namespace BRStrap.UI
                 return;
             }
 
+            // The preview is debounced; import what is on screen right now,
+            // not the previous parse.
+            _debounce.Stop();
+            Parse();
+
             Selected.Clear();
             for (int i = 0; i < _rows.Count; i++)
             {

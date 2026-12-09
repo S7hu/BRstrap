@@ -44,6 +44,7 @@ namespace BRStrap.UI
         private bool _updatingInput;
         private bool _versionInputDirty;
         private bool _closed;
+        private bool _closedHooked;
         private WebClient _installerClient;
         private string _installerPath;
         private int _installerAttempt;
@@ -97,16 +98,25 @@ namespace BRStrap.UI
                 _state.Log("INFO", "versões: consulta atualizada");
             };
 
-            Unloaded += delegate
+            // Unloaded also fires when the shell swaps layouts (horizontal <->
+            // vertical), so the "closed" state must follow the window, not
+            // this page: otherwise a running install is cancelled and stuck.
+            Loaded += delegate
             {
-                _closed = true;
-                try
+                Window owner = Window.GetWindow(this);
+                if (owner == null || _closedHooked) return;
+                _closedHooked = true;
+                owner.Closed += delegate
                 {
-                    if (_installerClient != null) _installerClient.CancelAsync();
-                }
-                catch (Exception)
-                {
-                }
+                    _closed = true;
+                    try
+                    {
+                        if (_installerClient != null) _installerClient.CancelAsync();
+                    }
+                    catch (Exception)
+                    {
+                    }
+                };
             };
 
             _installedValue = Palette.MonoLabel(string.Empty, 12, Palette.Text);
@@ -1262,6 +1272,11 @@ namespace BRStrap.UI
             Button restore = Palette.MakeButton("Restaurar último backup", true);
             restore.Click += delegate
             {
+                MessageBoxResult answer = MessageBox.Show(Window.GetWindow(this),
+                    "Restaurar o último backup sobrescreve o ClientAppSettings atual. Continuar?",
+                    "Restaurar backup", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                if (answer != MessageBoxResult.Yes) return;
+
                 List<string> errors;
                 List<string> restored = ClientSettings.RestoreLatest(out errors);
                 for (int i = 0; i < errors.Count; i++) _state.Log("WARN", errors[i]);

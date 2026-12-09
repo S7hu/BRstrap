@@ -27,6 +27,7 @@ namespace BRStrap
         {
             bool selftest = false;
             bool restore = false;
+            bool checkUpdate = false;
             bool scan = false;
             bool inject = false;
             string getNeedle = null;
@@ -49,6 +50,7 @@ namespace BRStrap
                 {
                     case "--selftest": selftest = true; break;
                     case "--restore": restore = true; break;
+                    case "--checkupdate": checkUpdate = true; break;
                     case "--scan": scan = true; break;
                     case "--inject": inject = true; break;
                     case "--get": if (i + 1 < args.Length) getNeedle = args[++i]; break;
@@ -99,6 +101,7 @@ namespace BRStrap
 
             if (selftest) return RunSelftest(offsetsPath);
             if (restore) return RunRestore();
+            if (checkUpdate) return RunUpdateCheck();
             if (scan) return RunScan(offsetsPath);
             if (inject) return RunInject(offsetsPath);
             if (getNeedle != null) return RunGet(getNeedle, offsetsPath);
@@ -240,6 +243,34 @@ namespace BRStrap
             for (int i = 0; i < errors.Count; i++) Report("erro " + errors[i]);
             Report("restore: " + restored.Count + " arquivo(s)");
             return errors.Count == 0 ? 0 : 1;
+        }
+
+        // Exit 0 when current, 1 when a newer release exists, 2 on failure.
+        private static int RunUpdateCheck()
+        {
+            AppRelease release;
+            try
+            {
+                release = AppUpdater.FetchLatest();
+            }
+            catch (Exception ex)
+            {
+                Report("atualização: " + ex.Message);
+                return 2;
+            }
+
+            Report("instalada: " + AppIcon.Version);
+            Report("mais recente: " + (release.Tag.Length > 0 ? release.Tag : release.Version));
+            if (release.AssetName.Length > 0) Report("instalador: " + release.AssetName);
+
+            if (AppUpdater.CompareVersions(release.Version, AppIcon.Version) > 0)
+            {
+                Report("atualização disponível");
+                return 1;
+            }
+
+            Report("já está na versão mais recente");
+            return 0;
         }
 
         private static int RunList(Catalog catalog, string needle)
@@ -576,6 +607,15 @@ namespace BRStrap
             check((long)merged["Keep"] == 1, "merge preserva valor não tocado");
             check((long)merged["Owned"] == 9, "merge sobrescreve a chave marcada");
 
+            JObj caseExisting = new JObj();
+            caseExisting["DFIntRaknetBandwidth"] = (long)1;
+            JObj casePayload = new JObj();
+            casePayload["DFIntRakNetBandwidth"] = (long)2;
+            JObj caseMerged = ClientSettings.Merge(caseExisting, casePayload);
+            check(caseMerged.Count == 1 && caseMerged.Has("DFIntRakNetBandwidth") &&
+                  (long)caseMerged["DFIntRakNetBandwidth"] == 2,
+                "merge une chaves que só diferem por caixa");
+
             List<FlagChange> changes = new List<FlagChange>();
             ClientSettings.CollectChanges(existing, payload, changes,
                 new HashSet<string>(StringComparer.Ordinal));
@@ -616,6 +656,26 @@ namespace BRStrap
             guardState.RefreshViews();
             guardEntry.Value = "240";
             check(guardEntry.Value == "240", "presets: valor liberado ao desligar o modo");
+            check(guardState.Find("dfinttaskschedulertargetfps") == guardEntry,
+                "presets: busca ignora caixa");
+
+            check(AppUpdater.CompareVersions("v2.1.0", "2.0") > 0,
+                "atualização: versão maior");
+            check(AppUpdater.CompareVersions("2.0.0", "2.0") == 0,
+                "atualização: mesma versão com zeros");
+            check(AppUpdater.CompareVersions("1.9.9", "2.0") < 0,
+                "atualização: versão menor");
+
+            AppRelease parsed = AppUpdater.ParseRelease(
+                "{\"tag_name\":\"v2.1.0\",\"name\":\"2.1\",\"body\":\"notas\"," +
+                "\"html_url\":\"https://example.test/release\",\"assets\":[" +
+                "{\"name\":\"source.zip\",\"browser_download_url\":\"https://example.test/source.zip\",\"size\":10}," +
+                "{\"name\":\"BRstrap_Setup-2.1.0.exe\",\"browser_download_url\":\"https://example.test/setup.exe\",\"size\":20}]}");
+            check(parsed.Version == "2.1.0" &&
+                  parsed.AssetName == "BRstrap_Setup-2.1.0.exe" &&
+                  parsed.AssetUrl == "https://example.test/setup.exe" &&
+                  parsed.AssetSize == 20,
+                "atualização: parse da release escolhe o instalador");
 
             check(Catalog.GuessType("DFIntTaskSchedulerTargetFps") == FlagType.Number, "tipo int pelo sufixo");
             check(Catalog.GuessType("FFlagDebugSomething") == FlagType.Toggle, "tipo bool por padrão");
@@ -658,6 +718,39 @@ namespace BRStrap
             check(arrayOnly.Count == 2, "importa array puro de flags");
 
             check(Library.SafeName("meu/preset:*") == "meu_preset__", "nome de preset saneado");
+            check(Library.SafeName(null) == "preset", "nome de preset nulo não quebra");
+
+            string tempDir = Path.Combine(Path.GetTempPath(),
+                "brstrap-selftest-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                Directory.CreateDirectory(tempDir);
+
+                string atomicPath = Path.Combine(tempDir, "atomic.json");
+                Library.WriteAtomic(atomicPath, "primeiro");
+                Library.WriteAtomic(atomicPath, "segundo");
+                check(File.ReadAllText(atomicPath) == "segundo",
+                    "gravação atômica substitui o arquivo");
+
+                string brokenPath = Path.Combine(tempDir, "flags.json");
+                File.WriteAllText(brokenPath, "{ quebrado");
+                List<FlagSeed> brokenLoad = Library.LoadSetDetailed(brokenPath);
+                string[] preserved = Directory.GetFiles(tempDir, "flags.json.broken-*");
+                check(brokenLoad.Count == 0 && preserved.Length == 1 &&
+                      !File.Exists(brokenPath),
+                    "conjunto corrompido é preservado, não apagado");
+
+                string emptyOffsets = Path.Combine(tempDir, "offsets.json");
+                File.WriteAllText(emptyOffsets, "{}");
+                Catalog fallback = Catalog.Load(emptyOffsets);
+                check(fallback.Flags.Count == 15305 && fallback.LoadWarning.Length > 0,
+                    "offsets externo vazio cai no embutido");
+            }
+            finally
+            {
+                try { Directory.Delete(tempDir, true); }
+                catch (Exception) { }
+            }
 
             List<ClientTarget> targets = ClientSettings.Discover();
             check(targets.Count > 0, "alvos: " + targets.Count + " ClientAppSettings");
@@ -742,7 +835,7 @@ namespace BRStrap
                 window.Show();
 
                 // Visit all seven pages so each page template is applied/sealed.
-                for (int page = 0; page < 7; page++)
+                for (int page = 0; page < 8; page++)
                 {
                     window.ShowPage(page);
                     window.UpdateLayout();

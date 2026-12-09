@@ -27,6 +27,7 @@ namespace BRStrap.UI
         private const string IconSettings = "M4 6 H20 V8 H4 Z M4 16 H20 V18 H4 Z M9 4 V10 H11 V4 Z M14 14 V20 H16 V14 Z";
         private const string IconLogs = "M5 4 H19 V6 H5 Z M5 9 H19 V11 H5 Z M5 14 H19 V16 H5 Z M5 19 H14 V21 H5 Z";
         private const string IconSupport = "M4 5 H20 V16 H12 L7 20 V16 H4 Z M8 9 H16 M8 13 H14";
+        private const string IconUpdate = "M12 3 V15 M6 9 L12 15 L18 9 M4 20 H20";
         private const string IconCustomization =
             "M12 3 C6.5 3 2 6.9 2 12 C2 17.1 6.5 21 12 21 C13.4 21 14.2 20.1 14.2 19 " +
             "C14.2 18.4 14 17.9 13.7 17.5 C13.4 17.1 13.3 16.7 13.3 16.2 " +
@@ -49,6 +50,7 @@ namespace BRStrap.UI
         private readonly SettingsView _settings;
         private readonly LogsView _logs;
         private readonly SupportView _support;
+        private readonly UpdateView _update;
         private readonly Grid _host;
         private readonly bool _preview;
         private readonly Grid _root;
@@ -129,6 +131,7 @@ namespace BRStrap.UI
             _settings = new SettingsView(_state, ApplyDiscordPresence);
             _logs = new LogsView(_state);
             _support = new SupportView(_state);
+            _update = new UpdateView(_state, _preview);
 
             _host = new Grid();
             _host.Children.Add(_dashboard);
@@ -138,10 +141,11 @@ namespace BRStrap.UI
             _host.Children.Add(_logs);
             _host.Children.Add(_settings);
             _host.Children.Add(_support);
+            _host.Children.Add(_update);
 
-            _nav = new Button[7];
-            _glyphs = new Path[7];
-            _navLabels = new TextBlock[7];
+            _nav = new Button[8];
+            _glyphs = new Path[8];
+            _navLabels = new TextBlock[8];
 
             _root = new Grid();
             _root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -181,11 +185,9 @@ namespace BRStrap.UI
                 HideToast();
             };
 
-            _state.Changed += delegate
-            {
-                _dashboard.Refresh();
-                _flags.Refresh();
-            };
+            // FlagsView listens to Changed itself; refreshing it here too
+            // rebuilt the list twice for every flag loaded.
+            _state.Changed += delegate { _dashboard.Refresh(); };
 
             _state.LogAdded += delegate { _dashboard.Refresh(); };
             _state.MemoryInjected += ShowInjectionToast;
@@ -928,9 +930,9 @@ namespace BRStrap.UI
                     new string[] { "FastFlags", "Presets", "Customização" },
                     new int[] { 1, 2, 3 }, true));
                 groups.Children.Add(NavGroup("FERRAMENTAS",
-                    new string[] { IconLogs, IconSettings },
-                    new string[] { "Logs", "Configurações" },
-                    new int[] { 4, 5 }, true));
+                    new string[] { IconLogs, IconSettings, IconUpdate },
+                    new string[] { "Logs", "Configurações", "Atualizar" },
+                    new int[] { 4, 5, 7 }, true));
                 groups.Children.Add(NavGroup("AJUDA",
                     new string[] { IconSupport },
                     new string[] { "Suporte" },
@@ -964,9 +966,9 @@ namespace BRStrap.UI
                 new string[] { "FastFlags", "Presets", "Customização" },
                 new int[] { 1, 2, 3 }, false));
             groupsH.Children.Add(NavGroup("FERRAMENTAS",
-                new string[] { IconLogs, IconSettings },
-                new string[] { "Logs", "Configurações" },
-                new int[] { 4, 5 }, false));
+                new string[] { IconLogs, IconSettings, IconUpdate },
+                new string[] { "Logs", "Configurações", "Atualizar" },
+                new int[] { 4, 5, 7 }, false));
             groupsH.Children.Add(NavGroup("AJUDA",
                 new string[] { IconSupport },
                 new string[] { "Suporte" },
@@ -1331,6 +1333,7 @@ namespace BRStrap.UI
         private void HideToast()
         {
             if (_toast == null) return;
+            if (_toastTimer != null) _toastTimer.Stop();
             _toast.BeginAnimation(UIElement.OpacityProperty, null);
             _toast.Visibility = Visibility.Collapsed;
         }
@@ -1346,6 +1349,7 @@ namespace BRStrap.UI
             _logs.Visibility = page == 4 ? Visibility.Visible : Visibility.Collapsed;
             _settings.Visibility = page == 5 ? Visibility.Visible : Visibility.Collapsed;
             _support.Visibility = page == 6 ? Visibility.Visible : Visibility.Collapsed;
+            _update.Visibility = page == 7 ? Visibility.Visible : Visibility.Collapsed;
 
             ApplyNavSelection();
 
@@ -1355,6 +1359,7 @@ namespace BRStrap.UI
             if (page == 3) _customization.Refresh();
             if (page == 4) _logs.Refresh();
             if (page == 5) _settings.Refresh();
+            if (page == 7) _update.Refresh();
         }
 
         private void ApplyNavSelection()

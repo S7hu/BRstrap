@@ -744,10 +744,10 @@ namespace BRStrap.UI
                 return;
             }
 
-            _state.Log("OK", "framerate cap definido em " + value);
-
             ApplyResult result = _state.SetFrameCap(value);
-            if (result != null) Refresh();
+            if (result == null) return;
+            _state.Log("OK", "framerate cap definido em " + value);
+            Refresh();
         }
 
         // ---------- actions ----------
@@ -788,12 +788,18 @@ namespace BRStrap.UI
 
         private void RestoreBackup()
         {
+            MessageBoxResult answer = MessageBox.Show(Window.GetWindow(this),
+                "Restaurar o último backup sobrescreve o ClientAppSettings atual. Continuar?",
+                "Restaurar backup", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (answer != MessageBoxResult.Yes) return;
+
             System.Collections.Generic.List<string> errors;
             System.Collections.Generic.List<string> restored = ClientSettings.RestoreLatest(out errors);
 
             for (int i = 0; i < errors.Count; i++) _state.Log("WARN", errors[i]);
             _state.Log(restored.Count > 0 ? "OK" : "WARN",
                 "restaurado: " + restored.Count + " arquivo(s)");
+            Refresh();
         }
 
         // ---------- console ----------

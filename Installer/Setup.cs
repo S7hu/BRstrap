@@ -477,6 +477,10 @@ namespace BRStrap.Setup
                 {
                     if (!process.HasExited)
                     {
+                        // Ask first: the app saves its state on close. Only
+                        // force it when it does not leave in time.
+                        if (process.CloseMainWindow() && process.WaitForExit(4000))
+                            continue;
                         process.Kill();
                         process.WaitForExit(2500);
                     }

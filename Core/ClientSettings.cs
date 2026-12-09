@@ -239,11 +239,31 @@ namespace BRStrap.Core
             JObj merged = new JObj();
             if (existing != null)
                 foreach (KeyValuePair<string, object> pair in existing)
-                    merged[pair.Key] = pair.Value;
+                    SetFlag(merged, pair.Key, pair.Value);
             if (payload != null)
                 foreach (KeyValuePair<string, object> pair in payload)
-                    merged[pair.Key] = pair.Value;
+                    SetFlag(merged, pair.Key, pair.Value);
             return merged;
+        }
+
+        // Roblox matches flag names case-insensitively, so "DFIntRaknet..." and
+        // "DFIntRakNet..." fight over the same flag. Keep a single key, with the
+        // spelling of the newest write.
+        private static void SetFlag(JObj map, string key, object value)
+        {
+            string previous = null;
+            foreach (string existing in map.Keys)
+            {
+                if (string.Equals(existing, key, StringComparison.OrdinalIgnoreCase))
+                {
+                    previous = existing;
+                    break;
+                }
+            }
+
+            if (previous != null && !string.Equals(previous, key, StringComparison.Ordinal))
+                map.Remove(previous);
+            map[key] = value;
         }
 
         private static void Write(ClientTarget target, JObj payload, ApplyResult result,
@@ -280,7 +300,9 @@ namespace BRStrap.Core
             if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
                 Directory.CreateDirectory(directory);
 
-            File.WriteAllText(target.Path, Json.Write(merged, true), new UTF8Encoding(false));
+            // Atomic: a crash or a second writer must not leave Roblox with a
+            // truncated settings file.
+            Library.WriteAtomic(target.Path, Json.Write(merged, true));
             result.Files++;
             result.Written.Add(target.Path);
         }

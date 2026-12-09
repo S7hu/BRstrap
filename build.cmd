@@ -27,7 +27,7 @@ if not exist app.ico (
 
 if not exist dist mkdir dist
 
-set SOURCES=AssemblyInfo.cs AppIcon.cs Program.cs Core\Json.cs Core\Catalog.cs Core\Library.cs Core\ClientSettings.cs Core\RobloxClient.cs Core\VersionCatalog.cs Core\MemoryInjection.cs Core\AppState.cs Core\DiscordPresence.cs UI\Palette.cs UI\GifPlayer.cs UI\Backdrop.cs UI\Dialogs.cs UI\ImportWindow.cs UI\DashboardView.cs UI\FlagsView.cs UI\PresetsView.cs UI\CustomizationView.cs UI\ColorPickerDialog.cs UI\SettingsView.cs UI\LogsView.cs UI\SupportView.cs UI\MainWindow.cs
+set SOURCES=AssemblyInfo.cs AppIcon.cs Program.cs Core\Json.cs Core\Catalog.cs Core\Library.cs Core\ClientSettings.cs Core\RobloxClient.cs Core\VersionCatalog.cs Core\MemoryInjection.cs Core\AppState.cs Core\AppUpdater.cs Core\DiscordPresence.cs UI\Palette.cs UI\GifPlayer.cs UI\Backdrop.cs UI\Dialogs.cs UI\ImportWindow.cs UI\DashboardView.cs UI\FlagsView.cs UI\PresetsView.cs UI\CustomizationView.cs UI\ColorPickerDialog.cs UI\SettingsView.cs UI\LogsView.cs UI\SupportView.cs UI\UpdateView.cs UI\MainWindow.cs
 
 echo [*] building BRStrap.exe
 "%CSC%" /nologo /target:winexe /platform:x64 /optimize+ /warn:4 ^

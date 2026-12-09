@@ -115,7 +115,10 @@ namespace BRStrap.Core
                     external.Read(File.ReadAllText(path));
                     external.Source = path;
                     external.External = true;
-                    return external;
+                    if (external.Flags.Count > 0) return external;
+
+                    catalog.LoadWarning = "offsets externo vazio (" +
+                        Path.GetFileName(path) + "): usando o embutido";
                 }
                 catch (Exception ex)
                 {
