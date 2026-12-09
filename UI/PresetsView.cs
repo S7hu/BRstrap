@@ -15,6 +15,7 @@ namespace BRStrap.UI
         private readonly AppState _state;
         private readonly StackPanel _list;
         private readonly TextBlock _empty;
+        private bool _refreshQueued;
 
         public PresetsView(AppState state)
         {
@@ -51,8 +52,22 @@ namespace BRStrap.UI
             Grid.SetRow(scroll, 2);
             Children.Add(scroll);
 
-            state.Changed += Refresh;
+            state.Changed += QueueRefresh;
             Refresh();
+        }
+
+        // AppState fires Changed once per flag, so a 300 flag load would
+        // rebuild this page 300 times. Coalesce everything into one redraw.
+        private void QueueRefresh()
+        {
+            if (_refreshQueued) return;
+            _refreshQueued = true;
+
+            Dispatcher.BeginInvoke(new Action(delegate
+            {
+                _refreshQueued = false;
+                Refresh();
+            }), System.Windows.Threading.DispatcherPriority.Background);
         }
 
         public void Refresh()
@@ -170,6 +185,10 @@ namespace BRStrap.UI
                     _state.Log("OK", "preset apagado: " + name);
                 }
                 catch (IOException ex)
+                {
+                    _state.Log("WARN", "nao apagou: " + ex.Message);
+                }
+                catch (UnauthorizedAccessException ex)
                 {
                     _state.Log("WARN", "nao apagou: " + ex.Message);
                 }

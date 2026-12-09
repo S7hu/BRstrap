@@ -105,6 +105,12 @@ namespace BRStrap.Core
             catch (IOException)
             {
             }
+            catch (UnauthorizedAccessException)
+            {
+            }
+            catch (System.Security.SecurityException)
+            {
+            }
             return settings;
         }
 
@@ -128,8 +134,26 @@ namespace BRStrap.Core
             root["backgroundDim"] = (long)BackgroundDim;
             root["windowLayout"] = WindowLayout ?? "horizontal";
 
-            File.WriteAllText(ClientSettings.SettingsPath, Json.Write(root, true),
-                new UTF8Encoding(false));
+            SaveQuietly(ClientSettings.SettingsPath, Json.Write(root, true));
+        }
+
+        // Settings are saved straight from UI handlers, so a locked or
+        // read-only file must not take the app down with it.
+        private static void SaveQuietly(string path, string text)
+        {
+            try
+            {
+                Library.WriteAtomic(path, text);
+            }
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+            catch (System.Security.SecurityException)
+            {
+            }
         }
 
         // Only #RRGGBB reaches the theme; anything else falls back to default.
@@ -313,6 +337,12 @@ namespace BRStrap.Core
             }
 
             object raw = First(item, "value", "val", "valor");
+            if (raw is JObj || raw is List<object>)
+            {
+                errors.Add("item " + (index + 1) + " com valor invalido");
+                return;
+            }
+
             string value = ValueText(raw);
             string typeLabel = FirstString(item, "type", "tipo");
             bool enabled = FirstBool(item, true, "enabled", "active", "ativo");
@@ -428,14 +458,49 @@ namespace BRStrap.Core
             root["version"] = (long)1;
             root["flags"] = flags;
 
-            File.WriteAllText(path, Json.Write(root, true), new UTF8Encoding(false));
+            WriteAtomic(path, Json.Write(root, true));
+        }
+
+        // A temp file plus replace keeps the previous content intact if the
+        // process dies halfway through the write.
+        internal static void WriteAtomic(string path, string text)
+        {
+            string temp = path + ".tmp";
+            try
+            {
+                File.WriteAllText(temp, text, new UTF8Encoding(false));
+                if (File.Exists(path))
+                    File.Replace(temp, path, null);
+                else
+                    File.Move(temp, path);
+            }
+            finally
+            {
+                if (File.Exists(temp))
+                {
+                    try { File.Delete(temp); } catch (IOException) { }
+                }
+            }
         }
 
         public static string[] Presets()
         {
             if (!Directory.Exists(ClientSettings.PresetDir)) return new string[0];
 
-            string[] files = Directory.GetFiles(ClientSettings.PresetDir, "*.json");
+            string[] files;
+            try
+            {
+                files = Directory.GetFiles(ClientSettings.PresetDir, "*.json");
+            }
+            catch (IOException)
+            {
+                return new string[0];
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return new string[0];
+            }
+
             List<string> names = new List<string>();
             for (int i = 0; i < files.Length; i++)
                 names.Add(Path.GetFileNameWithoutExtension(files[i]));

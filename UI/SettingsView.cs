@@ -42,6 +42,7 @@ namespace BRStrap.UI
         private bool _installingVersion;
         private bool _updatingCombo;
         private bool _updatingInput;
+        private bool _versionInputDirty;
         private bool _closed;
         private WebClient _installerClient;
         private string _installerPath;
@@ -59,6 +60,7 @@ namespace BRStrap.UI
             _versionCombo.SelectionChanged += delegate
             {
                 if (_updatingCombo) return;
+                _versionInputDirty = false;
                 SyncInputToSelection();
                 UpdateInstallButton();
             };
@@ -69,7 +71,9 @@ namespace BRStrap.UI
             _versionInput.FontSize = 11.5;
             _versionInput.TextChanged += delegate
             {
-                if (!_updatingInput) UpdateInstallButton();
+                if (_updatingInput) return;
+                _versionInputDirty = _versionInput.Text.Length > 0;
+                UpdateInstallButton();
             };
 
             _versionPreview = Palette.Label(string.Empty, 9.5, Palette.Muted, FontWeights.Normal);
@@ -694,6 +698,9 @@ namespace BRStrap.UI
             RobloxVersion choice = SelectedChoice();
             if (choice == null) return;
 
+            // A background version fetch must not erase what the user typed.
+            if (_versionInputDirty) return;
+
             _updatingInput = true;
             _versionInput.Text = choice.Guid;
             _versionInput.CaretIndex = _versionInput.Text.Length;
@@ -869,7 +876,7 @@ namespace BRStrap.UI
 
             ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
             WebClient client = new WebClient();
-            client.Headers.Add("User-Agent", "BRstrap/1.1");
+            client.Headers.Add("User-Agent", "BRstrap/2.0");
             client.DownloadProgressChanged += delegate(object sender, DownloadProgressChangedEventArgs e)
             {
                 if (_closed) return;

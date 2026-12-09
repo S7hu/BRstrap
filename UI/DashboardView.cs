@@ -36,6 +36,7 @@ namespace BRStrap.UI
         private readonly TextBox _cap;
         private readonly TextBlock _consoleEmpty;
         private readonly ScrollViewer _consoleScroll;
+        private bool _consoleRefreshQueued;
 
         private readonly TextBlock _tileFlagsBadge;
         private readonly TextBlock _tilePresetsBadge;
@@ -847,8 +848,14 @@ namespace BRStrap.UI
 
         private void ScrollConsole()
         {
+            // Apply() logs dozens of lines in a row; one queued refresh per
+            // burst is enough and keeps the process and folder scans rare.
+            if (_consoleRefreshQueued) return;
+            _consoleRefreshQueued = true;
+
             Dispatcher.BeginInvoke(new Action(delegate
             {
+                _consoleRefreshQueued = false;
                 _consoleScroll.ScrollToEnd();
                 Refresh();
             }), DispatcherPriority.Background);

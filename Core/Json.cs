@@ -53,7 +53,7 @@ namespace BRStrap.Core
         {
             if (text == null) throw new FormatException("empty input");
             int index = 0;
-            object value = ReadValue(text, ref index);
+            object value = ReadValue(text, ref index, 0);
             Skip(text, ref index);
             if (index < text.Length) throw new FormatException("trailing data at " + index);
             return value;
@@ -75,14 +75,18 @@ namespace BRStrap.Core
 
         // ---------- reader ----------
 
-        private static object ReadValue(string text, ref int i)
+        private const int MaxDepth = 128;
+
+        private static object ReadValue(string text, ref int i, int depth)
         {
+            if (depth > MaxDepth) throw new FormatException("nested too deep at " + i);
+
             Skip(text, ref i);
             if (i >= text.Length) throw new FormatException("unexpected end of input");
 
             char c = text[i];
-            if (c == '{') return ReadObject(text, ref i);
-            if (c == '[') return ReadArray(text, ref i);
+            if (c == '{') return ReadObject(text, ref i, depth);
+            if (c == '[') return ReadArray(text, ref i, depth);
             if (c == '"') return ReadString(text, ref i);
             if (c == 't') { Expect(text, ref i, "true"); return true; }
             if (c == 'f') { Expect(text, ref i, "false"); return false; }
@@ -90,7 +94,7 @@ namespace BRStrap.Core
             return ReadNumber(text, ref i);
         }
 
-        private static JObj ReadObject(string text, ref int i)
+        private static JObj ReadObject(string text, ref int i, int depth)
         {
             JObj map = new JObj();
             i++;
@@ -109,7 +113,7 @@ namespace BRStrap.Core
                     throw new FormatException("expected ':' at " + i);
                 i++;
 
-                map[key] = ReadValue(text, ref i);
+                map[key] = ReadValue(text, ref i, depth + 1);
                 Skip(text, ref i);
 
                 if (i >= text.Length) throw new FormatException("unterminated object");
@@ -119,7 +123,7 @@ namespace BRStrap.Core
             }
         }
 
-        private static List<object> ReadArray(string text, ref int i)
+        private static List<object> ReadArray(string text, ref int i, int depth)
         {
             List<object> list = new List<object>();
             i++;
@@ -128,7 +132,7 @@ namespace BRStrap.Core
 
             while (true)
             {
-                list.Add(ReadValue(text, ref i));
+                list.Add(ReadValue(text, ref i, depth + 1));
                 Skip(text, ref i);
 
                 if (i >= text.Length) throw new FormatException("unterminated array");
@@ -239,7 +243,16 @@ namespace BRStrap.Core
             if (value is bool) { builder.Append(((bool)value) ? "true" : "false"); return; }
             if (value is long) { builder.Append(((long)value).ToString(CultureInfo.InvariantCulture)); return; }
             if (value is int) { builder.Append(((int)value).ToString(CultureInfo.InvariantCulture)); return; }
-            if (value is double) { builder.Append(((double)value).ToString("R", CultureInfo.InvariantCulture)); return; }
+            if (value is double)
+            {
+                double number = (double)value;
+                // PowerShell-style specials would produce invalid JSON.
+                if (double.IsNaN(number) || double.IsInfinity(number))
+                    WriteString(builder, number.ToString(CultureInfo.InvariantCulture));
+                else
+                    builder.Append(number.ToString("R", CultureInfo.InvariantCulture));
+                return;
+            }
 
             JObj map = value as JObj;
             if (map != null) { WriteObject(builder, map, pretty, depth); return; }

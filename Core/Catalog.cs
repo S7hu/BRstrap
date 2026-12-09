@@ -72,7 +72,8 @@ namespace BRStrap.Core
                 return whole;
 
             double real;
-            if (double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out real))
+            if (double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out real) &&
+                !double.IsNaN(real) && !double.IsInfinity(real))
                 return real;
 
             return text;
@@ -91,6 +92,7 @@ namespace BRStrap.Core
         public readonly List<FlagInfo> Flags = new List<FlagInfo>();
         public string Source = string.Empty;
         public bool External;
+        public string LoadWarning = string.Empty;
 
         public static Catalog Load(string explicitPath)
         {
@@ -105,10 +107,21 @@ namespace BRStrap.Core
 
             if (!string.IsNullOrEmpty(path) && File.Exists(path))
             {
-                catalog.Read(File.ReadAllText(path));
-                catalog.Source = path;
-                catalog.External = true;
-                return catalog;
+                // A truncated or foreign offsets file must not leave the app
+                // with an empty catalog: keep the embedded one as the floor.
+                Catalog external = new Catalog();
+                try
+                {
+                    external.Read(File.ReadAllText(path));
+                    external.Source = path;
+                    external.External = true;
+                    return external;
+                }
+                catch (Exception ex)
+                {
+                    catalog.LoadWarning = "offsets externo ignorado (" +
+                        Path.GetFileName(path) + "): " + ex.Message;
+                }
             }
 
             string embedded = EmbeddedName();
@@ -251,7 +264,8 @@ namespace BRStrap.Core
                 return FlagType.Number;
 
             double real;
-            if (double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out real))
+            if (double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out real) &&
+                !double.IsNaN(real) && !double.IsInfinity(real))
                 return FlagType.Number;
 
             return raw.Length == 0 ? FlagType.Toggle : FlagType.Text;

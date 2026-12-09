@@ -106,6 +106,7 @@ namespace BRStrap.UI
                 _debounce.Stop();
                 Parse();
             };
+            Closed += delegate { _debounce.Stop(); };
 
             _input.TextChanged += delegate
             {
@@ -501,8 +502,9 @@ namespace BRStrap.UI
                 _status.Text = Path.GetFileName(path);
                 _status.Foreground = Palette.Muted;
             }
-            catch (IOException ex)
+            catch (Exception ex)
             {
+                // Dropped paths can be folders or files we cannot read.
                 _status.Text = "nao leu: " + ex.Message;
                 _status.Foreground = Palette.Bad;
                 return;

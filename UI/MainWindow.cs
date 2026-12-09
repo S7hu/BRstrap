@@ -70,6 +70,7 @@ namespace BRStrap.UI
         private Image _backdropImage;
         private Border _backdropShade;
         private GifPlayer _backdropPlayer;
+        private string _backdropPath;
 
         private TextBlock _statusText;
         private Border _statusDot;
@@ -219,6 +220,8 @@ namespace BRStrap.UI
 
             _state.Log("INFO", "catálogo: " + catalog.Flags.Count + " flags · " + bools +
                 " bool, " + ints + " int, " + texts + " string (" + catalog.Source + ")");
+            if (!string.IsNullOrEmpty(catalog.LoadWarning))
+                _state.Log("WARN", "catálogo: " + catalog.LoadWarning);
 
             ClientInstall install = RobloxClient.Newest();
             if (install == null)
@@ -247,6 +250,7 @@ namespace BRStrap.UI
             Closed += delegate
             {
                 if (_timer != null) _timer.Stop();
+                if (_toastTimer != null) _toastTimer.Stop();
                 if (_backdropPlayer != null) _backdropPlayer.Stop();
                 if (_presence != null) _presence.Dispose();
                 if (!_preview) _state.Save();
@@ -286,9 +290,27 @@ namespace BRStrap.UI
             ApplyWindowSize(IsVerticalLayout);
             BuildShell();
 
-            Rect area = SystemParameters.WorkArea;
+            Rect area = WorkArea();
             Left = area.Left + Math.Max(0, (area.Width - Width) / 2);
             Top = area.Top + Math.Max(0, (area.Height - Height) / 2);
+        }
+
+        // Work area of the monitor the window is on; SystemParameters.WorkArea
+        // is always the primary one and would drag the window back there.
+        private Rect WorkArea()
+        {
+            IntPtr handle = new WindowInteropHelper(this).Handle;
+            IntPtr monitor = handle == IntPtr.Zero ? IntPtr.Zero : MonitorFromWindow(handle, 2);
+            if (monitor == IntPtr.Zero) return SystemParameters.WorkArea;
+
+            MonitorInfo info = new MonitorInfo();
+            info.Size = Marshal.SizeOf(typeof(MonitorInfo));
+            if (!GetMonitorInfo(monitor, ref info)) return SystemParameters.WorkArea;
+
+            double scale = 1.0 / VisualTreeHelper.GetDpi(this).DpiScaleX;
+            return new Rect(info.Work.Left * scale, info.Work.Top * scale,
+                (info.Work.Right - info.Work.Left) * scale,
+                (info.Work.Bottom - info.Work.Top) * scale);
         }
 
         private void BuildShell()
@@ -676,6 +698,7 @@ namespace BRStrap.UI
             if (_state.Settings.Glass)
             {
                 _backdropPlayer.Clear();
+                _backdropPath = null;
                 _backdrop.Visibility = Visibility.Collapsed;
                 return;
             }
@@ -686,7 +709,15 @@ namespace BRStrap.UI
             _backdropShade.Background = new SolidColorBrush(
                 Color.FromArgb((byte)(dim * 255 / 100), 5, 5, 6));
 
-            _backdropPlayer.Play(_state.Settings.BackgroundImage);
+            // Dim changes repaint the shade only; redecoding the GIF here
+            // would restart the animation on every click.
+            string path = _state.Settings.BackgroundImage;
+            if (!string.Equals(path, _backdropPath, StringComparison.OrdinalIgnoreCase))
+            {
+                _backdropPath = path;
+                _backdropPlayer.Play(path);
+            }
+
             if (_backdropImage.Source == null)
             {
                 _backdrop.Visibility = Visibility.Collapsed;

@@ -361,8 +361,12 @@ namespace BRStrap.Core
             // The dashboard cap is a shortcut, not an override: a flag typed into
             // the set by hand wins. Always write a prefixed key, because Roblox
             // ignores a bare TaskSchedulerTargetFps in ClientAppSettings.
-            bool hasCap = payload.Has("TaskSchedulerTargetFps") ||
-                          payload.Has("DFIntTaskSchedulerTargetFps") ||
+            if (payload.Has("TaskSchedulerTargetFps") &&
+                !payload.Has("DFIntTaskSchedulerTargetFps") &&
+                !payload.Has("FIntTaskSchedulerTargetFps"))
+                payload["DFIntTaskSchedulerTargetFps"] = payload["TaskSchedulerTargetFps"];
+
+            bool hasCap = payload.Has("DFIntTaskSchedulerTargetFps") ||
                           payload.Has("FIntTaskSchedulerTargetFps");
             if (Settings.FrameCap > 0 && !hasCap &&
                 PresetAllows(allowed, "DFIntTaskSchedulerTargetFps"))

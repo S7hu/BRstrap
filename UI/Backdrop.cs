@@ -125,8 +125,8 @@ namespace BRStrap.UI
                     }
                 }
 
-                if (File.Exists(destination)) File.Delete(destination);
-                File.Move(temp, destination);
+                if (File.Exists(destination)) File.Replace(temp, destination, null);
+                else File.Move(temp, destination);
                 return true;
             }
             catch (Exception)

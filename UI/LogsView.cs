@@ -30,6 +30,7 @@ namespace BRStrap.UI
         private Border _tableHeader;
         private Border _listCard;
         private int _liveAdded;
+        private LogRow _lastLive;
 
         public LogsView(AppState state)
         {
@@ -263,21 +264,34 @@ namespace BRStrap.UI
 
         private void AppendNewLogs()
         {
-            // The live list is capped; when the oldest entries are dropped the
-            // index no longer matches. Remove the live rows already shown and
-            // replay the current window instead of duplicating everything.
-            if (_liveAdded > _state.Logs.Count)
+            // The live list is capped at 5000, so counting alone freezes the
+            // page once the cap is reached: the oldest entries roll out and
+            // the count stops matching. Anchor on the last row copied instead.
+            int start = 0;
+            if (_lastLive != null)
             {
-                int history = _rows.Count - _liveAdded;
-                if (history < 0) history = 0;
-                while (_rows.Count > history) _rows.RemoveAt(_rows.Count - 1);
-                _liveAdded = 0;
+                int index = _state.Logs.IndexOf(_lastLive);
+                if (index >= 0)
+                {
+                    start = index + 1;
+                }
+                else
+                {
+                    // The window rolled past the anchor: drop the live rows
+                    // already shown and replay the current window.
+                    int history = _rows.Count - _liveAdded;
+                    if (history < 0) history = 0;
+                    while (_rows.Count > history) _rows.RemoveAt(_rows.Count - 1);
+                    _liveAdded = 0;
+                    _lastLive = null;
+                }
             }
 
-            while (_liveAdded < _state.Logs.Count)
+            for (int i = start; i < _state.Logs.Count; i++)
             {
-                _rows.Add(_state.Logs[_liveAdded]);
+                _rows.Add(_state.Logs[i]);
                 _liveAdded++;
+                _lastLive = _state.Logs[i];
             }
         }
 
@@ -545,6 +559,7 @@ namespace BRStrap.UI
             _rows.Clear();
             _state.Logs.Clear();
             _liveAdded = 0;
+            _lastLive = null;
             ApplyFilter();
 
             _state.Log("OK", "logs limpas: " + entries + " entrada(s), " + files +

@@ -75,7 +75,20 @@ namespace BRStrap.Core
             string versions = Path.Combine(RobloxRoot, "Versions");
             if (Directory.Exists(versions))
             {
-                string[] dirs = Directory.GetDirectories(versions, "version-*");
+                string[] dirs;
+                try
+                {
+                    dirs = Directory.GetDirectories(versions, "version-*");
+                }
+                catch (IOException)
+                {
+                    dirs = new string[0];
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    dirs = new string[0];
+                }
+
                 Array.Sort(dirs, StringComparer.OrdinalIgnoreCase);
                 for (int i = 0; i < dirs.Length; i++)
                 {
@@ -128,14 +141,21 @@ namespace BRStrap.Core
 
                 ApplyResult result = new ApplyResult();
                 result.Entries = payload == null ? 0 : payload.Count;
-                result.BackupFolder = Path.Combine(BackupDir,
-                    DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture));
-                Directory.CreateDirectory(result.BackupFolder);
 
                 List<ClientTarget> targets = Discover();
                 if (targets.Count == 0)
                 {
                     result.Errors.Add("nenhum ClientSettings encontrado");
+                    return result;
+                }
+
+                try
+                {
+                    result.BackupFolder = NewBackupFolder();
+                }
+                catch (Exception ex)
+                {
+                    result.Errors.Add("backup: " + ex.Message);
                     return result;
                 }
 
@@ -148,13 +168,19 @@ namespace BRStrap.Core
                     try
                     {
                         string backup = Backup(target, result.BackupFolder);
+
+                        JObj item = new JObj();
+                        item["target"] = target.Path;
                         if (backup != null)
                         {
-                            JObj item = new JObj();
-                            item["target"] = target.Path;
                             item["backup"] = backup;
-                            manifest.Add(item);
+                            item["existed"] = true;
                         }
+                        else
+                        {
+                            item["existed"] = false;
+                        }
+                        manifest.Add(item);
 
                         Write(target, payload, result, changed);
                     }
@@ -164,17 +190,39 @@ namespace BRStrap.Core
                     }
                 }
 
-                JObj root = new JObj();
-                root["created"] = DateTime.Now.ToString("o", CultureInfo.InvariantCulture);
-                root["entries"] = (long)result.Entries;
-                root["files"] = manifest;
-                File.WriteAllText(Path.Combine(result.BackupFolder, "manifest.json"),
-                    Json.Write(root, true), new UTF8Encoding(false));
+                try
+                {
+                    JObj root = new JObj();
+                    root["created"] = DateTime.Now.ToString("o", CultureInfo.InvariantCulture);
+                    root["entries"] = (long)result.Entries;
+                    root["files"] = manifest;
+                    File.WriteAllText(Path.Combine(result.BackupFolder, "manifest.json"),
+                        Json.Write(root, true), new UTF8Encoding(false));
+                }
+                catch (Exception ex)
+                {
+                    result.Errors.Add("manifest: " + ex.Message);
+                }
 
                 _lastPayload = payload;
                 Remember(targets);
                 return result;
             }
+        }
+
+        // Two applies inside the same second must not share a folder, or the
+        // second one would overwrite the original files of the first.
+        private static string NewBackupFolder()
+        {
+            string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
+            string folder = Path.Combine(BackupDir, stamp);
+
+            int suffix = 1;
+            while (Directory.Exists(folder))
+                folder = Path.Combine(BackupDir, stamp + "-" + suffix++);
+
+            Directory.CreateDirectory(folder);
+            return folder;
         }
 
         private static string Backup(ClientTarget target, string folder)
@@ -345,7 +393,17 @@ namespace BRStrap.Core
                 return restored;
             }
 
-            string[] folders = Directory.GetDirectories(BackupDir);
+            string[] folders;
+            try
+            {
+                folders = Directory.GetDirectories(BackupDir);
+            }
+            catch (Exception ex)
+            {
+                errors.Add("backups: " + ex.Message);
+                return restored;
+            }
+
             if (folders.Length == 0)
             {
                 errors.Add("nenhum backup gravado");
@@ -353,22 +411,35 @@ namespace BRStrap.Core
             }
 
             Array.Sort(folders, StringComparer.OrdinalIgnoreCase);
-            string newest = folders[folders.Length - 1];
-            string manifestPath = Path.Combine(newest, "manifest.json");
-            if (!File.Exists(manifestPath))
+
+            // A failed apply can leave a folder without a manifest; walk back
+            // until one with a readable manifest is found.
+            string newest = null;
+            JObj manifest = null;
+            for (int f = folders.Length - 1; f >= 0 && manifest == null; f--)
             {
-                errors.Add("backup mais novo sem manifest");
-                return restored;
+                string manifestPath = Path.Combine(folders[f], "manifest.json");
+                if (!File.Exists(manifestPath)) continue;
+
+                try
+                {
+                    manifest = Json.ParseObject(File.ReadAllText(manifestPath));
+                    newest = folders[f];
+                }
+                catch (FormatException)
+                {
+                }
+                catch (IOException)
+                {
+                }
+                catch (UnauthorizedAccessException)
+                {
+                }
             }
 
-            JObj manifest;
-            try
+            if (manifest == null)
             {
-                manifest = Json.ParseObject(File.ReadAllText(manifestPath));
-            }
-            catch (FormatException ex)
-            {
-                errors.Add("manifest ilegivel: " + ex.Message);
+                errors.Add("nenhum backup com manifest legivel");
                 return restored;
             }
 
@@ -386,17 +457,32 @@ namespace BRStrap.Core
 
                 string target = item["target"] as string;
                 string backup = item["backup"] as string;
-                if (target == null || backup == null) continue;
+                if (target == null) continue;
 
-                string source = Path.Combine(newest, backup);
-                if (!File.Exists(source))
-                {
-                    errors.Add("faltou " + backup);
-                    continue;
-                }
+                // Manifests from older builds have no "existed" key.
+                bool existed = !(item["existed"] is bool) || (bool)item["existed"];
 
                 try
                 {
+                    if (!existed)
+                    {
+                        if (File.Exists(target))
+                        {
+                            File.Delete(target);
+                            restored.Add(target);
+                        }
+                        continue;
+                    }
+
+                    if (backup == null) continue;
+
+                    string source = Path.Combine(newest, backup);
+                    if (!File.Exists(source))
+                    {
+                        errors.Add("faltou " + backup);
+                        continue;
+                    }
+
                     string directory = Path.GetDirectoryName(target);
                     if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
                         Directory.CreateDirectory(directory);
@@ -409,7 +495,9 @@ namespace BRStrap.Core
                 }
             }
 
+            // The watcher must not reapply the flags we just undid.
             Stamps.Clear();
+            _lastPayload = null;
             return restored;
         }
     }

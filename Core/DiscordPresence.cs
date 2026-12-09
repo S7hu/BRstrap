@@ -16,20 +16,25 @@ namespace BRStrap.Core
         private const string ClientId = "1522680215409660155";
 
         private readonly object _sync = new object();
+        private readonly object _pipeSync = new object();
         private readonly Thread _worker;
+        private readonly long _pid;
+        private readonly long _start = Now();
 
         private NamedPipeClientStream _pipe;
         private bool _enabled;
-        private bool _closed;
+        private volatile bool _closed;
         private long _revision;
         private long _sentRevision = -1;
         private string _details = "injetor de FFLaGS";
         private string _state = "iniciando";
-        private readonly long _start = Now();
 
         public DiscordPresence(bool enabled)
         {
             _enabled = enabled;
+
+            using (Process current = Process.GetCurrentProcess())
+                _pid = current.Id;
 
             _worker = new Thread(Loop);
             _worker.IsBackground = true;
@@ -73,7 +78,7 @@ namespace BRStrap.Core
         {
             _closed = true;
             ClosePipe();
-            if (_worker.IsAlive) _worker.Join(500);
+            if (_worker.IsAlive) _worker.Join(800);
         }
 
         private void Loop()
@@ -93,6 +98,8 @@ namespace BRStrap.Core
                     state = _state;
                 }
 
+                if (_closed) break;
+
                 if (!enabled)
                 {
                     ClosePipe();
@@ -100,13 +107,15 @@ namespace BRStrap.Core
                     continue;
                 }
 
-                if (_pipe == null && !Connect())
+                if (Pipe() == null && !Connect())
                 {
                     Thread.Sleep(5000);
                     continue;
                 }
 
-                if (revision != _sentRevision)
+                if (_closed) break;
+
+                if (revision != SentRevision())
                 {
                     if (!Send(details, state, revision))
                     {
@@ -137,8 +146,13 @@ namespace BRStrap.Core
                     hello["client_id"] = ClientId;
                     WriteFrame(pipe, 0, Json.Write(hello, false));
 
-                    _pipe = pipe;
-                    _sentRevision = -1;
+                    if (_closed)
+                    {
+                        pipe.Dispose();
+                        return false;
+                    }
+
+                    SetPipe(pipe);
 
                     // Discord replies with READY before it accepts activity.
                     Thread.Sleep(150);
@@ -155,6 +169,9 @@ namespace BRStrap.Core
 
         private bool Send(string details, string state, long revision)
         {
+            NamedPipeClientStream pipe = Pipe();
+            if (pipe == null || _closed) return false;
+
             try
             {
                 JObj activity = new JObj();
@@ -173,7 +190,7 @@ namespace BRStrap.Core
                 activity["buttons"] = new object[] { repository };
 
                 JObj args = new JObj();
-                args["pid"] = (long)Process.GetCurrentProcess().Id;
+                args["pid"] = _pid;
                 args["activity"] = activity;
 
                 JObj payload = new JObj();
@@ -181,8 +198,8 @@ namespace BRStrap.Core
                 payload["args"] = args;
                 payload["nonce"] = Guid.NewGuid().ToString();
 
-                WriteFrame(_pipe, 1, Json.Write(payload, false));
-                _sentRevision = revision;
+                WriteFrame(pipe, 1, Json.Write(payload, false));
+                SetSentRevision(revision);
                 return true;
             }
             catch (Exception)
@@ -191,11 +208,40 @@ namespace BRStrap.Core
             }
         }
 
+        private NamedPipeClientStream Pipe()
+        {
+            lock (_pipeSync) return _pipe;
+        }
+
+        private void SetPipe(NamedPipeClientStream pipe)
+        {
+            lock (_pipeSync)
+            {
+                _pipe = pipe;
+                _sentRevision = -1;
+            }
+        }
+
+        private long SentRevision()
+        {
+            lock (_pipeSync) return _sentRevision;
+        }
+
+        private void SetSentRevision(long revision)
+        {
+            lock (_pipeSync) _sentRevision = revision;
+        }
+
         private void ClosePipe()
         {
-            NamedPipeClientStream pipe = _pipe;
-            _pipe = null;
-            _sentRevision = -1;
+            NamedPipeClientStream pipe;
+            lock (_pipeSync)
+            {
+                pipe = _pipe;
+                _pipe = null;
+                _sentRevision = -1;
+            }
+
             if (pipe == null) return;
 
             try

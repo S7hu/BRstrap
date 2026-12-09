@@ -58,6 +58,7 @@ namespace BRStrap.UI
         private readonly Border _previewShade;
         private readonly ImageBrush _previewBrush;
         private readonly GifPlayer _previewPlayer;
+        private string _previewPath;
         private readonly TextBlock _previewEmpty;
         private readonly TextBlock _imagePath;
         private readonly Button[] _dimButtons = new Button[4];
@@ -150,9 +151,17 @@ namespace BRStrap.UI
             IsVisibleChanged += delegate
             {
                 if (IsVisible) UpdateBackdropPreview();
-                else _previewPlayer.Stop();
+                else
+                {
+                    _previewPlayer.Stop();
+                    _previewPath = null;
+                }
             };
-            Unloaded += delegate { _previewPlayer.Stop(); };
+            Unloaded += delegate
+            {
+                _previewPlayer.Stop();
+                _previewPath = null;
+            };
 
             Refresh();
         }
@@ -871,8 +880,21 @@ namespace BRStrap.UI
             string path = _state.Settings.BackgroundImage;
             bool empty = string.IsNullOrEmpty(path);
 
-            if (empty) _previewPlayer.Clear();
-            else _previewPlayer.Play(path);
+            // Dim and page switches call this too; only a new file needs the
+            // expensive decode.
+            if (empty)
+            {
+                if (_previewPath != null)
+                {
+                    _previewPlayer.Clear();
+                    _previewPath = null;
+                }
+            }
+            else if (!string.Equals(path, _previewPath, StringComparison.OrdinalIgnoreCase))
+            {
+                _previewPath = path;
+                _previewPlayer.Play(path);
+            }
 
             if (_previewBrush.ImageSource == null)
             {

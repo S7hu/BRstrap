@@ -68,10 +68,20 @@ namespace BRStrap
                         if (i + 2 < args.Length)
                         {
                             int pageIndex;
-                            if (int.TryParse(args[++i], NumberStyles.Integer,
-                                    CultureInfo.InvariantCulture, out pageIndex))
-                                shotPageIndex = pageIndex;
+                            string pageText = args[++i];
+                            if (!int.TryParse(pageText, NumberStyles.Integer,
+                                    CultureInfo.InvariantCulture, out pageIndex) || pageIndex < 0)
+                            {
+                                Report("--shotpage: índice inválido: " + pageText);
+                                return 2;
+                            }
+                            shotPageIndex = pageIndex;
                             shotPagePath = args[++i];
+                        }
+                        else
+                        {
+                            Report("--shotpage: faltou o índice ou o caminho");
+                            return 2;
                         }
                         break;
                     case "--shotbottom": shotBottom = true; break;
@@ -723,10 +733,11 @@ namespace BRStrap
                       Palette.PanelAlt.Color.A == 255,
                     "vidro: superfícies opacas ao desligar");
 
-                check(SupportView.Links.Length == 3 &&
+                check(SupportView.Links.Length == 4 &&
                       SupportView.Links[0] == SupportView.ProfileUrl &&
                       SupportView.Links[1] == SupportView.ServerOne &&
-                      SupportView.Links[2] == SupportView.ServerTwo,
+                      SupportView.Links[2] == SupportView.ServerTwo &&
+                      SupportView.Links[3] == SupportView.ServerThree,
                     "suporte: links do Discord e dos servidores");
 
                 bool frozen = false;

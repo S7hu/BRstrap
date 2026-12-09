@@ -235,8 +235,10 @@ namespace BRStrap.Core
 
                 string temp = CachePath + ".tmp";
                 File.WriteAllText(temp, Json.Write(root, true), new UTF8Encoding(false));
-                if (File.Exists(CachePath)) File.Delete(CachePath);
-                File.Move(temp, CachePath);
+                if (File.Exists(CachePath))
+                    File.Replace(temp, CachePath, null);
+                else
+                    File.Move(temp, CachePath);
             }
             catch (Exception)
             {
@@ -259,7 +261,7 @@ namespace BRStrap.Core
             ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
 
             HttpWebRequest request = (HttpWebRequest)WebRequest.Create(url);
-            request.UserAgent = "BRstrap/1.1";
+            request.UserAgent = "BRstrap/2.0";
             request.Timeout = 15000;
             request.ReadWriteTimeout = 15000;
             request.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;

@@ -1,4 +1,4 @@
-# BRstrap
+# BRstrap 2.0
 
 Injetor de FastFlags para Roblox no Windows. Sem patching de memoria: escreve as flags
 em `ClientAppSettings.json`, que o cliente le na inicializacao.

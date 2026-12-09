@@ -155,7 +155,16 @@ namespace BRStrap.Core
 
         public static int Running()
         {
-            return Process.GetProcessesByName("RobloxPlayerBeta").Length;
+            Process[] processes = Process.GetProcessesByName("RobloxPlayerBeta");
+            try
+            {
+                return processes.Length;
+            }
+            finally
+            {
+                for (int i = 0; i < processes.Length; i++)
+                    processes[i].Dispose();
+            }
         }
 
         public static bool HoldSingleton()
@@ -198,7 +207,15 @@ namespace BRStrap.Core
                     error = "o processo nao subiu";
                     return 0;
                 }
-                return process.Id;
+
+                try
+                {
+                    return process.Id;
+                }
+                finally
+                {
+                    process.Dispose();
+                }
             }
             catch (Exception ex)
             {

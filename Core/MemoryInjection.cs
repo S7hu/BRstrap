@@ -241,12 +241,20 @@ namespace BRStrap.Core
                 root["flags"] = flags;
 
                 string path = CachePath;
-                string temp = path + ".tmp";
-                File.WriteAllText(temp, Json.Write(root, true) + Environment.NewLine,
-                    new UTF8Encoding(false));
-                if (File.Exists(path)) File.Delete(path);
-                File.Move(temp, path);
-                Changed = false;
+                string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                try
+                {
+                    File.WriteAllText(temp, Json.Write(root, true) + Environment.NewLine,
+                        new UTF8Encoding(false));
+                    if (File.Exists(path)) File.Replace(temp, path, null);
+                    else File.Move(temp, path);
+                    Changed = false;
+                }
+                finally
+                {
+                    try { if (File.Exists(temp)) File.Delete(temp); }
+                    catch (IOException) { }
+                }
             }
             catch (Exception)
             {

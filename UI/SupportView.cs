@@ -17,12 +17,13 @@ namespace BRStrap.UI
         public const string ProfileId = "1528773284202549380";
         public const string ServerOne = "https://discord.gg/blrbr";
         public const string ServerTwo = "https://discord.gg/drrankings";
+        public const string ServerThree = "https://discord.gg/9DqaXz3vpQ";
 
         // Used by the selftest so the published contact links cannot silently
         // disappear from a future layout change.
         public static readonly string[] Links = new string[]
         {
-            ProfileUrl, ServerOne, ServerTwo
+            ProfileUrl, ServerOne, ServerTwo, ServerThree
         };
 
         private readonly AppState _state;
@@ -164,6 +165,8 @@ namespace BRStrap.UI
             body.Children.Add(ServerRow("BLR BR", "discord.gg/blrbr", ServerOne, "B"));
             body.Children.Add(Separator());
             body.Children.Add(ServerRow("DR Rankings", "discord.gg/drrankings", ServerTwo, "DR"));
+            body.Children.Add(Separator());
+            body.Children.Add(ServerRow("Sr Rankings", "discord.gg/9DqaXz3vpQ", ServerThree, "SR"));
 
             return Palette.Card(body, new Thickness(16, 14, 16, 14));
         }
