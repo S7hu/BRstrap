@@ -1,0 +1,1113 @@
+// BRstrap setup: a small single-file installer. The app payload is embedded in
+// this executable, so the user never needs the source tree or a loose exe.
+using System;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using BRStrap.UI;
+
+namespace BRStrap.Setup
+{
+    internal static class Program
+    {
+        private static Mutex _mutex;
+
+        [STAThread]
+        private static int Main(string[] args)
+        {
+            if (Has(args, "--selftest")) return SelfTest();
+
+            bool silent = Has(args, "--silent");
+            if (silent && Has(args, "--install")) return SilentInstall(args);
+            if (silent && Has(args, "--uninstall")) return SilentUninstall(args);
+
+            string shot = Value(args, "--shot");
+            if (shot != null) return RunShot(shot);
+
+            bool created;
+            _mutex = new Mutex(true, "Local\\BRstrapSetup", out created);
+            if (!created)
+            {
+                MessageBox.Show("O instalador do BRstrap já está aberto.", "BRstrap",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                return 0;
+            }
+
+            Application app = new Application();
+            app.ShutdownMode = ShutdownMode.OnMainWindowClose;
+            Palette.InstallScrollbars();
+
+            SetupWindow window = new SetupWindow();
+            app.Run(window);
+            GC.KeepAlive(_mutex);
+            return 0;
+        }
+
+        private static int SilentInstall(string[] args)
+        {
+            bool startMenu = !Has(args, "--no-start-menu");
+            bool desktop = Has(args, "--desktop");
+            bool launch = !Has(args, "--no-launch");
+
+            string error;
+            if (!InstallerCore.Install(startMenu, desktop, out error))
+            {
+                Console.WriteLine("erro: " + error);
+                return 1;
+            }
+
+            if (launch)
+            {
+                string launchError;
+                if (!InstallerCore.Launch(out launchError))
+                    Console.WriteLine("aviso: " + launchError);
+            }
+
+            Console.WriteLine("ok: BRstrap " + InstallerCore.VersionText(InstallerCore.PayloadVersion) +
+                " instalado em " + InstallerCore.TargetDir);
+            return 0;
+        }
+
+        private static int SilentUninstall(string[] args)
+        {
+            string error;
+            if (!InstallerCore.Uninstall(Has(args, "--purge"), out error))
+            {
+                Console.WriteLine("erro: " + error);
+                return 1;
+            }
+
+            Console.WriteLine("ok: BRstrap removido");
+            return 0;
+        }
+
+        private static int SelfTest()
+        {
+            int checks = 0;
+            int failures = 0;
+            Action<bool, string> check = delegate(bool ok, string label)
+            {
+                checks++;
+                if (!ok) failures++;
+                Console.WriteLine((ok ? "PASS  " : "FAIL  ") + label);
+            };
+
+            byte[] payload = InstallerCore.Payload;
+            Version payloadVersion = InstallerCore.PayloadVersion;
+
+            check(payload != null && payload.Length > 1000000, "payload do BRstrap embutido");
+            check(payloadVersion != null && payloadVersion.Major >= 2, "versão do payload é 2.0");
+            check(InstallerCore.TargetExe.EndsWith("BRStrap.exe",
+                StringComparison.OrdinalIgnoreCase), "destino do executável");
+            check(InstallerCore.TargetDir.IndexOf("Programs",
+                StringComparison.OrdinalIgnoreCase) >= 0, "pasta de instalação do usuário");
+            check(InstallerCore.StartMenuLink.EndsWith("BRstrap.lnk",
+                StringComparison.OrdinalIgnoreCase), "atalho do Menu Iniciar");
+            check(InstallerCore.DesktopLink.EndsWith("BRstrap.lnk",
+                StringComparison.OrdinalIgnoreCase), "atalho da Área de Trabalho");
+            check(Assembly.GetExecutingAssembly().GetName().Version.Major >= 2,
+                "versão do instalador");
+            check(Palette.Accent != null && Palette.Text != null, "tema carregado");
+
+            Console.WriteLine(failures == 0
+                ? "SETUP SELFTEST OK  " + checks + " checks"
+                : "SETUP SELFTEST FAILED  " + failures + "/" + checks);
+            return failures == 0 ? 0 : 1;
+        }
+
+        private static int RunShot(string path)
+        {
+            Application app = new Application();
+            app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            Palette.InstallScrollbars();
+
+            SetupWindow window = new SetupWindow();
+            window.WindowStartupLocation = WindowStartupLocation.Manual;
+            window.Left = -20000;
+            window.Top = 0;
+            window.ShowInTaskbar = false;
+            window.Show();
+            window.UpdateLayout();
+            window.Dispatcher.Invoke(new Action(delegate { }), DispatcherPriority.ApplicationIdle);
+
+            int width = (int)Math.Ceiling(window.ActualWidth);
+            int height = (int)Math.Ceiling(window.ActualHeight);
+            if (width <= 0 || height <= 0)
+            {
+                width = (int)window.Width;
+                height = (int)window.Height;
+            }
+
+            RenderTargetBitmap bitmap = new RenderTargetBitmap(Math.Max(width, 1),
+                Math.Max(height, 1), 96, 96, PixelFormats.Pbgra32);
+            bitmap.Render(window);
+
+            PngBitmapEncoder encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(bitmap));
+            using (FileStream stream = File.Create(path))
+                encoder.Save(stream);
+
+            window.Close();
+            app.Shutdown();
+
+            Console.WriteLine("shot " + path + " " + width + "x" + height);
+            return 0;
+        }
+
+        private static bool Has(string[] args, string name)
+        {
+            for (int i = 0; i < args.Length; i++)
+                if (string.Equals(args[i], name, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            return false;
+        }
+
+        private static string Value(string[] args, string name)
+        {
+            for (int i = 0; i < args.Length - 1; i++)
+                if (string.Equals(args[i], name, StringComparison.OrdinalIgnoreCase))
+                    return args[i + 1];
+            return null;
+        }
+    }
+
+    internal static class InstallerCore
+    {
+        private static byte[] _payload;
+        private static Version _payloadVersion;
+
+        public static string TargetDir
+        {
+            get
+            {
+                return Path.Combine(Environment.GetFolderPath(
+                    Environment.SpecialFolder.LocalApplicationData), "Programs", "BRStrap");
+            }
+        }
+
+        public static string TargetExe
+        {
+            get { return Path.Combine(TargetDir, "BRStrap.exe"); }
+        }
+
+        public static string DataDir
+        {
+            get
+            {
+                return Path.Combine(Environment.GetFolderPath(
+                    Environment.SpecialFolder.LocalApplicationData), "BRStrap");
+            }
+        }
+
+        public static string StartMenuLink
+        {
+            get
+            {
+                return Path.Combine(Environment.GetFolderPath(
+                    Environment.SpecialFolder.Programs), "BRstrap.lnk");
+            }
+        }
+
+        public static string DesktopLink
+        {
+            get
+            {
+                return Path.Combine(Environment.GetFolderPath(
+                    Environment.SpecialFolder.DesktopDirectory), "BRstrap.lnk");
+            }
+        }
+
+        private static string OldStartMenuLink
+        {
+            get
+            {
+                return Path.Combine(Environment.GetFolderPath(
+                    Environment.SpecialFolder.Programs), "BR Strap.lnk");
+            }
+        }
+
+        public static bool IsInstalled
+        {
+            get { return File.Exists(TargetExe); }
+        }
+
+        public static byte[] Payload
+        {
+            get
+            {
+                if (_payload == null)
+                {
+                    Assembly assembly = Assembly.GetExecutingAssembly();
+                    using (Stream stream = assembly.GetManifestResourceStream("BRStrapPayload"))
+                    {
+                        if (stream == null)
+                            throw new InvalidOperationException(
+                                "payload do BRstrap não encontrado no instalador");
+
+                        using (MemoryStream memory = new MemoryStream())
+                        {
+                            stream.CopyTo(memory);
+                            _payload = memory.ToArray();
+                        }
+                    }
+                }
+                return _payload;
+            }
+        }
+
+        public static Version PayloadVersion
+        {
+            get
+            {
+                if (_payloadVersion != null) return _payloadVersion;
+
+                string temp = Path.Combine(Path.GetTempPath(),
+                    "BRstrapSetup-" + Guid.NewGuid().ToString("N") + ".exe");
+                try
+                {
+                    File.WriteAllBytes(temp, Payload);
+                    _payloadVersion = ReadVersion(temp);
+                }
+                finally
+                {
+                    try { if (File.Exists(temp)) File.Delete(temp); }
+                    catch (Exception) { }
+                }
+                return _payloadVersion;
+            }
+        }
+
+        public static Version InstalledVersion
+        {
+            get { return IsInstalled ? ReadVersion(TargetExe) : null; }
+        }
+
+        public static string VersionText(Version version)
+        {
+            return version == null ? "desconhecida" : version.Major + "." + version.Minor;
+        }
+
+        public static bool Install(bool startMenu, bool desktop, out string error)
+        {
+            error = null;
+            string temp = null;
+
+            try
+            {
+                KillRunning();
+                Directory.CreateDirectory(TargetDir);
+
+                byte[] payload = Payload;
+                temp = Path.Combine(TargetDir,
+                    "BRStrap.exe.tmp-" + Guid.NewGuid().ToString("N"));
+
+                using (FileStream stream = new FileStream(temp, FileMode.CreateNew,
+                    FileAccess.Write, FileShare.None))
+                {
+                    stream.Write(payload, 0, payload.Length);
+                    stream.Flush(true);
+                }
+
+                if (File.Exists(TargetExe))
+                {
+                    try
+                    {
+                        File.Replace(temp, TargetExe, null);
+                    }
+                    catch (Exception)
+                    {
+                        File.Copy(temp, TargetExe, true);
+                        File.Delete(temp);
+                    }
+                }
+                else
+                {
+                    File.Move(temp, TargetExe);
+                }
+                temp = null;
+
+                if (startMenu) CreateShortcut(StartMenuLink);
+                else RemoveFile(StartMenuLink);
+
+                if (desktop) CreateShortcut(DesktopLink);
+                else RemoveFile(DesktopLink);
+
+                RemoveFile(OldStartMenuLink);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+                return false;
+            }
+            finally
+            {
+                if (temp != null)
+                {
+                    try { if (File.Exists(temp)) File.Delete(temp); }
+                    catch (Exception) { }
+                }
+            }
+        }
+
+        public static bool Uninstall(bool purgeData, out string error)
+        {
+            error = null;
+            try
+            {
+                KillRunning();
+                RemoveFile(TargetExe);
+                RemoveFile(StartMenuLink);
+                RemoveFile(DesktopLink);
+                RemoveFile(OldStartMenuLink);
+
+                if (Directory.Exists(TargetDir))
+                {
+                    string[] leftovers = Directory.GetFiles(TargetDir, "BRStrap.exe.tmp-*");
+                    for (int i = 0; i < leftovers.Length; i++) RemoveFile(leftovers[i]);
+
+                    if (Directory.GetFileSystemEntries(TargetDir).Length == 0)
+                        Directory.Delete(TargetDir);
+                }
+
+                if (purgeData) DeleteDataDir();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+                return false;
+            }
+        }
+
+        public static bool PurgeData(out string error)
+        {
+            error = null;
+            try
+            {
+                DeleteDataDir();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+                return false;
+            }
+        }
+
+        public static bool Launch(out string error)
+        {
+            error = null;
+            try
+            {
+                if (!File.Exists(TargetExe))
+                {
+                    error = "o BRstrap não está instalado";
+                    return false;
+                }
+
+                Process.Start(new ProcessStartInfo(TargetExe)
+                {
+                    UseShellExecute = true,
+                    WorkingDirectory = TargetDir
+                });
+                return true;
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+                return false;
+            }
+        }
+
+        public static bool OpenFolder(out string error)
+        {
+            error = null;
+            try
+            {
+                string folder = Directory.Exists(TargetDir)
+                    ? TargetDir
+                    : Path.GetDirectoryName(TargetDir);
+
+                if (string.IsNullOrEmpty(folder) || !Directory.Exists(folder))
+                {
+                    error = "a pasta ainda não existe";
+                    return false;
+                }
+
+                Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true });
+                return true;
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+                return false;
+            }
+        }
+
+        private static Version ReadVersion(string path)
+        {
+            try
+            {
+                FileVersionInfo info = FileVersionInfo.GetVersionInfo(path);
+                Version version;
+                if (Version.TryParse(info.FileVersion, out version)) return version;
+                if (Version.TryParse(info.ProductVersion, out version)) return version;
+            }
+            catch (Exception) { }
+            return null;
+        }
+
+        private static void KillRunning()
+        {
+            Process[] running = Process.GetProcessesByName("BRStrap");
+            for (int i = 0; i < running.Length; i++)
+            {
+                Process process = running[i];
+                try
+                {
+                    if (!process.HasExited)
+                    {
+                        process.Kill();
+                        process.WaitForExit(2500);
+                    }
+                }
+                catch (Exception) { }
+                finally
+                {
+                    process.Dispose();
+                }
+            }
+        }
+
+        private static void DeleteDataDir()
+        {
+            string path = DataDir;
+            if (!Directory.Exists(path)) return;
+
+            string local = Path.GetFullPath(Environment.GetFolderPath(
+                Environment.SpecialFolder.LocalApplicationData));
+            string full = Path.GetFullPath(path);
+            string name = Path.GetFileName(full.TrimEnd(Path.DirectorySeparatorChar));
+
+            if (!full.StartsWith(local.TrimEnd(Path.DirectorySeparatorChar) +
+                    Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(name, "BRStrap", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("pasta de dados inesperada: " + full);
+
+            Directory.Delete(full, true);
+        }
+
+        private static void RemoveFile(string path)
+        {
+            try
+            {
+                if (File.Exists(path)) File.Delete(path);
+            }
+            catch (Exception) { }
+        }
+
+        private static void CreateShortcut(string link)
+        {
+            string folder = Path.GetDirectoryName(link);
+            if (!string.IsNullOrEmpty(folder) && !Directory.Exists(folder))
+                Directory.CreateDirectory(folder);
+
+            Type shellType = Type.GetTypeFromProgID("WScript.Shell");
+            if (shellType == null)
+                throw new InvalidOperationException("WScript.Shell não está disponível");
+
+            object shell = Activator.CreateInstance(shellType);
+            object shortcut = null;
+            try
+            {
+                shortcut = shellType.InvokeMember("CreateShortcut",
+                    BindingFlags.InvokeMethod, null, shell, new object[] { link });
+
+                Type shortcutType = shortcut.GetType();
+                shortcutType.InvokeMember("TargetPath", BindingFlags.SetProperty,
+                    null, shortcut, new object[] { TargetExe });
+                shortcutType.InvokeMember("WorkingDirectory", BindingFlags.SetProperty,
+                    null, shortcut, new object[] { TargetDir });
+                shortcutType.InvokeMember("IconLocation", BindingFlags.SetProperty,
+                    null, shortcut, new object[] { TargetExe + ",0" });
+                shortcutType.InvokeMember("Description", BindingFlags.SetProperty,
+                    null, shortcut, new object[] { "BRstrap - FastFlags para Roblox" });
+                shortcutType.InvokeMember("Save", BindingFlags.InvokeMethod,
+                    null, shortcut, null);
+            }
+            finally
+            {
+                if (shortcut != null) Marshal.ReleaseComObject(shortcut);
+                if (shell != null) Marshal.ReleaseComObject(shell);
+            }
+        }
+    }
+
+    internal sealed class SetupWindow : Window
+    {
+        private readonly string _version;
+        private readonly ToggleSwitch _startMenu;
+        private readonly ToggleSwitch _desktop;
+        private readonly ToggleSwitch _launchAfter;
+
+        private TextBlock _installedValue;
+        private TextBlock _installedSub;
+        private TextBlock _pathLine;
+        private Button _openFolder;
+        private Button _install;
+        private Button _launch;
+        private Button _uninstall;
+        private TextBlock _status;
+        private ProgressBar _progress;
+
+        private bool _busy;
+
+        public SetupWindow()
+        {
+            _version = InstallerCore.PayloadVersion == null
+                ? AppIcon.Version
+                : InstallerCore.VersionText(InstallerCore.PayloadVersion);
+
+            _startMenu = new ToggleSwitch(true);
+            _desktop = new ToggleSwitch(false);
+            _launchAfter = new ToggleSwitch(true);
+
+            Title = "BRstrap " + _version + " - Instalação";
+            Width = 760;
+            Height = 540;
+            WindowStyle = WindowStyle.None;
+            ResizeMode = ResizeMode.NoResize;
+            WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            Background = Palette.OpaqueBack;
+            Foreground = Palette.Text;
+            FontFamily = Palette.Ui;
+            Icon = AppIcon.Window();
+            UseLayoutRounding = true;
+            SnapsToDevicePixels = true;
+
+            Content = Build();
+            RefreshState();
+
+            KeyDown += delegate(object sender, KeyEventArgs e)
+            {
+                if (e.Key == Key.Escape && !_busy) Close();
+            };
+            Closing += delegate(object sender, CancelEventArgs e)
+            {
+                if (_busy)
+                {
+                    e.Cancel = true;
+                    SetStatus("aguarde a operação terminar.", Palette.Amber);
+                }
+            };
+        }
+
+        private UIElement Build()
+        {
+            Border frame = new Border();
+            frame.Background = Palette.OpaqueBack;
+            frame.BorderBrush = Palette.Line;
+            frame.BorderThickness = new Thickness(1);
+
+            Grid root = new Grid();
+            root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(42) });
+            root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            frame.Child = root;
+
+            UIElement titleBar = BuildTitleBar();
+            Grid.SetRow(titleBar, 0);
+            root.Children.Add(titleBar);
+
+            StackPanel body = new StackPanel();
+            body.Margin = new Thickness(24, 18, 24, 16);
+            body.Children.Add(BuildHeading());
+            body.Children.Add(BuildStatusCard());
+            body.Children.Add(BuildOptionsCard());
+
+            TextBlock note = Palette.Label(
+                "Não precisa de administrador. Atualizações mantêm suas configurações, " +
+                "backups e logs em %LOCALAPPDATA%\\BRStrap.",
+                10, Palette.Muted, FontWeights.Normal);
+            note.TextWrapping = TextWrapping.Wrap;
+            note.Margin = new Thickness(2, 2, 0, 0);
+            body.Children.Add(note);
+
+            Grid.SetRow(body, 1);
+            root.Children.Add(body);
+
+            UIElement footer = BuildFooter();
+            Grid.SetRow(footer, 2);
+            root.Children.Add(footer);
+
+            return frame;
+        }
+
+        private UIElement BuildTitleBar()
+        {
+            Grid bar = new Grid();
+            bar.Background = Palette.Panel;
+            bar.MouseLeftButtonDown += delegate(object sender, MouseButtonEventArgs e)
+            {
+                if (e.ButtonState != MouseButtonState.Pressed) return;
+                try { DragMove(); }
+                catch (Exception) { }
+            };
+
+            bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            StackPanel brand = new StackPanel();
+            brand.Orientation = Orientation.Horizontal;
+            brand.VerticalAlignment = VerticalAlignment.Center;
+            brand.Margin = new Thickness(14, 0, 0, 0);
+
+            Image mark = new Image();
+            mark.Source = AppIcon.Mark();
+            mark.Width = 24;
+            mark.Height = 24;
+            mark.Stretch = Stretch.Uniform;
+            brand.Children.Add(mark);
+
+            TextBlock name = Palette.Label("BRstrap " + _version, 11, Palette.Text,
+                FontWeights.SemiBold);
+            name.Margin = new Thickness(9, 0, 0, 0);
+            brand.Children.Add(name);
+
+            TextBlock role = Palette.Label("INSTALADOR", 8.5, Palette.Muted,
+                FontWeights.SemiBold);
+            role.Margin = new Thickness(9, 1, 0, 0);
+            brand.Children.Add(role);
+            bar.Children.Add(brand);
+
+            StackPanel controls = new StackPanel();
+            controls.Orientation = Orientation.Horizontal;
+            controls.HorizontalAlignment = HorizontalAlignment.Right;
+
+            Button minimize = TitleButton("—", false);
+            minimize.Click += delegate { WindowState = WindowState.Minimized; };
+            controls.Children.Add(minimize);
+
+            Button close = TitleButton("×", true);
+            close.Click += delegate { Close(); };
+            controls.Children.Add(close);
+
+            Grid.SetColumn(controls, 2);
+            bar.Children.Add(controls);
+            return bar;
+        }
+
+        private static Button TitleButton(string glyph, bool danger)
+        {
+            Button button = new Button();
+            button.Content = glyph;
+            button.Width = 46;
+            button.Height = 42;
+            button.FontFamily = Palette.Ui;
+            button.FontSize = 13;
+            button.Foreground = Palette.Muted;
+            button.Background = Brushes.Transparent;
+            button.BorderThickness = new Thickness(0);
+            button.Cursor = Cursors.Hand;
+            button.Focusable = false;
+            button.Template = TitleButtonTemplate();
+
+            button.MouseEnter += delegate
+            {
+                button.Background = danger
+                    ? Palette.ToolbarDangerGhostHover
+                    : Palette.PanelAlt;
+                button.Foreground = danger
+                    ? Palette.ToolbarDangerGhostText
+                    : Palette.Text;
+            };
+            button.MouseLeave += delegate
+            {
+                button.Background = Brushes.Transparent;
+                button.Foreground = Palette.Muted;
+            };
+            return button;
+        }
+
+        private static ControlTemplate TitleButtonTemplate()
+        {
+            FrameworkElementFactory border = new FrameworkElementFactory(typeof(Border));
+            border.SetValue(Border.BackgroundProperty,
+                new TemplateBindingExtension(Button.BackgroundProperty));
+
+            FrameworkElementFactory content = new FrameworkElementFactory(typeof(ContentPresenter));
+            content.SetValue(ContentPresenter.HorizontalAlignmentProperty,
+                HorizontalAlignment.Center);
+            content.SetValue(ContentPresenter.VerticalAlignmentProperty,
+                VerticalAlignment.Center);
+            border.AppendChild(content);
+
+            ControlTemplate template = new ControlTemplate(typeof(Button));
+            template.VisualTree = border;
+            return template;
+        }
+
+        private UIElement BuildHeading()
+        {
+            StackPanel stack = new StackPanel();
+            stack.Margin = new Thickness(0, 0, 0, 14);
+
+            TextBlock kicker = Palette.Label("INSTALAÇÃO", 9.5, Palette.Accent,
+                FontWeights.SemiBold);
+            stack.Children.Add(kicker);
+
+            TextBlock title = Palette.Label("Instalar o BRstrap " + _version, 26,
+                Palette.Text, FontWeights.Bold);
+            title.FontFamily = Palette.Display;
+            title.Margin = new Thickness(0, 2, 0, 0);
+            stack.Children.Add(title);
+
+            TextBlock sub = Palette.Label(
+                "Escolha as opções e clique em instalar. Não precisa de administrador.",
+                11.5, Palette.Muted, FontWeights.Normal);
+            sub.Margin = new Thickness(0, 2, 0, 0);
+            stack.Children.Add(sub);
+
+            return stack;
+        }
+
+        private UIElement BuildStatusCard()
+        {
+            Grid grid = new Grid();
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.05, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(18) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+            StackPanel left = new StackPanel();
+            left.Children.Add(Palette.Label("VERSÃO INSTALADA", 9, Palette.Accent,
+                FontWeights.SemiBold));
+
+            _installedValue = Palette.Label("não instalado", 22, Palette.Text,
+                FontWeights.Bold);
+            _installedValue.FontFamily = Palette.Display;
+            _installedValue.Margin = new Thickness(0, 3, 0, 0);
+            left.Children.Add(_installedValue);
+
+            _installedSub = Palette.Label("versão " + _version + " pronta para instalar",
+                10.5, Palette.Muted, FontWeights.Normal);
+            _installedSub.TextWrapping = TextWrapping.Wrap;
+            _installedSub.Margin = new Thickness(0, 1, 0, 0);
+            left.Children.Add(_installedSub);
+            grid.Children.Add(left);
+
+            StackPanel right = new StackPanel();
+            right.Children.Add(Palette.Label("DESTINO", 9, Palette.Accent,
+                FontWeights.SemiBold));
+
+            _pathLine = Palette.MonoLabel(InstallerCore.TargetExe, 10, Palette.Text);
+            _pathLine.TextWrapping = TextWrapping.Wrap;
+            _pathLine.Margin = new Thickness(0, 4, 0, 0);
+            right.Children.Add(_pathLine);
+
+            _openFolder = Palette.MakeButton("Abrir pasta", false);
+            _openFolder.FontSize = 11;
+            _openFolder.Padding = new Thickness(10, 4, 10, 4);
+            _openFolder.Margin = new Thickness(0, 8, 0, 0);
+            _openFolder.HorizontalAlignment = HorizontalAlignment.Left;
+            _openFolder.Click += delegate { OpenFolder(); };
+            right.Children.Add(_openFolder);
+
+            Grid.SetColumn(right, 2);
+            grid.Children.Add(right);
+
+            Border card = Palette.Card(grid, new Thickness(16, 13, 16, 13));
+            card.Margin = new Thickness(0, 0, 0, 10);
+            return card;
+        }
+
+        private UIElement BuildOptionsCard()
+        {
+            StackPanel body = new StackPanel();
+
+            Grid head = new Grid();
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            TextBlock title = Palette.Label("OPÇÕES", 9, Palette.Accent,
+                FontWeights.SemiBold);
+            head.Children.Add(title);
+
+            TextBlock hint = Palette.Label("aplicam-se a esta instalação", 9.5,
+                Palette.Muted, FontWeights.Normal);
+            hint.HorizontalAlignment = HorizontalAlignment.Right;
+            hint.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(hint, 1);
+            head.Children.Add(hint);
+            body.Children.Add(head);
+
+            body.Children.Add(OptionRow("Criar atalho no Menu Iniciar",
+                "aparece na lista de programas do Windows", _startMenu));
+            body.Children.Add(OptionRow("Criar atalho na Área de Trabalho",
+                "um atalho extra na sua área de trabalho", _desktop));
+            body.Children.Add(OptionRow("Abrir o BRstrap ao terminar",
+                "inicia o aplicativo assim que a instalação acabar", _launchAfter));
+
+            Border card = Palette.Card(body, new Thickness(16, 13, 16, 13));
+            card.Margin = new Thickness(0, 0, 0, 10);
+            return card;
+        }
+
+        private static UIElement OptionRow(string title, string hint, ToggleSwitch toggle)
+        {
+            Grid row = new Grid();
+            row.Margin = new Thickness(0, 10, 0, 0);
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            StackPanel words = new StackPanel();
+            words.Children.Add(Palette.Label(title, 12, Palette.Text, FontWeights.SemiBold));
+
+            TextBlock sub = Palette.Label(hint, 9.5, Palette.Muted, FontWeights.Normal);
+            sub.Margin = new Thickness(0, 1, 0, 0);
+            words.Children.Add(sub);
+            row.Children.Add(words);
+
+            toggle.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(toggle, 1);
+            row.Children.Add(toggle);
+            return row;
+        }
+
+        private UIElement BuildFooter()
+        {
+            Border footer = new Border();
+            footer.Background = Palette.Panel;
+            footer.BorderBrush = Palette.Line;
+            footer.BorderThickness = new Thickness(0, 1, 0, 0);
+            footer.Padding = new Thickness(24, 12, 24, 14);
+
+            Grid grid = new Grid();
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            StackPanel left = new StackPanel();
+            left.VerticalAlignment = VerticalAlignment.Center;
+
+            _status = Palette.Label("pronto para instalar", 10.5, Palette.Muted,
+                FontWeights.Normal);
+            left.Children.Add(_status);
+
+            _progress = new ProgressBar();
+            _progress.Height = 3;
+            _progress.Margin = new Thickness(0, 6, 0, 0);
+            _progress.Background = Palette.PanelAlt;
+            _progress.Foreground = Palette.Accent;
+            _progress.BorderThickness = new Thickness(0);
+            _progress.IsIndeterminate = true;
+            _progress.Visibility = Visibility.Collapsed;
+            left.Children.Add(_progress);
+            grid.Children.Add(left);
+
+            StackPanel actions = new StackPanel();
+            actions.Orientation = Orientation.Horizontal;
+            actions.VerticalAlignment = VerticalAlignment.Center;
+
+            _uninstall = Palette.MakeButton("Desinstalar", false);
+            _uninstall.FontSize = 11.5;
+            _uninstall.Padding = new Thickness(11, 6, 11, 6);
+            _uninstall.Foreground = Palette.Bad;
+            _uninstall.Click += delegate { UninstallClick(); };
+            actions.Children.Add(_uninstall);
+
+            _launch = Palette.MakeButton("Abrir BRstrap", false);
+            _launch.FontSize = 11.5;
+            _launch.Padding = new Thickness(11, 6, 11, 6);
+            _launch.Click += delegate { LaunchClick(); };
+            actions.Children.Add(_launch);
+
+            _install = Palette.MakeButton("Instalar agora", true);
+            _install.FontSize = 12;
+            _install.Padding = new Thickness(16, 7, 16, 7);
+            _install.Margin = new Thickness(0);
+            _install.Click += delegate { InstallClick(); };
+            actions.Children.Add(_install);
+
+            Grid.SetColumn(actions, 1);
+            grid.Children.Add(actions);
+
+            footer.Child = grid;
+            return footer;
+        }
+
+        private void RefreshState()
+        {
+            Version payload = InstallerCore.PayloadVersion;
+            Version installed = InstallerCore.InstalledVersion;
+            string payloadText = InstallerCore.VersionText(payload);
+            bool present = InstallerCore.IsInstalled;
+
+            if (!present)
+            {
+                _installedValue.Text = "não instalado";
+                _installedSub.Text = "versão " + payloadText + " pronta para instalar";
+                _install.Content = "Instalar agora";
+                SetStatus("pronto para instalar", Palette.Muted);
+            }
+            else if (installed == null)
+            {
+                _installedValue.Text = "instalação inválida";
+                _installedSub.Text = "reinstale para corrigir os arquivos";
+                _install.Content = "Reinstalar";
+                SetStatus("instalação inválida", Palette.Amber);
+            }
+            else
+            {
+                bool update = payload != null && installed.CompareTo(payload) < 0;
+                _installedValue.Text = "BRstrap " + InstallerCore.VersionText(installed);
+                _installedSub.Text = update
+                    ? "atualização " + payloadText + " disponível"
+                    : "instalação encontrada neste PC";
+                _install.Content = update
+                    ? "Atualizar para " + payloadText
+                    : "Reinstalar";
+                SetStatus(update ? "atualização disponível" : "instalado",
+                    update ? Palette.Amber : Palette.Good);
+            }
+
+            bool enabled = !_busy;
+            _install.IsEnabled = enabled;
+            _launch.IsEnabled = enabled && present;
+            _uninstall.IsEnabled = enabled && present;
+            _openFolder.IsEnabled = enabled && Directory.Exists(InstallerCore.TargetDir);
+        }
+
+        private void SetStatus(string text, Brush colour)
+        {
+            if (_status == null) return;
+            _status.Text = text;
+            _status.Foreground = colour;
+        }
+
+        private void SetBusy(bool busy, string text, Brush colour)
+        {
+            _busy = busy;
+            _progress.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+            _install.IsEnabled = !busy;
+            _launch.IsEnabled = !busy && InstallerCore.IsInstalled;
+            _uninstall.IsEnabled = !busy && InstallerCore.IsInstalled;
+            _openFolder.IsEnabled = !busy && Directory.Exists(InstallerCore.TargetDir);
+            SetStatus(text, colour);
+        }
+
+        private void InstallClick()
+        {
+            if (_busy) return;
+
+            SetBusy(true, "instalando BRstrap...", Palette.Muted);
+            Dispatcher.BeginInvoke(new Action(delegate
+            {
+                string error;
+                bool ok = InstallerCore.Install(_startMenu.IsOn, _desktop.IsOn, out error);
+                if (!ok)
+                {
+                    RefreshState();
+                    SetBusy(false, "falha na instalação", Palette.Bad);
+                    MessageBox.Show(this,
+                        "Não foi possível instalar o BRstrap.\n\n" + error,
+                        "BRstrap", MessageBoxButton.OK, MessageBoxImage.Error);
+                    return;
+                }
+
+                RefreshState();
+                SetBusy(false, "BRstrap " + _version + " instalado com sucesso.",
+                    Palette.Good);
+
+                if (!_launchAfter.IsOn) return;
+
+                string launchError;
+                if (!InstallerCore.Launch(out launchError))
+                {
+                    SetStatus("instalado, mas não abriu: " + launchError, Palette.Amber);
+                    return;
+                }
+
+                SetStatus("instalado. abrindo o BRstrap...", Palette.Good);
+                DispatcherTimer timer = new DispatcherTimer();
+                timer.Interval = TimeSpan.FromMilliseconds(700);
+                timer.Tick += delegate
+                {
+                    timer.Stop();
+                    Close();
+                };
+                timer.Start();
+            }), DispatcherPriority.Background);
+        }
+
+        private void UninstallClick()
+        {
+            if (_busy || !InstallerCore.IsInstalled) return;
+
+            MessageBoxResult answer = MessageBox.Show(this,
+                "Remover o BRstrap deste PC?\n\nO aplicativo e os atalhos serão removidos. " +
+                "Configurações, backups e logs serão mantidos.",
+                "Desinstalar BRstrap", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (answer != MessageBoxResult.Yes) return;
+
+            SetBusy(true, "removendo BRstrap...", Palette.Muted);
+            Dispatcher.BeginInvoke(new Action(delegate
+            {
+                string error;
+                bool ok = InstallerCore.Uninstall(false, out error);
+                RefreshState();
+
+                if (!ok)
+                {
+                    SetBusy(false, "falha ao desinstalar", Palette.Bad);
+                    MessageBox.Show(this,
+                        "Não foi possível remover o BRstrap.\n\n" + error,
+                        "BRstrap", MessageBoxButton.OK, MessageBoxImage.Error);
+                    return;
+                }
+
+                SetBusy(false, "BRstrap removido. Configurações mantidas.", Palette.Good);
+
+                MessageBoxResult purge = MessageBox.Show(this,
+                    "Apagar também configurações, backups e logs?\n\n" +
+                    "Esta ação não pode ser desfeita.",
+                    "Dados do BRstrap", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                if (purge != MessageBoxResult.Yes) return;
+
+                string purgeError;
+                if (InstallerCore.PurgeData(out purgeError))
+                    SetStatus("BRstrap removido e dados apagados.", Palette.Good);
+                else
+                    SetStatus("app removido, mas os dados não foram apagados: " +
+                        purgeError, Palette.Amber);
+            }), DispatcherPriority.Background);
+        }
+
+        private void LaunchClick()
+        {
+            string error;
+            if (!InstallerCore.Launch(out error))
+            {
+                SetStatus("não abriu: " + error, Palette.Bad);
+                return;
+            }
+            SetStatus("BRstrap aberto.", Palette.Good);
+        }
+
+        private void OpenFolder()
+        {
+            string error;
+            if (!InstallerCore.OpenFolder(out error))
+                SetStatus("não abriu a pasta: " + error, Palette.Bad);
+        }
+    }
+}

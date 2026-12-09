@@ -57,4 +57,9 @@ if errorlevel 1 (
     exit /b 1
 )
 
+if exist build-setup.cmd (
+    call build-setup.cmd
+    if errorlevel 1 exit /b 1
+)
+
 echo [*] done - dist\BRStrap.exe

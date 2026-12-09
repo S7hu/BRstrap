@@ -10,6 +10,20 @@ em `ClientAppSettings.json`, que o cliente le na inicializacao.
 - Sem protocolo sequestrado, sem troca de `RobloxPlayerLauncher`. O app so abre o Roblox.
 - Interface escura: fundo `#050506`, texto `#F2F3F5` e fonte Segoe UI, com numerais alinhados e leitura confortavel. A barra de acoes usa azul no **Aplicar no Roblox** e azul-escuro nas acoes destrutivas.
 
+## Instalador
+
+O build tambem gera `dist\BRstrap-Setup-2.0.exe`, um instalador de arquivo unico
+que ja contem o aplicativo compilado (nao precisa do codigo-fonte nem de arquivos
+extras):
+
+- instala em `%LOCALAPPDATA%\Programs\BRStrap`, sem pedir administrador;
+- cria atalhos opcionais no Menu Iniciar e na Area de Trabalho;
+- atualiza por cima da versao anterior, mantendo configuracoes, backups e logs;
+- permite desinstalar e, se quiser, apagar tambem os dados em `%LOCALAPPDATA%\BRStrap`.
+
+Para gerar o instalador, rode `build.cmd`; o `build-setup.cmd` tambem pode ser
+usado separadamente depois do build do aplicativo.
+
 ## Como usar
 
 1. Abre o **BRstrap** e vai em **FastFlags**.
