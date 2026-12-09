@@ -1195,7 +1195,7 @@ namespace BRStrap.UI
                 if (toggle.IsOn)
                 {
                     _state.Log("INFO", "modo presets ATIVADO: só flags preset serão " +
-                        "aplicadas; adicionar e importar bloqueados");
+                        "aplicadas; editar valores, adicionar e importar bloqueados");
                     if (presets == 0)
                         _state.Log("WARN", "modo presets: nenhum preset salvo; carregue ou " +
                             "salve um preset antes de aplicar");

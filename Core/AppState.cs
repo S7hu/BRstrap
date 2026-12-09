@@ -14,6 +14,7 @@ namespace BRStrap.Core
         private bool _include = true;
         private string _value = string.Empty;
         private FlagType _type;
+        private bool _valueLocked;
 
         public FlagEntry(FlagInfo info, string value)
             : this(info, value, info.Type, "catalogo")
@@ -56,10 +57,33 @@ namespace BRStrap.Core
             get { return _value; }
             set
             {
-                if (_value == value) return;
-                _value = value ?? string.Empty;
+                string next = value ?? string.Empty;
+                if (_value == next) return;
+
+                // Preset-only mode is enforced here, not just in the editor:
+                // every binding and internal write goes through this setter.
+                if (_valueLocked)
+                {
+                    Raise("Value");
+                    return;
+                }
+
+                _value = next;
                 Raise("Value");
                 Raise("EffectiveText");
+            }
+        }
+
+        // True while preset-only mode forbids changing this value. The editor
+        // binds its text box to it so the lock is visible as well as enforced.
+        public bool ValueLocked
+        {
+            get { return _valueLocked; }
+            internal set
+            {
+                if (_valueLocked == value) return;
+                _valueLocked = value;
+                Raise("ValueLocked");
             }
         }
 
@@ -288,16 +312,40 @@ namespace BRStrap.Core
 
         public FlagEntry Add(string name, string value, FlagType? type, string origin, bool enabled)
         {
+            return AddCore(name, value, type, origin, enabled, false);
+        }
+
+        private FlagEntry AddCore(string name, string value, FlagType? type, string origin,
+            bool enabled, bool internalWrite)
+        {
             name = (name ?? string.Empty).Trim();
             if (name.Length == 0) return null;
+
+            bool locked = Settings.PresetOnly && !internalWrite;
+            if (locked)
+            {
+                for (int i = 0; i < Loaded.Count; i++)
+                {
+                    if (!string.Equals(Loaded[i].Name, name, StringComparison.Ordinal)) continue;
+                    Log("WARN", "modo presets: alteração de flags está bloqueada; " +
+                        "carregue um preset na página Presets");
+                    return Loaded[i];
+                }
+
+                Log("WARN", "modo presets: adicionar flags está bloqueado; " +
+                    "carregue um preset na página Presets");
+                return null;
+            }
 
             for (int i = 0; i < Loaded.Count; i++)
             {
                 if (!string.Equals(Loaded[i].Name, name, StringComparison.Ordinal)) continue;
+                if (internalWrite) Loaded[i].ValueLocked = false;
                 if (value != null) Loaded[i].Value = value;
                 if (type.HasValue) Loaded[i].Type = type.Value;
                 if (!string.IsNullOrEmpty(origin)) Loaded[i].Origin = origin;
                 Loaded[i].Include = enabled;
+                Loaded[i].ValueLocked = Settings.PresetOnly;
                 Notify();
                 return Loaded[i];
             }
@@ -320,6 +368,7 @@ namespace BRStrap.Core
 
             FlagEntry entry = new FlagEntry(info, value, finalType, finalOrigin);
             entry.Include = enabled;
+            entry.ValueLocked = Settings.PresetOnly;
             Loaded.Add(entry);
             Notify();
             return entry;
@@ -476,6 +525,13 @@ namespace BRStrap.Core
         // to memory and to ClientAppSettings in one pass.
         public ApplyResult SetFrameCap(int cap)
         {
+            if (Settings.PresetOnly)
+            {
+                Log("WARN", "modo presets: framerate cap está bloqueado; " +
+                    "carregue um preset na página Presets");
+                return null;
+            }
+
             if (cap < 0) cap = 0;
             if (cap > 0 && cap < 15) cap = 15;
 
@@ -808,7 +864,12 @@ namespace BRStrap.Core
         public int LoadSaved()
         {
             List<FlagSeed> saved = Library.LoadSetDetailed(ClientSettings.SetPath);
-            for (int i = 0; i < saved.Count; i++) Add(saved[i]);
+            for (int i = 0; i < saved.Count; i++)
+            {
+                FlagSeed seed = saved[i];
+                if (seed == null) continue;
+                AddCore(seed.Name, seed.Value, seed.Type, seed.Origin, seed.Enabled, true);
+            }
             return saved.Count;
         }
 
@@ -824,7 +885,12 @@ namespace BRStrap.Core
 
             string previous = ActivePreset;
             Clear();
-            for (int i = 0; i < saved.Count; i++) Add(saved[i]);
+            for (int i = 0; i < saved.Count; i++)
+            {
+                FlagSeed seed = saved[i];
+                if (seed == null) continue;
+                AddCore(seed.Name, seed.Value, seed.Type, seed.Origin, seed.Enabled, true);
+            }
             Save();
             ActivePreset = name;
 
@@ -876,7 +942,16 @@ namespace BRStrap.Core
         // Lets the settings page refresh views that depend on a setting.
         public void RefreshViews()
         {
+            ApplyValueLock();
             Notify();
+        }
+
+        // Keeps every loaded entry in sync with the preset-only switch, even
+        // the ones that were already in the list when the mode was turned on.
+        private void ApplyValueLock()
+        {
+            bool locked = Settings.PresetOnly;
+            for (int i = 0; i < Loaded.Count; i++) Loaded[i].ValueLocked = locked;
         }
 
         private void Notify()

@@ -581,6 +581,25 @@ namespace BRStrap
             check(AppState.PresetAllows(null, "qualquer"),
                 "presets: modo desligado permite tudo");
 
+            Settings guardSettings = new Settings();
+            AppState guardState = new AppState(catalog, guardSettings, false);
+            FlagEntry guardEntry = guardState.Add("DFIntTaskSchedulerTargetFps", "60",
+                FlagType.Number, "teste");
+            guardSettings.PresetOnly = true;
+            guardState.RefreshViews();
+            guardEntry.Value = "240";
+            check(guardEntry.Value == "60", "presets: edição direta do valor bloqueada");
+            FlagEntry blockedAdd = guardState.Add("FFlagForaDosPresets", "true",
+                FlagType.Toggle, "teste");
+            check(blockedAdd == null && guardState.Find("FFlagForaDosPresets") == null,
+                "presets: flag nova bloqueada no núcleo");
+            guardState.Add("DFIntTaskSchedulerTargetFps", "240", FlagType.Number, "teste");
+            check(guardEntry.Value == "60", "presets: importação não sobrescreve valor");
+            guardSettings.PresetOnly = false;
+            guardState.RefreshViews();
+            guardEntry.Value = "240";
+            check(guardEntry.Value == "240", "presets: valor liberado ao desligar o modo");
+
             check(Catalog.GuessType("DFIntTaskSchedulerTargetFps") == FlagType.Number, "tipo int pelo sufixo");
             check(Catalog.GuessType("FFlagDebugSomething") == FlagType.Toggle, "tipo bool por padrão");
             check(Catalog.GuessType("SomethingUrl") == FlagType.Text, "tipo string pelo sufixo");

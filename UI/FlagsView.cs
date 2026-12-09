@@ -174,7 +174,7 @@ namespace BRStrap.UI
             if (_addSub != null)
             {
                 _addSub.Text = locked
-                    ? "modo presets ativo: adicionar e importar estão desativados"
+                    ? "modo presets ativo: editar valores, adicionar e importar estão desativados"
                     : "cria uma entrada personalizada de FastFlag, ou usa o catalogo";
                 _addSub.Foreground = locked ? Palette.Amber : Palette.Muted;
             }
@@ -350,7 +350,7 @@ namespace BRStrap.UI
             body.Children.Add(row);
 
             _presetNotice = Palette.Label(
-                "MODO PRESETS ATIVO · adicionar e importar estão desativados. " +
+                "MODO PRESETS ATIVO · valores, adicionar e importar estão desativados. " +
                 "Carregue um preset na página Presets ou desative o modo em Configurações.",
                 10, Palette.Amber, FontWeights.Normal);
             _presetNotice.Margin = new Thickness(0, 7, 0, 0);
@@ -708,7 +708,8 @@ namespace BRStrap.UI
                 "                 FontFamily='Consolas' FontSize='11.5' VerticalAlignment='Center'" +
                 "                 TextTrimming='CharacterEllipsis'/>" +
                 "      <TextBox Grid.Column='2' Text='{Binding Value, Mode=TwoWay," +
-                "               UpdateSourceTrigger=PropertyChanged}' Foreground='#F2F3F5'" +
+                "               UpdateSourceTrigger=PropertyChanged}' IsReadOnly='{Binding ValueLocked}'" +
+                "               Foreground='#F2F3F5'" +
                 "               Background='#141518' BorderBrush='#24262B' BorderThickness='1'" +
                 "               FontFamily='Consolas' FontSize='11' Padding='5,2,5,2' Margin='2,0,8,0'" +
                 "               CaretBrush='#F2F3F5' SelectionBrush='#F2F3F5' SelectionTextBrush='#050506'" +
@@ -735,6 +736,12 @@ namespace BRStrap.UI
                 "                </ControlTemplate>" +
                 "              </Setter.Value>" +
                 "            </Setter>" +
+                "            <Style.Triggers>" +
+                "              <DataTrigger Binding='{Binding ValueLocked}' Value='True'>" +
+                "                <Setter Property='Opacity' Value='0.62'/>" +
+                "                <Setter Property='Cursor' Value='Arrow'/>" +
+                "              </DataTrigger>" +
+                "            </Style.Triggers>" +
                 "          </Style>" +
                 "        </TextBox.Style>" +
                 "      </TextBox>" +

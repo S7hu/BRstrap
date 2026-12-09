@@ -34,6 +34,7 @@ namespace BRStrap.UI
         private readonly TextBlock _autoText;
         private readonly Border _autoDot;
         private readonly TextBox _cap;
+        private WrapPanel _capRow;
         private readonly TextBlock _consoleEmpty;
         private readonly ScrollViewer _consoleScroll;
         private bool _consoleRefreshQueued;
@@ -173,6 +174,17 @@ namespace BRStrap.UI
                 ? "Ligado, a cada " + _state.Settings.IntervalSeconds + " s"
                 : "Desligado";
             _autoDot.Background = auto ? Palette.Accent : Palette.Muted;
+
+            if (_capRow != null)
+            {
+                bool capLocked = _state.Settings.PresetOnly;
+                _capRow.IsEnabled = !capLocked;
+                _capRow.Opacity = capLocked ? 0.45 : 1.0;
+                _capRow.ToolTip = capLocked
+                    ? "bloqueado no modo presets: carregue um preset"
+                    : null;
+            }
+
             _consoleEmpty.Visibility = _state.Logs.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
             _tileFlagsBadge.Text = _state.Loaded.Count.ToString(CultureInfo.InvariantCulture);
@@ -674,6 +686,7 @@ namespace BRStrap.UI
             capRow.Orientation = Orientation.Horizontal;
             capRow.Margin = new Thickness(0, 8, 0, 0);
             capRow.Children.Add(_cap);
+            _capRow = capRow;
 
             int[] presets = { 60, 144, 240, 360 };
             for (int i = 0; i < presets.Length; i++)
@@ -706,6 +719,14 @@ namespace BRStrap.UI
 
         private void SetCap()
         {
+            if (_state.Settings.PresetOnly)
+            {
+                _state.Log("WARN", "modo presets: framerate cap está bloqueado; " +
+                    "carregue um preset na página Presets");
+                Refresh();
+                return;
+            }
+
             int value;
             if (!int.TryParse((_cap.Text ?? string.Empty).Trim(), NumberStyles.Integer,
                 CultureInfo.InvariantCulture, out value) || value < 0 ||

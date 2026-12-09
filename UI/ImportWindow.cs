@@ -121,6 +121,11 @@ namespace BRStrap.UI
             }
 
             Parse();
+            if (state.Settings.PresetOnly)
+            {
+                _status.Text = "modo presets ativo: importar está bloqueado; carregue um preset";
+                _status.Foreground = Palette.Amber;
+            }
             Loaded += delegate
             {
                 _input.Focus();
@@ -453,8 +458,10 @@ namespace BRStrap.UI
             _stringCount.Text = texts.ToString(CultureInfo.InvariantCulture) + " string";
             _totalCount.Text = _rows.Count.ToString(CultureInfo.InvariantCulture) + " flags";
 
-            _apply.IsEnabled = checkedCount > 0;
+            bool locked = _state.Settings.PresetOnly;
+            _apply.IsEnabled = checkedCount > 0 && !locked;
             _apply.Content = checkedCount == 0 ? "Importar" : "Importar " + checkedCount;
+            _apply.ToolTip = locked ? "desativado no modo presets" : null;
 
             if (_rows.Count == 0)
             {
@@ -514,6 +521,14 @@ namespace BRStrap.UI
 
         private void Accept()
         {
+            if (_state.Settings.PresetOnly)
+            {
+                _status.Text = "modo presets ativo: importar está bloqueado; carregue um preset";
+                _status.Foreground = Palette.Amber;
+                _apply.IsEnabled = false;
+                return;
+            }
+
             Selected.Clear();
             for (int i = 0; i < _rows.Count; i++)
             {
