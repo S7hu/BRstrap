@@ -7,6 +7,7 @@ using System.Net;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Media;
 using BRStrap.Core;
 
@@ -24,7 +25,7 @@ namespace BRStrap.UI
         private readonly Button _check;
         private readonly Button _install;
         private readonly Button _open;
-        private readonly TextBox _notes;
+        private readonly StackPanel _notes;
         private readonly ToggleSwitch _auto;
 
         private AppRelease _release;
@@ -48,14 +49,7 @@ namespace BRStrap.UI
             _status.TextWrapping = TextWrapping.Wrap;
             _progress = MakeProgressBar();
 
-            _notes = Palette.MakeField("as notas da release aparecem aqui");
-            _notes.IsReadOnly = true;
-            _notes.AcceptsReturn = true;
-            _notes.TextWrapping = TextWrapping.Wrap;
-            _notes.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
-            _notes.Height = 170;
-            _notes.Margin = new Thickness(0, 6, 0, 0);
-            _notes.FontSize = 11;
+            _notes = new StackPanel();
 
             _check = Palette.MakeButton("Verificar agora", true);
             _check.Click += delegate { Check(); };
@@ -95,6 +89,7 @@ namespace BRStrap.UI
             Grid.SetRow(scroll, 1);
             Children.Add(scroll);
 
+            RenderNotes(string.Empty);
             Refresh();
         }
 
@@ -192,10 +187,275 @@ namespace BRStrap.UI
         {
             StackPanel body = new StackPanel();
             body.Children.Add(Palette.Label("NOVIDADES", 9.5, Palette.Muted, FontWeights.SemiBold));
+            _notes.Margin = new Thickness(0, 6, 0, 0);
             body.Children.Add(_notes);
             Border card = Palette.Card(body);
             card.Margin = new Thickness(0, 8, 0, 0);
             return card;
+        }
+
+        // ---------- release notes ----------
+
+        // GitHub sends Markdown. Render the subset releases use (headings,
+        // bullets, bold, code, links, quotes and rules) with the app's theme
+        // instead of showing raw asterisks in a text box.
+        private void RenderNotes(string markdown)
+        {
+            _notes.Children.Clear();
+
+            string text = (markdown ?? string.Empty).Replace("\r\n", "\n").Replace('\r', '\n');
+            if (text.Trim().Length == 0)
+            {
+                _notes.Children.Add(Palette.Label("sem notas da release", 11,
+                    Palette.Muted, FontWeights.Normal));
+                return;
+            }
+
+            string[] lines = text.Split('\n');
+            bool inCode = false;
+            for (int i = 0; i < lines.Length && i < 600; i++)
+            {
+                string line = lines[i];
+                string trimmed = line.Trim();
+
+                if (trimmed.StartsWith("```", StringComparison.Ordinal))
+                {
+                    inCode = !inCode;
+                    continue;
+                }
+
+                if (inCode)
+                {
+                    AddCodeLine(line);
+                    continue;
+                }
+
+                if (trimmed.Length == 0) continue;
+
+                if (trimmed == "---" || trimmed == "***" || trimmed == "___")
+                {
+                    Border rule = new Border();
+                    rule.Height = 1;
+                    rule.Background = Palette.Line;
+                    rule.Margin = new Thickness(0, 8, 0, 8);
+                    _notes.Children.Add(rule);
+                    continue;
+                }
+
+                if (trimmed.StartsWith("#", StringComparison.Ordinal))
+                {
+                    int level = 0;
+                    while (level < trimmed.Length && trimmed[level] == '#') level++;
+                    string headText = trimmed.Substring(level).Trim();
+
+                    double size = level <= 1 ? 17 : level == 2 ? 14.5 : level == 3 ? 12.5 : 11.5;
+                    Brush colour = level <= 2 ? Palette.Text : Palette.Muted;
+                    TextBlock head = Palette.Label(string.Empty, size, colour, FontWeights.Bold);
+                    head.TextWrapping = TextWrapping.Wrap;
+                    head.Margin = new Thickness(0, level <= 2 ? 10 : 6, 0, 4);
+                    AddInline(head, headText);
+                    _notes.Children.Add(head);
+                    continue;
+                }
+
+                if (trimmed.StartsWith(">", StringComparison.Ordinal))
+                {
+                    Border quote = new Border();
+                    quote.BorderBrush = Palette.Accent;
+                    quote.BorderThickness = new Thickness(2, 0, 0, 0);
+                    quote.Padding = new Thickness(9, 2, 0, 2);
+                    quote.Margin = new Thickness(0, 4, 0, 4);
+
+                    TextBlock body = Palette.Label(string.Empty, 11, Palette.Muted,
+                        FontWeights.Normal);
+                    body.TextWrapping = TextWrapping.Wrap;
+                    AddInline(body, trimmed.Substring(1).Trim());
+                    quote.Child = body;
+                    _notes.Children.Add(quote);
+                    continue;
+                }
+
+                int indent = line.Length - line.TrimStart().Length;
+                string marker = null;
+                string itemText = null;
+
+                if (trimmed.StartsWith("- ", StringComparison.Ordinal) ||
+                    trimmed.StartsWith("* ", StringComparison.Ordinal) ||
+                    trimmed.StartsWith("+ ", StringComparison.Ordinal))
+                {
+                    marker = "•";
+                    itemText = trimmed.Substring(2);
+                }
+                else
+                {
+                    int dot = trimmed.IndexOf(". ", StringComparison.Ordinal);
+                    if (dot > 0 && dot <= 3)
+                    {
+                        bool digits = true;
+                        for (int d = 0; d < dot; d++)
+                            if (!char.IsDigit(trimmed[d])) { digits = false; break; }
+                        if (digits)
+                        {
+                            marker = trimmed.Substring(0, dot + 1);
+                            itemText = trimmed.Substring(dot + 2);
+                        }
+                    }
+                }
+
+                if (itemText != null)
+                {
+                    AddBullet(marker, itemText, Math.Min(indent / 2, 4));
+                    continue;
+                }
+
+                TextBlock paragraph = Palette.Label(string.Empty, 11, Palette.Text,
+                    FontWeights.Normal);
+                paragraph.TextWrapping = TextWrapping.Wrap;
+                paragraph.Margin = new Thickness(0, 2, 0, 2);
+                AddInline(paragraph, trimmed);
+                _notes.Children.Add(paragraph);
+            }
+        }
+
+        private void AddBullet(string marker, string text, int depth)
+        {
+            Grid row = new Grid();
+            row.Margin = new Thickness(depth * 14, 1, 0, 3);
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(17) });
+            row.ColumnDefinitions.Add(new ColumnDefinition
+            {
+                Width = new GridLength(1, GridUnitType.Star)
+            });
+
+            TextBlock dot = Palette.Label(marker, 11, Palette.Accent, FontWeights.Bold);
+            dot.VerticalAlignment = VerticalAlignment.Top;
+            row.Children.Add(dot);
+
+            TextBlock body = Palette.Label(string.Empty, 11, Palette.Text, FontWeights.Normal);
+            body.TextWrapping = TextWrapping.Wrap;
+            AddInline(body, text);
+            Grid.SetColumn(body, 1);
+            row.Children.Add(body);
+
+            _notes.Children.Add(row);
+        }
+
+        private void AddCodeLine(string line)
+        {
+            Border shell = new Border();
+            shell.Background = Palette.PanelAlt;
+            shell.Padding = new Thickness(8, 2, 8, 2);
+
+            TextBlock code = Palette.MonoLabel(line.Length == 0 ? " " : line, 10.5,
+                Palette.Text);
+            code.TextWrapping = TextWrapping.NoWrap;
+            shell.Child = code;
+            _notes.Children.Add(shell);
+        }
+
+        // Inline subset: **bold**, `code`, [text](url) and bare http(s) links.
+        private static void AddInline(TextBlock block, string text)
+        {
+            int i = 0;
+            while (i < text.Length)
+            {
+                if (text[i] == '[')
+                {
+                    int close = text.IndexOf(']', i + 1);
+                    if (close > i && close + 1 < text.Length && text[close + 1] == '(')
+                    {
+                        int end = text.IndexOf(')', close + 2);
+                        if (end > close)
+                        {
+                            string label = text.Substring(i + 1, close - i - 1);
+                            string url = text.Substring(close + 2, end - close - 2).Trim();
+                            block.Inlines.Add(Link(label, url));
+                            i = end + 1;
+                            continue;
+                        }
+                    }
+                }
+
+                if (i + 1 < text.Length && text[i] == '*' && text[i + 1] == '*')
+                {
+                    int end = text.IndexOf("**", i + 2, StringComparison.Ordinal);
+                    if (end > i + 1)
+                    {
+                        Run bold = new Run(text.Substring(i + 2, end - i - 2));
+                        bold.FontWeight = FontWeights.Bold;
+                        block.Inlines.Add(bold);
+                        i = end + 2;
+                        continue;
+                    }
+                }
+
+                if (text[i] == '`')
+                {
+                    int end = text.IndexOf('`', i + 1);
+                    if (end > i)
+                    {
+                        Run code = new Run(text.Substring(i + 1, end - i - 1));
+                        code.FontFamily = Palette.Mono;
+                        code.Foreground = Palette.Accent;
+                        block.Inlines.Add(code);
+                        i = end + 1;
+                        continue;
+                    }
+                }
+
+                if (text[i] == 'h' &&
+                    (StartsWith(text, i, "https://") || StartsWith(text, i, "http://")))
+                {
+                    int end = i;
+                    while (end < text.Length && !char.IsWhiteSpace(text[end])) end++;
+                    string url = text.Substring(i, end - i).TrimEnd('.', ',', ')', ';');
+                    block.Inlines.Add(Link(url, url));
+                    i += url.Length;
+                    continue;
+                }
+
+                int next = i + 1;
+                while (next < text.Length && text[next] != '[' && text[next] != '*' &&
+                       text[next] != '`' && text[next] != 'h')
+                    next++;
+                block.Inlines.Add(new Run(text.Substring(i, next - i)));
+                i = next;
+            }
+        }
+
+        private static bool StartsWith(string text, int index, string value)
+        {
+            return index + value.Length <= text.Length &&
+                string.Compare(text, index, value, 0, value.Length,
+                    StringComparison.OrdinalIgnoreCase) == 0;
+        }
+
+        private static Hyperlink Link(string label, string url)
+        {
+            Hyperlink link = new Hyperlink(new Run(label));
+            link.Foreground = Palette.Accent;
+            link.TextDecorations = TextDecorations.Underline;
+
+            if (!string.IsNullOrEmpty(url) &&
+                (url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+                 url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)))
+            {
+                link.NavigateUri = new Uri(url);
+                link.RequestNavigate += delegate(object sender,
+                    System.Windows.Navigation.RequestNavigateEventArgs e)
+                {
+                    try
+                    {
+                        Process.Start(e.Uri.AbsoluteUri);
+                    }
+                    catch (Exception)
+                    {
+                    }
+                    e.Handled = true;
+                };
+            }
+
+            return link;
         }
 
         // ---------- actions ----------
@@ -252,8 +512,7 @@ namespace BRStrap.UI
 
             _release = release;
             _latestValue.Text = release.Tag.Length > 0 ? release.Tag : "v" + release.Version;
-            _notes.Text = string.IsNullOrEmpty(release.Notes)
-                ? "sem notas da release" : release.Notes;
+            RenderNotes(release.Notes);
 
             int order = AppUpdater.CompareVersions(release.Version, AppIcon.Version);
             if (order > 0)
