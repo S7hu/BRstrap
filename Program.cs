@@ -156,8 +156,15 @@ namespace BRStrap
                 return 1;
             }
 
+            Settings settings = Settings.Load();
+            if (settings.PresetOnly)
+            {
+                Report("modo presets ativo: framerate cap bloqueado; carregue um preset no app");
+                return 1;
+            }
+
             Catalog catalog = Load(null);
-            AppState state = new AppState(catalog, Settings.Load());
+            AppState state = new AppState(catalog, settings);
             state.LoadSaved();
 
             ApplyResult result = state.SetFrameCap((int)fps);
@@ -178,6 +185,13 @@ namespace BRStrap
 
         private static int RunApply(string path)
         {
+            if (Settings.Load().PresetOnly)
+            {
+                Report("modo presets ativo: aplicar flags por arquivo está bloqueado; " +
+                    "carregue um preset no app");
+                return 1;
+            }
+
             if (!File.Exists(path))
             {
                 Report("arquivo não encontrado: " + path);

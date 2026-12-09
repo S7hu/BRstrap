@@ -188,9 +188,12 @@ BRStrap.exe --apply <arquivo>   aplica um .json/.txt sem abrir a janela
 BRStrap.exe --restore           restaura o ultimo backup
 BRStrap.exe --list <termo>      busca no catalogo e imprime nome + offset
 BRStrap.exe --fps 240           grava o framerate cap e reaplica
-BRStrap.exe --selftest          checagens internas (62)
+BRStrap.exe --selftest          checagens internas (67)
 BRStrap.exe --offsets <path>    usa outro catalogo
 ```
+
+Com o modo presets ativo, `--apply` e `--fps` recusam a alteracao: carregue um
+preset no app. `--restore` continua funcionando como recuperacao.
 
 ## Notas
 
