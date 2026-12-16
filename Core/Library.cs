@@ -21,13 +21,6 @@ namespace BRStrap.Core
         // added to the payload and the memory pass.
         public bool Optimize = false;
 
-        // Texturas page: -1 means "padrão do Roblox" (no texture override),
-        // 0..3 is the forced texture quality. The grass and sky toggles add
-        // their allowlisted flags while on.
-        public int TextureQuality = TextureFlags.QualityOff;
-        public bool TextureNoGrass = false;
-        public bool TextureGraySky = false;
-
         // Ask GitHub for a newer BRstrap when the app starts. Off by default
         // while AppUpdater.AutoSyncEnabled is false; the update page toggle can
         // still turn it back on at runtime.
@@ -80,18 +73,6 @@ namespace BRStrap.Core
                     settings.AutoApplyOnLaunch = (bool)root["autoApplyOnLaunch"];
                 if (root["presetOnly"] is bool) settings.PresetOnly = (bool)root["presetOnly"];
                 if (root["optimize"] is bool) settings.Optimize = (bool)root["optimize"];
-
-                object textureQuality = root["textureQuality"];
-                if (textureQuality is long)
-                {
-                    long value = (long)textureQuality;
-                    if (value >= TextureFlags.QualityOff && value <= TextureFlags.QualityMax)
-                        settings.TextureQuality = (int)value;
-                }
-                if (root["textureNoGrass"] is bool)
-                    settings.TextureNoGrass = (bool)root["textureNoGrass"];
-                if (root["textureGraySky"] is bool)
-                    settings.TextureGraySky = (bool)root["textureGraySky"];
 
                 if (root["autoUpdateCheck"] is bool)
                     settings.AutoUpdateCheck =
@@ -185,9 +166,6 @@ namespace BRStrap.Core
             root["autoApplyOnLaunch"] = AutoApplyOnLaunch;
             root["presetOnly"] = PresetOnly;
             root["optimize"] = Optimize;
-            root["textureQuality"] = (long)TextureQuality;
-            root["textureNoGrass"] = TextureNoGrass;
-            root["textureGraySky"] = TextureGraySky;
             root["autoUpdateCheck"] = AutoUpdateCheck;
             root["lightLogs"] = LightLogs;
             root["glass"] = Glass;

@@ -906,84 +906,6 @@ namespace BRStrap
             check(Optimizer.KeyCount == 13,
                 "otimização: conjunto atual tem 13 flags");
 
-            // Aba Texturas: allowlisted texture/grass/sky options join the
-            // payload and memory pass, override manual equivalents, and lose
-            // to Modo Desempenho when both touch the same key.
-            Settings texSettings = new Settings();
-            texSettings.TextureQuality = 1;
-            texSettings.TextureNoGrass = true;
-            texSettings.TextureGraySky = true;
-            AppState texState = new AppState(catalog, texSettings, false);
-            JObj texPayload = texState.Payload();
-            check(texPayload.Has("DFFlagTextureQualityOverrideEnabled") &&
-                  texPayload["DFFlagTextureQualityOverrideEnabled"] is bool &&
-                  (bool)texPayload["DFFlagTextureQualityOverrideEnabled"] &&
-                  texPayload.Has("DFIntTextureQualityOverride") &&
-                  (long)texPayload["DFIntTextureQualityOverride"] == 1 &&
-                  (long)texPayload["FIntFRMMinGrassDistance"] == 0 &&
-                  (long)texPayload["FIntFRMMaxGrassDistance"] == 0 &&
-                  (long)texPayload["FIntGrassMovementReducedMotionFactor"] == 0 &&
-                  texPayload.Has("FFlagDebugSkyGray") &&
-                  texPayload["FFlagDebugSkyGray"] is bool &&
-                  (bool)texPayload["FFlagDebugSkyGray"],
-                "texturas: payload recebe qualidade, grama e céu");
-
-            texState.Add("FIntTextureQualityOverride", "3", FlagType.Number, "import");
-            texState.Add("DFFlagDebugSkyGray", "false", FlagType.Toggle, "import");
-            JObj texEquivalent = texState.Payload();
-            check(texEquivalent.Has("DFIntTextureQualityOverride") &&
-                  (long)texEquivalent["DFIntTextureQualityOverride"] == 1 &&
-                  !texEquivalent.Has("FIntTextureQualityOverride") &&
-                  texEquivalent.Has("FFlagDebugSkyGray") &&
-                  (bool)texEquivalent["FFlagDebugSkyGray"] &&
-                  !texEquivalent.Has("DFFlagDebugSkyGray"),
-                "texturas: opção remove equivalente com outro prefixo");
-
-            IList<FlagEntry> texEntries = texState.InjectionEntries();
-            int texTargets = 0;
-            string texTargetValue = null;
-            for (int i = 0; i < texEntries.Count; i++)
-                if (MemoryEngine.StripPrefix(texEntries[i].Name) == "TextureQualityOverride")
-                {
-                    texTargets++;
-                    texTargetValue = texEntries[i].Value;
-                }
-            check(texTargets == 1 && texTargetValue == "1",
-                "texturas: memória não duplica e usa o valor da página");
-
-            AppState texOffState = new AppState(catalog, new Settings(), false);
-            check(texOffState.Payload().Count == 0 &&
-                  !TextureFlags.HasOptions(TextureFlags.QualityOff, false, false),
-                "texturas: padrão não adiciona flags");
-
-            Settings texOptSettings = new Settings();
-            texOptSettings.Optimize = true;
-            texOptSettings.TextureQuality = 3;
-            AppState texOptState = new AppState(catalog, texOptSettings, false);
-            JObj texOptPayload = texOptState.Payload();
-            check((long)texOptPayload["DFIntTextureQualityOverride"] == 0 &&
-                  (long)texOptPayload["FIntFRMMaxGrassDistance"] == 0 &&
-                  (bool)texOptPayload["FFlagDebugSkyGray"],
-                "texturas: Modo Desempenho tem prioridade sobre a página");
-            IList<FlagEntry> texOptEntries = texOptState.InjectionEntries();
-            int texOptTargets = 0;
-            string texOptValue = null;
-            for (int i = 0; i < texOptEntries.Count; i++)
-                if (MemoryEngine.StripPrefix(texOptEntries[i].Name) == "TextureQualityOverride")
-                {
-                    texOptTargets++;
-                    texOptValue = texOptEntries[i].Value;
-                }
-            check(texOptTargets == 1 && texOptValue == "0",
-                "texturas: memória usa o valor do Modo Desempenho");
-
-            check(TextureFlags.IsTextureKey("DFIntTextureQualityOverride") &&
-                  TextureFlags.IsTextureKey("DFFlagDebugSkyGray") &&
-                  TextureFlags.IsTextureKey("FIntFRMMinGrassDistance") &&
-                  !TextureFlags.IsTextureKey("RenderTextureTotalBudgetCount") &&
-                  !TextureFlags.IsTextureKey("FIntMaxCloudAssetDimension"),
-                "texturas: só usa chaves allowlistadas da página");
-
             check(AppUpdater.CompareVersions("v2.1.0", "2.0") > 0,
                 "atualização: versão maior");
             check(AppUpdater.CompareVersions("2.0.0", "2.0") == 0,
@@ -1131,22 +1053,17 @@ namespace BRStrap
                     "memória: exportação JSON recarrega igual ao histórico");
 
                 string settingsPath = Path.Combine(tempDir, "settings.json");
-                Settings texSaved = new Settings();
-                texSaved.TextureQuality = 2;
-                texSaved.TextureNoGrass = true;
-                texSaved.TextureGraySky = true;
-                texSaved.Save(settingsPath);
-                Settings texLoaded = Settings.Load(settingsPath);
-                check(texLoaded.TextureQuality == 2 &&
-                      texLoaded.TextureNoGrass && texLoaded.TextureGraySky,
-                    "texturas: escolhas persistem em settings.json");
-
                 File.WriteAllText(settingsPath,
-                    "{\"textureQuality\":99,\"textureNoGrass\":false,\"textureGraySky\":true}");
-                Settings texClamped = Settings.Load(settingsPath);
-                check(texClamped.TextureQuality == TextureFlags.QualityOff &&
-                      !texClamped.TextureNoGrass && texClamped.TextureGraySky,
-                    "texturas: qualidade fora da faixa volta ao padrão");
+                    "{\"optimize\":false,\"textureQuality\":2,\"textureNoGrass\":true,\"textureGraySky\":true}");
+                Settings legacySettings = Settings.Load(settingsPath);
+                legacySettings.Save(settingsPath);
+                string legacySaved = File.ReadAllText(settingsPath);
+                check(!legacySettings.Optimize &&
+                      new AppState(catalog, legacySettings, false).Payload().Count == 0 &&
+                      legacySaved.IndexOf("textureQuality", StringComparison.Ordinal) < 0 &&
+                      legacySaved.IndexOf("textureNoGrass", StringComparison.Ordinal) < 0 &&
+                      legacySaved.IndexOf("textureGraySky", StringComparison.Ordinal) < 0,
+                    "configurações: opções antigas de textura são ignoradas e removidas ao salvar");
             }
             finally
             {
@@ -1235,10 +1152,11 @@ namespace BRStrap
             check(chatty.IndexOf("Encontrei", StringComparison.Ordinal) >= 0,
                 "ia: pergunta com a palavra flags não vira Modo Desempenho");
             string texAnswer = assistant.AnswerLocal("como funciona a aba de texturas?");
-            check(texAnswer.IndexOf("Aba Texturas", StringComparison.Ordinal) >= 0 &&
+            check(texAnswer.IndexOf("aba Texturas foi removida", StringComparison.Ordinal) >= 0 &&
+                  texAnswer.IndexOf("Modo Desempenho", StringComparison.Ordinal) >= 0 &&
                   texAnswer.IndexOf("allowlist", StringComparison.Ordinal) >= 0 &&
                   texAnswer.IndexOf("cor do terreno", StringComparison.Ordinal) >= 0,
-                "ia: explica a aba Texturas e a falta de flag de cor do terreno");
+                "ia: informa que a aba Texturas foi removida");
             string upscaleAnswer = assistant.AnswerLocal("upscale aumenta o fps?");
             check(upscaleAnswer.IndexOf("Upscale", StringComparison.Ordinal) >= 0 &&
                   upscaleAnswer.IndexOf("allowlist", StringComparison.Ordinal) >= 0 &&
@@ -1277,8 +1195,8 @@ namespace BRStrap
                 window.ShowInTaskbar = false;
                 window.Show();
 
-                // Visit all ten pages so each page template is applied/sealed.
-                for (int page = 0; page < 10; page++)
+                // Visit all nine pages so each page template is applied/sealed.
+                for (int page = 0; page < 9; page++)
                 {
                     window.ShowPage(page);
                     window.UpdateLayout();

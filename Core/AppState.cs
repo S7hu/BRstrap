@@ -48,7 +48,6 @@ namespace BRStrap.Core
                 {
                     case "catalogo": return "catálogo";
                     case "otimizacao": return "otimização";
-                    case "texturas": return "texturas";
                     case "import": return "importado";
                     case "custom": return "personalizada";
                     default: return Origin;
@@ -449,23 +448,6 @@ namespace BRStrap.Core
             if (CapOverlayActive(allowed))
                 GlobalSettings.ApplyFlags(payload, Settings.FrameCap);
 
-            // Texturas page: allowlisted texture, grass and sky options override
-            // a manual flag with the same bare name while the option is active.
-            // The performance mode below still wins when both touch the same
-            // key, so Modo Desempenho always keeps its minimum-quality set.
-            if (TextureFlags.HasOptions(Settings.TextureQuality, Settings.TextureNoGrass,
-                    Settings.TextureGraySky))
-            {
-                JObj textures = new JObj();
-                TextureFlags.ApplyFlags(textures, Settings.TextureQuality,
-                    Settings.TextureNoGrass, Settings.TextureGraySky);
-                foreach (KeyValuePair<string, object> pair in textures)
-                {
-                    if (!PresetAllows(allowed, pair.Key)) continue;
-                    TextureFlags.SetValue(payload, pair.Key, pair.Value);
-                }
-            }
-
             // "Otimizacao completa": a fixed set of render flags. It has
             // priority over a manual flag with the same name while enabled
             // (the manual value returns when the mode is turned off);
@@ -540,24 +522,6 @@ namespace BRStrap.Core
             if (Settings.Optimize)
             {
                 IList<FlagEntry> extra = Optimizer.Entries();
-                for (int i = 0; i < extra.Count; i++)
-                {
-                    string bare = MemoryEngine.StripPrefix(extra[i].Name);
-                    if (forced.Contains(bare)) continue;
-                    if (!PresetAllows(allowed, extra[i].Name)) continue;
-                    list.Add(extra[i]);
-                    forced.Add(bare);
-                }
-            }
-
-            // Texturas options sit between the performance set and the loaded
-            // set: Modo Desempenho wins over them, and they win over a manual
-            // flag with the same bare name while the option is active.
-            if (TextureFlags.HasOptions(Settings.TextureQuality, Settings.TextureNoGrass,
-                    Settings.TextureGraySky))
-            {
-                IList<FlagEntry> extra = TextureFlags.Entries(Settings.TextureQuality,
-                    Settings.TextureNoGrass, Settings.TextureGraySky);
                 for (int i = 0; i < extra.Count; i++)
                 {
                     string bare = MemoryEngine.StripPrefix(extra[i].Name);
@@ -706,37 +670,6 @@ namespace BRStrap.Core
             Log("INFO", "Modo Desempenho desligado: flags removidas do ClientAppSettings" +
                 " (na memória valem até o Roblox reiniciar)");
             return result;
-        }
-
-        // Saves and applies the Texturas page choices. Turning the last option
-        // off must still rewrite ClientAppSettings, so it takes the direct file
-        // path instead of Apply(), which would stop at an empty payload.
-        public ApplyResult SetTextures(int quality, bool noGrass, bool graySky)
-        {
-            if (quality < TextureFlags.QualityOff || quality > TextureFlags.QualityMax)
-                quality = TextureFlags.QualityOff;
-
-            bool changed = Settings.TextureQuality != quality ||
-                Settings.TextureNoGrass != noGrass ||
-                Settings.TextureGraySky != graySky;
-            if (!changed) return null;
-
-            Settings.TextureQuality = quality;
-            Settings.TextureNoGrass = noGrass;
-            Settings.TextureGraySky = graySky;
-            Settings.Save();
-
-            if (!TextureFlags.HasOptions(quality, noGrass, graySky))
-            {
-                ApplyResult result = ClientSettings.Apply(Payload());
-                Log("INFO", "Texturas: padrão do Roblox restaurado; flags removidas do " +
-                    "ClientAppSettings (na memória valem até o Roblox reiniciar)");
-                Notify();
-                return result;
-            }
-
-            Log("INFO", "Texturas: " + TextureFlags.Describe(quality, noGrass, graySky));
-            return Apply(false);
         }
 
         public ApplyResult Apply(bool quiet)
