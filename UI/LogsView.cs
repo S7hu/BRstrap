@@ -540,6 +540,17 @@ namespace BRStrap.UI
 
             footer.Children.Add(_path);
 
+            StackPanel right = new StackPanel();
+            right.Orientation = Orientation.Horizontal;
+            right.VerticalAlignment = VerticalAlignment.Center;
+
+            Button export = Palette.MakeButton("Exportar histórico", false);
+            export.Padding = new Thickness(11, 4, 11, 4);
+            export.Margin = new Thickness(0, 0, 12, 0);
+            export.ToolTip = "salva todas as flags da memória em arquivo de texto ou JSON";
+            export.Click += delegate { ExportMemoryHistory(); };
+            right.Children.Add(export);
+
             StackPanel light = new StackPanel();
             light.Orientation = Orientation.Horizontal;
             light.VerticalAlignment = VerticalAlignment.Center;
@@ -547,8 +558,10 @@ namespace BRStrap.UI
             label.Margin = new Thickness(0, 0, 8, 0);
             light.Children.Add(label);
             light.Children.Add(_lightLogs);
-            Grid.SetColumn(light, 1);
-            footer.Children.Add(light);
+            right.Children.Add(light);
+
+            Grid.SetColumn(right, 1);
+            footer.Children.Add(right);
 
             return footer;
         }
@@ -622,10 +635,34 @@ namespace BRStrap.UI
 
         private void ShowMemoryFlags()
         {
-            MemoryFlagsDialog dialog = new MemoryFlagsDialog();
+            MemoryFlagsDialog dialog = new MemoryFlagsDialog(_state);
             Window owner = Window.GetWindow(this);
             if (owner != null) dialog.Owner = owner;
             dialog.ShowDialog();
+        }
+
+        private void ExportMemoryHistory()
+        {
+            List<MemoryFlagRecord> records = MemoryFlagStore.Load();
+            if (records.Count == 0)
+            {
+                MessageBox.Show("Nenhuma flag foi injetada na memória do Roblox ainda.",
+                    "BRstrap", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            string path;
+            string error;
+            MemoryFlagsExportUi.Save(Window.GetWindow(this), records, DateTime.Now, out path, out error);
+            if (error != null)
+            {
+                _state.Log("WARN", "não exportou o histórico: " + error);
+                return;
+            }
+            if (path == null) return;
+
+            _state.Log("OK", "memória: histórico exportado (" + records.Count +
+                " flags) para " + Path.GetFileName(path));
         }
 
         private void OpenLogFolder()

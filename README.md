@@ -93,7 +93,10 @@ papel branco com texto preto e cores de nivel mais escuras; a escolha fica
 salva. **Flags na memória** abre a tabela com todas as flags injetadas na
 memoria do Roblox, o valor aplicado e a data/hora da ultima injeção de cada uma
 (historico salvo em `memory-flags.json`). A tabela tem busca por flag, valor ou
-data e o botao Atualizar recarrega o historico. **Limpar** apaga as entradas em
+data e o botao Atualizar recarrega o historico. **Exportar historico** (no rodape
+da pagina ou dentro da janela de flags na memoria) salva a lista em arquivo de
+texto legivel ou JSON (`{ "flags": [...] }` com nome, valor, data/hora e PID);
+no dialogo, a exportacao respeita a busca atual. **Limpar** apaga as entradas em
 memoria, o historico carregado e todos os arquivos de log, inclusive o
 `brstrap.log` antigo; o historico de flags na memoria nao e apagado por ele.
 A rolagem acompanha as novas entradas automaticamente.

@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Text;
 using BRStrap.Core;
 
 namespace BRStrap.Core
@@ -125,6 +126,37 @@ namespace BRStrap.Core
             root["version"] = (long)1;
             root["flags"] = flags;
             return Json.Write(root, true) + Environment.NewLine;
+        }
+
+        // Human-readable export for sharing: same columns as the dialog table.
+        internal static string ToText(IList<MemoryFlagRecord> records, DateTime exportedAt)
+        {
+            int count = records == null ? 0 : records.Count;
+            int nameWidth = 24;
+            for (int i = 0; i < count; i++)
+            {
+                int length = records[i].Name.Length;
+                if (length > nameWidth) nameWidth = length;
+            }
+            if (nameWidth > 64) nameWidth = 64;
+
+            StringBuilder sb = new StringBuilder();
+            sb.AppendLine("BRstrap — flags na memória");
+            sb.AppendLine("Exportado em " +
+                exportedAt.ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture));
+            sb.AppendLine("Total: " + count.ToString(CultureInfo.InvariantCulture) +
+                (count == 1 ? " flag" : " flags"));
+            sb.AppendLine();
+            sb.AppendLine("DATA E HORA".PadRight(21) + "FLAG".PadRight(nameWidth) + "  VALOR");
+            for (int i = 0; i < count; i++)
+            {
+                MemoryFlagRecord record = records[i];
+                string name = record.Name.Length > nameWidth
+                    ? record.Name.Substring(0, nameWidth) : record.Name;
+                sb.AppendLine(record.Stamp.PadRight(21) + name.PadRight(nameWidth) + "  " +
+                    record.Value);
+            }
+            return sb.ToString();
         }
 
         internal static List<MemoryFlagRecord> Parse(string text)

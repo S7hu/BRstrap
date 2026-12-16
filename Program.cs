@@ -1105,6 +1105,27 @@ namespace BRStrap
                       memUpdated[1].Stamp == "16/12/2026 12:30:45",
                     "memória: histórico atualiza só a flag reaplicada");
 
+                string memoryExportText = MemoryFlagStore.ToText(memUpdated,
+                    new DateTime(2026, 12, 16, 12, 40, 0));
+                check(memoryExportText.IndexOf("Total: 2 flags", StringComparison.Ordinal) >= 0 &&
+                      memoryExportText.IndexOf("FFlagDebugSkyGray", StringComparison.Ordinal) >= 0 &&
+                      memoryExportText.IndexOf("DFIntTaskSchedulerTargetFps", StringComparison.Ordinal) >= 0 &&
+                      memoryExportText.IndexOf("16/12/2026 12:35:45", StringComparison.Ordinal) >= 0 &&
+                      memoryExportText.IndexOf("false", StringComparison.Ordinal) >= 0,
+                    "memória: exportação em texto inclui data, flag e valor");
+
+                string memoryExportPath = Path.Combine(tempDir, "memory-export.json");
+                Library.WriteAtomic(memoryExportPath, MemoryFlagStore.Serialize(memUpdated));
+                List<MemoryFlagRecord> memoryExportReloaded =
+                    MemoryFlagStore.Load(memoryExportPath);
+                check(memoryExportReloaded.Count == 2 &&
+                      memoryExportReloaded[0].Name == "FFlagDebugSkyGray" &&
+                      memoryExportReloaded[0].Value == "false" &&
+                      memoryExportReloaded[0].Stamp == "16/12/2026 12:35:45" &&
+                      memoryExportReloaded[1].Name == "DFIntTaskSchedulerTargetFps" &&
+                      memoryExportReloaded[1].Value == "0",
+                    "memória: exportação JSON recarrega igual ao histórico");
+
                 string settingsPath = Path.Combine(tempDir, "settings.json");
                 Settings texSaved = new Settings();
                 texSaved.TextureQuality = 2;

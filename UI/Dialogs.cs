@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -300,14 +301,23 @@ namespace BRStrap.UI
     // each with its value and the date/time of the last successful injection.
     internal sealed class MemoryFlagsDialog : Window
     {
+        private readonly AppState _state;
         private readonly List<MemoryFlagRecord> _all = new List<MemoryFlagRecord>();
+        private readonly List<MemoryFlagRecord> _shown = new List<MemoryFlagRecord>();
         private readonly TextBox _search;
         private readonly ListBox _list;
         private readonly TextBlock _count;
         private readonly TextBlock _empty;
 
         public MemoryFlagsDialog()
+            : this(null)
         {
+        }
+
+        public MemoryFlagsDialog(AppState state)
+        {
+            _state = state;
+
             Title = "Flags na memória";
             Width = 860;
             Height = 610;
@@ -427,12 +437,25 @@ namespace BRStrap.UI
             _count.VerticalAlignment = VerticalAlignment.Center;
             footer.Children.Add(_count);
 
+            StackPanel actions = new StackPanel();
+            actions.Orientation = Orientation.Horizontal;
+            actions.VerticalAlignment = VerticalAlignment.Center;
+
+            Button export = Palette.MakeButton("Exportar histórico", false);
+            export.Padding = new Thickness(11, 5, 11, 5);
+            export.Margin = new Thickness(0, 0, 8, 0);
+            export.ToolTip = "salva as flags exibidas na busca em arquivo de texto ou JSON";
+            export.Click += delegate { ExportShown(); };
+            actions.Children.Add(export);
+
             Button close = Palette.MakeButton("Fechar", true);
             close.IsCancel = true;
             close.Margin = new Thickness(0);
             close.Click += delegate { DialogResult = false; };
-            Grid.SetColumn(close, 1);
-            footer.Children.Add(close);
+            actions.Children.Add(close);
+
+            Grid.SetColumn(actions, 1);
+            footer.Children.Add(actions);
             Grid.SetRow(footer, 4);
             root.Children.Add(footer);
 
@@ -467,6 +490,8 @@ namespace BRStrap.UI
                     shown.Add(record);
             }
 
+            _shown.Clear();
+            _shown.AddRange(shown);
             _list.ItemsSource = shown;
 
             string text = shown.Count.ToString(CultureInfo.InvariantCulture) + " de " +
@@ -488,6 +513,37 @@ namespace BRStrap.UI
             {
                 _empty.Visibility = Visibility.Collapsed;
             }
+        }
+
+        private void ExportShown()
+        {
+            if (_shown.Count == 0)
+            {
+                MessageBox.Show(_all.Count == 0
+                        ? "Nenhuma flag foi injetada na memória do Roblox ainda."
+                        : "Nenhuma flag corresponde à busca; limpe a busca para exportar o histórico.",
+                    "BRstrap", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            string path;
+            string error;
+            MemoryFlagsExportUi.Save(this, _shown, DateTime.Now, out path, out error);
+            if (error != null)
+            {
+                MessageBox.Show("Não foi possível exportar o histórico:\n\n" + error,
+                    "BRstrap", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            if (path == null) return;
+
+            if (_state != null)
+                _state.Log("OK", "memória: histórico exportado (" + _shown.Count +
+                    " flags) para " + Path.GetFileName(path));
+
+            MessageBox.Show("Histórico exportado: " + _shown.Count +
+                    (_shown.Count == 1 ? " flag" : " flags") + "\n\n" + path,
+                "BRstrap", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
         private static DataTemplate RowTemplate()
@@ -534,6 +590,56 @@ namespace BRStrap.UI
                 HorizontalAlignment.Stretch));
             style.Setters.Add(new Setter(UIElement.FocusableProperty, false));
             return style;
+        }
+    }
+
+    // Shared export flow for the memory ledger: text for reading/sharing, or
+    // the same JSON layout as memory-flags.json. path == null and error == null
+    // means the save dialog was cancelled.
+    internal static class MemoryFlagsExportUi
+    {
+        public static void Save(Window owner, IList<MemoryFlagRecord> records, DateTime now,
+            out string path, out string error)
+        {
+            path = null;
+            error = null;
+
+            Microsoft.Win32.SaveFileDialog dialog = new Microsoft.Win32.SaveFileDialog();
+            dialog.Title = "Exportar histórico da memória";
+            dialog.Filter = "Texto (*.txt)|*.txt|JSON (*.json)|*.json";
+            dialog.FilterIndex = 1;
+            dialog.FileName = "brstrap-memory-flags-" +
+                now.ToString("yyyyMMdd-HHmm", CultureInfo.InvariantCulture) + ".txt";
+
+            if (dialog.ShowDialog(owner) != true) return;
+
+            bool json = dialog.FilterIndex == 2 ||
+                dialog.FileName.EndsWith(".json", StringComparison.OrdinalIgnoreCase);
+
+            try
+            {
+                string text = json
+                    ? MemoryFlagStore.Serialize(records)
+                    : MemoryFlagStore.ToText(records, now);
+                Library.WriteAtomic(dialog.FileName, text);
+            }
+            catch (IOException ex)
+            {
+                error = ex.Message;
+                return;
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                error = ex.Message;
+                return;
+            }
+            catch (System.Security.SecurityException ex)
+            {
+                error = ex.Message;
+                return;
+            }
+
+            path = dialog.FileName;
         }
     }
 }
