@@ -9,6 +9,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using Path = System.Windows.Shapes.Path;
@@ -493,7 +494,7 @@ namespace BRStrap.UI
         {
             FrameworkElementFactory shell = new FrameworkElementFactory(typeof(Border));
             shell.Name = "shell";
-            shell.SetValue(Border.CornerRadiusProperty, new CornerRadius(6));
+            shell.SetValue(Border.CornerRadiusProperty, new CornerRadius(8));
             shell.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Border.BackgroundProperty));
             shell.SetValue(Border.BorderBrushProperty, new TemplateBindingExtension(Control.BorderBrushProperty));
             shell.SetValue(Border.BorderThicknessProperty, new TemplateBindingExtension(Control.BorderThicknessProperty));
@@ -523,7 +524,7 @@ namespace BRStrap.UI
         {
             FrameworkElementFactory border = new FrameworkElementFactory(typeof(Border));
             border.Name = "shell";
-            border.SetValue(Border.CornerRadiusProperty, new CornerRadius(6));
+            border.SetValue(Border.CornerRadiusProperty, new CornerRadius(8));
             border.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Border.BackgroundProperty));
             border.SetValue(Border.BorderBrushProperty, new TemplateBindingExtension(Control.BorderBrushProperty));
             border.SetValue(Border.BorderThicknessProperty, new TemplateBindingExtension(Control.BorderThicknessProperty));
@@ -577,6 +578,17 @@ namespace BRStrap.UI
             HoverRests.Remove(button);
             HoverRests.Add(button, rest);
 
+            // A tiny scale on hover makes the flat buttons feel alive. The
+            // transform does not affect layout, so rows never shift. Buttons
+            // that already carry a transform are left alone.
+            ScaleTransform scale = null;
+            if (button.RenderTransform == null || button.RenderTransform.Value.IsIdentity)
+            {
+                scale = new ScaleTransform(1, 1);
+                button.RenderTransform = scale;
+                button.RenderTransformOrigin = new Point(0.5, 0.5);
+            }
+
             button.MouseEnter += delegate
             {
                 if (!button.IsEnabled) return;
@@ -589,6 +601,7 @@ namespace BRStrap.UI
                 if (hoverBackground != null) button.Background = hoverBackground;
                 if (hoverBorder != null) button.BorderBrush = hoverBorder;
                 if (hoverText != null) button.Foreground = hoverText;
+                if (scale != null) AnimateScale(scale, 1.03);
             };
 
             button.MouseLeave += delegate
@@ -596,7 +609,17 @@ namespace BRStrap.UI
                 button.Background = rest.Background;
                 button.BorderBrush = rest.Border;
                 button.Foreground = rest.Foreground;
+                if (scale != null) AnimateScale(scale, 1.0);
             };
+        }
+
+        private static void AnimateScale(ScaleTransform scale, double value)
+        {
+            DoubleAnimation animation = new DoubleAnimation(value,
+                TimeSpan.FromMilliseconds(120));
+            animation.EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut };
+            scale.BeginAnimation(ScaleTransform.ScaleXProperty, animation);
+            scale.BeginAnimation(ScaleTransform.ScaleYProperty, animation);
         }
 
         // Lets a button whose base colour changes (the dim-level selector)
@@ -794,33 +817,37 @@ namespace BRStrap.UI
 
         // The stock ComboBox template ignores Background on the Aero theme, so
         // the whole chrome is replaced: dark field, dark popup, green selection.
+        // The selected text lives in the ComboBox template itself, where
+        // SelectionBoxItem resolves against the ComboBox. Putting the
+        // ContentPresenter inside the ToggleButton template left it blank.
         private const string ComboTemplate =
             "<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'" +
             "                 TargetType='ComboBox'>" +
             "  <Grid>" +
+            "    <Border Background='#141518' BorderBrush='#24262B' BorderThickness='1'" +
+            "            CornerRadius='4'>" +
+            "      <Grid>" +
+            "        <Grid.ColumnDefinitions>" +
+            "          <ColumnDefinition Width='*'/>" +
+            "          <ColumnDefinition Width='20'/>" +
+            "        </Grid.ColumnDefinitions>" +
+            "        <ContentPresenter Grid.Column='0' Margin='9,0,0,0'" +
+            "                          VerticalAlignment='Center'" +
+            "                          Content='{Binding SelectionBoxItem," +
+            "                                   RelativeSource={RelativeSource TemplatedParent}}'" +
+            "                          ContentTemplate='{Binding SelectionBoxItemTemplate," +
+            "                                           RelativeSource={RelativeSource TemplatedParent}}'/>" +
+            "        <Path Grid.Column='1' Data='M0 0 L4 4 L8 0' Stroke='#8A8F98'" +
+            "              StrokeThickness='1.4' VerticalAlignment='Center'" +
+            "              HorizontalAlignment='Center'/>" +
+            "      </Grid>" +
+            "    </Border>" +
             "    <ToggleButton Focusable='False' ClickMode='Press'" +
             "                  IsChecked='{Binding IsDropDownOpen, Mode=TwoWay," +
             "                             RelativeSource={RelativeSource TemplatedParent}}'>" +
             "      <ToggleButton.Template>" +
             "        <ControlTemplate TargetType='ToggleButton'>" +
-            "          <Border Background='#141518' BorderBrush='#24262B' BorderThickness='1'" +
-            "                  CornerRadius='4'>" +
-            "            <Grid>" +
-            "              <Grid.ColumnDefinitions>" +
-            "                <ColumnDefinition Width='*'/>" +
-            "                <ColumnDefinition Width='20'/>" +
-            "              </Grid.ColumnDefinitions>" +
-            "              <ContentPresenter Grid.Column='0' Margin='9,0,0,0'" +
-            "                                VerticalAlignment='Center'" +
-            "                                Content='{Binding SelectionBoxItem," +
-            "                                         RelativeSource={RelativeSource AncestorType=ComboBox}}'" +
-            "                                ContentTemplate='{Binding SelectionBoxItemTemplate," +
-            "                                                 RelativeSource={RelativeSource AncestorType=ComboBox}}'/>" +
-            "              <Path Grid.Column='1' Data='M0 0 L4 4 L8 0' Stroke='#8A8F98'" +
-            "                    StrokeThickness='1.4' VerticalAlignment='Center'" +
-            "                    HorizontalAlignment='Center'/>" +
-            "            </Grid>" +
-            "          </Border>" +
+            "          <Border Background='Transparent'/>" +
             "        </ControlTemplate>" +
             "      </ToggleButton.Template>" +
             "    </ToggleButton>" +

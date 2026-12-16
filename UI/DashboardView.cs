@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 using BRStrap.Core;
@@ -51,6 +52,10 @@ namespace BRStrap.UI
         private readonly TextBlock _systemVersion;
         private readonly Border _systemDot;
 
+        private TextBlock _heroStatusText;
+        private Border _heroStatusDot;
+        private Border _robloxCard;
+
         private Grid _cards;
         private readonly UIElement[] _cardItems = new UIElement[4];
         private Grid _quick;
@@ -78,7 +83,7 @@ namespace BRStrap.UI
             _autoText = Palette.Label(string.Empty, 12, Palette.Text, FontWeights.Normal);
             _autoDot = Palette.Dot(Palette.Accent, 7);
             _cap = Palette.MakeField("0");
-            _cap.Width = 64;
+            _cap.Width = 96;
             _cap.FontFamily = Palette.Mono;
             _cap.Text = state.Settings.FrameCap.ToString(CultureInfo.InvariantCulture);
 
@@ -141,32 +146,47 @@ namespace BRStrap.UI
                                     " na memória";
             }
 
+            _injectedValue.Foreground = _state.MemoryRunning && _state.MemoryApplied > 0
+                ? (Brush)Palette.Accent : Palette.Text;
+
             int running = RobloxClient.Running();
             ClientInstall install = RobloxClient.Newest();
 
             if (install == null)
             {
                 _robloxValue.Text = "Sem cliente";
+                _robloxValue.Foreground = Palette.Text;
                 _robloxSub.Text = "Roblox nao instalado";
                 _systemRoblox.Text = "Roblox não instalado";
                 _systemBuild.Text = "build --";
                 _systemDot.Background = Palette.Bad;
+                _heroStatusText.Text = "Roblox não instalado";
+                _heroStatusDot.Background = Palette.Bad;
+                if (_robloxCard != null) _robloxCard.BorderBrush = Palette.Line;
             }
             else if (running > 0)
             {
                 _robloxValue.Text = "Rodando";
+                _robloxValue.Foreground = Palette.Accent;
                 _robloxSub.Text = "build " + install.Version;
                 _systemRoblox.Text = "Roblox rodando";
                 _systemBuild.Text = "build " + install.Version;
                 _systemDot.Background = Palette.Accent;
+                _heroStatusText.Text = "Roblox rodando";
+                _heroStatusDot.Background = Palette.Accent;
+                if (_robloxCard != null) _robloxCard.BorderBrush = Palette.Accent;
             }
             else
             {
                 _robloxValue.Text = "Parado";
+                _robloxValue.Foreground = Palette.Text;
                 _robloxSub.Text = "build " + install.Version;
                 _systemRoblox.Text = "Roblox parado";
                 _systemBuild.Text = "build " + install.Version;
                 _systemDot.Background = Palette.Muted;
+                _heroStatusText.Text = "Roblox parado";
+                _heroStatusDot.Background = Palette.Muted;
+                if (_robloxCard != null) _robloxCard.BorderBrush = Palette.Line;
             }
 
             bool auto = _state.Settings.AutoReapply;
@@ -202,19 +222,61 @@ namespace BRStrap.UI
 
         private UIElement BuildHeader()
         {
+            // Hero band: the wallpaper is still visible, but a gradient wash
+            // keeps the title readable over a busy picture.
+            Border hero = new Border();
+            hero.Margin = new Thickness(0, 0, 0, 12);
+            hero.Padding = new Thickness(16, 13, 16, 13);
+            hero.CornerRadius = new CornerRadius(12);
+            hero.BorderThickness = new Thickness(1);
+            hero.BorderBrush = Palette.Line;
+
+            LinearGradientBrush wash = new LinearGradientBrush();
+            wash.StartPoint = new Point(0, 0);
+            wash.EndPoint = new Point(1, 0);
+            wash.GradientStops.Add(new GradientStop(Color.FromArgb(244, 11, 12, 14), 0));
+            wash.GradientStops.Add(new GradientStop(Color.FromArgb(210, 11, 12, 14), 0.55));
+            wash.GradientStops.Add(new GradientStop(Color.FromArgb(150, 11, 12, 14), 1));
+            hero.Background = wash;
+
             Grid header = new Grid();
-            header.Margin = new Thickness(0, 0, 0, 12);
+            header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
             StackPanel left = new StackPanel();
+            left.Orientation = Orientation.Horizontal;
 
-            TextBlock wordmark = Palette.Label("BRstrap", 28, Palette.Text, FontWeights.Bold);
-            wordmark.HorizontalAlignment = HorizontalAlignment.Left;
-            left.Children.Add(wordmark);
+            Border markBox = new Border();
+            markBox.Width = 40;
+            markBox.Height = 40;
+            markBox.CornerRadius = new CornerRadius(11);
+            markBox.Background = Palette.AccentDim;
+            markBox.BorderBrush = Palette.Line;
+            markBox.BorderThickness = new Thickness(1);
+            markBox.VerticalAlignment = VerticalAlignment.Center;
 
-            TextBlock sub = Palette.Label("injetor de FFlags · central de controle", 11.5,
+            Image mark = new Image();
+            mark.Source = AppIcon.Mark();
+            mark.Width = 22;
+            mark.Height = 22;
+            mark.Stretch = Stretch.Uniform;
+            RenderOptions.SetBitmapScalingMode(mark, BitmapScalingMode.HighQuality);
+            markBox.Child = mark;
+            left.Children.Add(markBox);
+
+            StackPanel words = new StackPanel();
+            words.VerticalAlignment = VerticalAlignment.Center;
+            words.Margin = new Thickness(12, 0, 0, 0);
+
+            TextBlock wordmark = Palette.Label("BRstrap", 25, Palette.Text, FontWeights.Bold);
+            wordmark.FontFamily = Palette.Display;
+            words.Children.Add(wordmark);
+
+            TextBlock sub = Palette.Label("FastFlags e desempenho · central de controle", 11.5,
                 Palette.Muted, FontWeights.Normal);
-            sub.Margin = new Thickness(0, 4, 0, 0);
-            left.Children.Add(sub);
+            sub.Margin = new Thickness(0, 2, 0, 0);
+            words.Children.Add(sub);
+            left.Children.Add(words);
             header.Children.Add(left);
 
             StackPanel right = new StackPanel();
@@ -222,7 +284,31 @@ namespace BRStrap.UI
             right.HorizontalAlignment = HorizontalAlignment.Right;
             right.VerticalAlignment = VerticalAlignment.Center;
 
+            Border pill = new Border();
+            pill.Background = new SolidColorBrush(Color.FromArgb(160, 5, 5, 6));
+            pill.BorderBrush = Palette.Line;
+            pill.BorderThickness = new Thickness(1);
+            pill.CornerRadius = new CornerRadius(20);
+            pill.Padding = new Thickness(11, 4, 13, 4);
+            pill.Margin = new Thickness(0, 0, 10, 0);
+            pill.VerticalAlignment = VerticalAlignment.Center;
+
+            StackPanel pillLine = new StackPanel();
+            pillLine.Orientation = Orientation.Horizontal;
+
+            _heroStatusDot = Palette.Dot(Palette.Muted, 6);
+            _heroStatusDot.Margin = new Thickness(0, 0, 7, 0);
+            pillLine.Children.Add(_heroStatusDot);
+
+            _heroStatusText = Palette.Label("verificando", 10.5, Palette.Text, FontWeights.Normal);
+            pillLine.Children.Add(_heroStatusText);
+
+            pill.Child = pillLine;
+            right.Children.Add(pill);
+
             Button play = Palette.MakeButton("Abrir Roblox", false);
+            play.Margin = new Thickness(0);
+            play.VerticalAlignment = VerticalAlignment.Center;
             play.Click += delegate
             {
                 string error;
@@ -232,8 +318,11 @@ namespace BRStrap.UI
             };
             right.Children.Add(play);
 
+            Grid.SetColumn(right, 1);
             header.Children.Add(right);
-            return header;
+
+            hero.Child = header;
+            return hero;
         }
 
         // ---------- cards ----------
@@ -253,7 +342,8 @@ namespace BRStrap.UI
 
             _cardItems[0] = StatCard(IconFlag, "flags carregadas", _flagsValue,
                 Palette.Label("no conjunto atual", 11, Palette.Muted, FontWeights.Normal));
-            _cardItems[1] = StatCard(IconChip, "roblox", _robloxValue, _robloxSub);
+            _robloxCard = StatCard(IconChip, "roblox", _robloxValue, _robloxSub);
+            _cardItems[1] = _robloxCard;
             _cardItems[2] = StatCard(IconBolt, "offsets", _offsetsValue, _offsetsSub);
             _cardItems[3] = StatCard(IconPlay, "injetadas", _injectedValue, _injectedSub);
 
@@ -298,19 +388,37 @@ namespace BRStrap.UI
         {
             StackPanel body = new StackPanel();
 
+            Border tick = new Border();
+            tick.Width = 22;
+            tick.Height = 2;
+            tick.CornerRadius = new CornerRadius(1);
+            tick.Background = Palette.Accent;
+            tick.HorizontalAlignment = HorizontalAlignment.Left;
+            tick.Margin = new Thickness(0, 0, 0, 9);
+            body.Children.Add(tick);
+
             StackPanel head = new StackPanel();
             head.Orientation = Orientation.Horizontal;
-            Path glyph = Palette.Icon(icon, 12, Palette.Muted);
-            glyph.Margin = new Thickness(0, 0, 7, 0);
-            head.Children.Add(glyph);
+
+            Border iconBox = new Border();
+            iconBox.Width = 24;
+            iconBox.Height = 24;
+            iconBox.CornerRadius = new CornerRadius(7);
+            iconBox.Background = Palette.AccentDim;
+            iconBox.Margin = new Thickness(0, 0, 8, 0);
+            iconBox.Child = Palette.Icon(icon, 12, Palette.ToolbarPrimary);
+            head.Children.Add(iconBox);
             head.Children.Add(Palette.Label(title.ToUpperInvariant(), 9.5, Palette.Muted, FontWeights.SemiBold));
             body.Children.Add(head);
 
+            value.Margin = new Thickness(0, 7, 0, 0);
             body.Children.Add(value);
             sub.Margin = new Thickness(0, 2, 0, 0);
             body.Children.Add(sub);
 
-            return Palette.Card(body, new Thickness(14, 12, 14, 12));
+            Border card = Palette.Card(body, new Thickness(14, 12, 14, 12));
+            card.CornerRadius = new CornerRadius(10);
+            return card;
         }
 
         // ---------- hub ----------
@@ -329,13 +437,30 @@ namespace BRStrap.UI
 
             StackPanel quickHead = new StackPanel();
             quickHead.Orientation = Orientation.Horizontal;
-            quickHead.Margin = new Thickness(0, 0, 0, 6);
-            quickHead.Children.Add(Palette.Label("ACESSO RÁPIDO", 9.5, Palette.Muted, FontWeights.SemiBold));
+
+            Border quickTick = new Border();
+            quickTick.Width = 3;
+            quickTick.Height = 11;
+            quickTick.CornerRadius = new CornerRadius(1.5);
+            quickTick.Background = Palette.Accent;
+            quickTick.Margin = new Thickness(0, 0, 7, 0);
+            quickHead.Children.Add(quickTick);
+            quickHead.Children.Add(Palette.Label("ACESSO RÁPIDO", 9.5, Palette.Text, FontWeights.SemiBold));
             TextBlock quickHint = Palette.Label("tudo em um só lugar", 10, Palette.Muted, FontWeights.Normal);
             quickHint.Margin = new Thickness(8, 0, 0, 0);
             quickHead.Children.Add(quickHint);
-            Grid.SetRow(quickHead, 0);
-            left.Children.Add(quickHead);
+
+            // A small scrim keeps the caption readable over the wallpaper.
+            Border quickHeadBox = new Border();
+            quickHeadBox.Background = new SolidColorBrush(Color.FromArgb(165, 5, 5, 6));
+            quickHeadBox.CornerRadius = new CornerRadius(6);
+            quickHeadBox.Padding = new Thickness(8, 3, 10, 3);
+            quickHeadBox.HorizontalAlignment = HorizontalAlignment.Left;
+            quickHeadBox.Margin = new Thickness(0, 0, 0, 7);
+            quickHeadBox.Child = quickHead;
+
+            Grid.SetRow(quickHeadBox, 0);
+            left.Children.Add(quickHeadBox);
 
             UIElement quick = BuildQuickAccess();
             Grid.SetRow(quick, 1);
@@ -415,7 +540,7 @@ namespace BRStrap.UI
 
                 Grid.SetColumn(tile, column);
                 Grid.SetRow(tile, row);
-                tile.Height = vertical ? 58 : 76;
+                tile.Height = vertical ? 62 : 80;
                 tile.Margin = new Thickness(0, 0,
                     column < columns - 1 ? 8 : 0, row < (vertical ? 3 : 1) ? 8 : 0);
             }
@@ -424,14 +549,14 @@ namespace BRStrap.UI
         private Button Tile(string icon, string title, string sub, TextBlock badge, int page)
         {
             Border iconBox = new Border();
-            iconBox.Width = 32;
-            iconBox.Height = 32;
-            iconBox.CornerRadius = new CornerRadius(7);
+            iconBox.Width = 34;
+            iconBox.Height = 34;
+            iconBox.CornerRadius = new CornerRadius(9);
             iconBox.Background = Palette.AccentDim;
             iconBox.BorderBrush = Palette.Line;
             iconBox.BorderThickness = new Thickness(1);
             iconBox.VerticalAlignment = VerticalAlignment.Center;
-            iconBox.Child = Palette.Icon(icon, 15, Palette.ToolbarPrimary);
+            iconBox.Child = Palette.Icon(icon, 16, Palette.ToolbarPrimary);
 
             StackPanel words = new StackPanel();
             words.VerticalAlignment = VerticalAlignment.Center;
@@ -470,7 +595,7 @@ namespace BRStrap.UI
 
             Button button = new Button();
             button.Content = content;
-            button.Height = 76;
+            button.Height = 80;
             button.Padding = new Thickness(12, 8, 10, 8);
             button.Background = Palette.Panel;
             button.BorderBrush = Palette.Line;
@@ -478,15 +603,22 @@ namespace BRStrap.UI
             button.Cursor = System.Windows.Input.Cursors.Hand;
             button.ToolTip = title;
             button.Template = TileTemplate();
+
+            // The lift is a render transform, so hovering never moves the
+            // neighbouring tiles.
+            TranslateTransform lift = new TranslateTransform(0, 0);
+            button.RenderTransform = lift;
             button.MouseEnter += delegate
             {
                 button.Background = Palette.PanelAlt;
                 button.BorderBrush = Palette.Accent;
+                Animate(lift, TranslateTransform.YProperty, -2, 130);
             };
             button.MouseLeave += delegate
             {
                 button.Background = Palette.Panel;
                 button.BorderBrush = Palette.Line;
+                Animate(lift, TranslateTransform.YProperty, 0, 170);
             };
             button.Click += delegate { _navigate(page); };
             return button;
@@ -523,7 +655,7 @@ namespace BRStrap.UI
         private Border BuildSystemCard()
         {
             StackPanel body = new StackPanel();
-            body.Children.Add(Palette.Label("SISTEMA", 9.5, Palette.Muted, FontWeights.SemiBold));
+            body.Children.Add(CardHead(IconChip, "SISTEMA"));
 
             Grid roblox = new Grid();
             roblox.Margin = new Thickness(0, 8, 0, 0);
@@ -552,6 +684,18 @@ namespace BRStrap.UI
             return Palette.Card(body);
         }
 
+        private static StackPanel CardHead(string icon, string title)
+        {
+            StackPanel head = new StackPanel();
+            head.Orientation = Orientation.Horizontal;
+
+            Path glyph = Palette.Icon(icon, 11, Palette.ToolbarPrimary);
+            glyph.Margin = new Thickness(0, 0, 7, 0);
+            head.Children.Add(glyph);
+            head.Children.Add(Palette.Label(title, 9.5, Palette.Muted, FontWeights.SemiBold));
+            return head;
+        }
+
         private static Grid InfoRow(string label, TextBlock value)
         {
             Grid row = new Grid();
@@ -571,7 +715,7 @@ namespace BRStrap.UI
         private Border BuildAutoCard()
         {
             StackPanel auto = new StackPanel();
-            auto.Children.Add(Palette.Label("AUTO-REAPPLY", 9.5, Palette.Muted, FontWeights.SemiBold));
+            auto.Children.Add(CardHead(IconBolt, "AUTO-REAPPLY"));
 
             Grid autoRow = new Grid();
             autoRow.Margin = new Thickness(0, 8, 0, 0);
@@ -639,7 +783,7 @@ namespace BRStrap.UI
             string currentInterval = _state.Settings.IntervalSeconds.ToString(CultureInfo.InvariantCulture);
             ComboBox interval = Palette.MakeCombo("1", "2", "3", "5", "10", "30", "60");
             interval.FontFamily = Palette.Display;
-            interval.Width = 64;
+            interval.Width = 70;
             bool hasInterval = false;
             for (int i = 0; i < interval.Items.Count; i++)
             {
@@ -680,7 +824,7 @@ namespace BRStrap.UI
         private Border BuildCapCard()
         {
             StackPanel cap = new StackPanel();
-            cap.Children.Add(Palette.Label("FRAMERATE CAP", 9.5, Palette.Muted, FontWeights.SemiBold));
+            cap.Children.Add(CardHead(IconPlay, "FRAMERATE CAP"));
 
             WrapPanel capRow = new WrapPanel();
             capRow.Orientation = Orientation.Horizontal;
@@ -703,7 +847,7 @@ namespace BRStrap.UI
             Button max = Palette.MakeButton("Max", false);
             max.Padding = new Thickness(9, 5, 9, 5);
             max.Margin = new Thickness(6, 0, 0, 0);
-            max.ToolTip = "sem limite pratico (999999)";
+            max.ToolTip = "sem limite pratico (999999, acima do clamp de 240)";
             max.Click += delegate { _cap.Text = "999999"; };
             capRow.Children.Add(max);
 
@@ -739,14 +883,17 @@ namespace BRStrap.UI
             if (value == 0)
             {
                 _state.SetFrameCap(0);
-                _state.Log("OK", "framerate cap desligado: a chave nao e mais escrita");
+                _state.Log("OK", "framerate cap desligado: GlobalBasicSettings restaurado" +
+                    (RobloxClient.Running() > 0 ? " · reinicie o Roblox" : string.Empty));
                 Refresh();
                 return;
             }
 
             ApplyResult result = _state.SetFrameCap(value);
             if (result == null) return;
-            _state.Log("OK", "framerate cap definido em " + value);
+            _state.Log("OK", "framerate cap definido em " + value +
+                (value > 240 ? " (sem clamp de 240: flags de FPS + GlobalBasicSettings)" : string.Empty) +
+                (RobloxClient.Running() > 0 ? " · reinicie o Roblox para aplicar o novo teto" : string.Empty));
             Refresh();
         }
 
@@ -845,10 +992,7 @@ namespace BRStrap.UI
             body.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
             Grid head = new Grid();
-            StackPanel title = new StackPanel();
-            title.Orientation = Orientation.Horizontal;
-            title.Children.Add(Palette.Label("CONSOLE", 9.5, Palette.Muted, FontWeights.SemiBold));
-            head.Children.Add(title);
+            head.Children.Add(CardHead(IconLogs, "CONSOLE"));
 
             Button clear = Palette.MakeButton("Limpar", false);
             clear.Padding = new Thickness(10, 4, 10, 4);
@@ -871,6 +1015,14 @@ namespace BRStrap.UI
             Border card = Palette.Card(body);
             card.Margin = new Thickness(0, 0, 0, 0);
             return card;
+        }
+
+        private static void Animate(DependencyObject target, DependencyProperty property,
+            double to, int milliseconds)
+        {
+            DoubleAnimation change = new DoubleAnimation(to, TimeSpan.FromMilliseconds(milliseconds));
+            change.EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut };
+            ((IAnimatable)target).BeginAnimation(property, change);
         }
 
         private void ScrollConsole()
