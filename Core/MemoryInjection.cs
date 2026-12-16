@@ -505,6 +505,17 @@ namespace BRStrap.Core
         }
     }
 
+    // One successfully applied memory flag, kept with both the full flag name
+    // and the canonical value that was written into the client.
+    internal sealed class MemoryAppliedFlag
+    {
+        public string Name;
+        public string Value;
+        public string Address;
+        public string Previous;
+        public bool Changed;
+    }
+
     internal sealed class MemoryReport
     {
         public bool ClientRunning;
@@ -519,6 +530,7 @@ namespace BRStrap.Core
         public readonly List<string> Messages = new List<string>();
         public readonly List<string> MissingNames = new List<string>();
         public readonly List<FlagChange> Changes = new List<FlagChange>();
+        public readonly List<MemoryAppliedFlag> AppliedFlags = new List<MemoryAppliedFlag>();
     }
 
     internal sealed class MemoryScanReport
@@ -627,6 +639,14 @@ namespace BRStrap.Core
                 if (result.Applied)
                 {
                     report.Applied++;
+                    MemoryAppliedFlag applied = new MemoryAppliedFlag();
+                    applied.Name = result.Flag.Name;
+                    applied.Value = result.Flag.Canonical;
+                    applied.Address = result.Detail;
+                    applied.Previous = result.Previous;
+                    applied.Changed = result.Changed;
+                    report.AppliedFlags.Add(applied);
+
                     if (result.Changed && result.Previous != null)
                         report.Changes.Add(new FlagChange
                         {

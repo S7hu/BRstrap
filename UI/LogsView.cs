@@ -412,6 +412,12 @@ namespace BRStrap.UI
             StackPanel actions = new StackPanel();
             actions.Orientation = Orientation.Horizontal;
 
+            Button memory = Palette.MakeButton("Flags na memória", false);
+            memory.Padding = new Thickness(11, 5, 11, 5);
+            memory.ToolTip = "mostra todas as flags injetadas na memória com data e hora";
+            memory.Click += delegate { ShowMemoryFlags(); };
+            actions.Children.Add(memory);
+
             Button clear = Palette.MakeButton("Limpar", false);
             clear.Padding = new Thickness(11, 5, 11, 5);
             clear.ToolTip = "apaga todas as logs: sessão, histórico e arquivos";
@@ -612,6 +618,14 @@ namespace BRStrap.UI
             {
                 errors.Add(Path.GetFileName(path) + ": " + ex.Message);
             }
+        }
+
+        private void ShowMemoryFlags()
+        {
+            MemoryFlagsDialog dialog = new MemoryFlagsDialog();
+            Window owner = Window.GetWindow(this);
+            if (owner != null) dialog.Owner = owner;
+            dialog.ShowDialog();
         }
 
         private void OpenLogFolder()

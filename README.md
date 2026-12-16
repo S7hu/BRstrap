@@ -67,7 +67,7 @@ salvo continua em `flags.json` e volta a ser gravado na proxima abertura.
 | FastFlags | formulario de nova FastFlag, tabela ativa/nome/valor/tipo/origem, barra com aplicar/salvar/importar/exportar/selecionar/remover/excluir |
 | Presets | conjuntos nomeados salvos em disco, carregar e apagar; a troca de preset fica registrada no log |
 | Customizacao | cor dos botoes com paleta HSV e hexadecimal, cor secundaria, efeito vidro, imagem ou GIF de fundo, escurecimento e formato da janela |
-| Logs | busca, filtro por nivel, valor alterado de cada flag, fundo branco com texto preto e limpeza total |
+| Logs | busca, filtro por nivel, flags injetadas na memoria com data e hora, valor alterado de cada flag, fundo branco com texto preto e limpeza total |
 | Configuracoes | aplicacao (so flags preset), caminhos dos alvos, backups, catalogo, versao |
 | Atualizar | verifica no GitHub a ultima release, baixa e instala a atualizacao do BRstrap |
 | Suporte | meu Discord, os dois servidores da comunidade e o passo a passo para pedir ajuda |
@@ -89,9 +89,13 @@ e em quais clientes; ele some sozinho.
 A pagina **Logs** mostra a sessao atual junto com os arquivos diarios de
 `%LOCALAPPDATA%\BRStrap\logs`. O toggle **fundo branco** troca o leitor para
 papel branco com texto preto e cores de nivel mais escuras; a escolha fica
-salva. **Limpar** apaga as entradas em memoria, o historico carregado e todos
-os arquivos de log, inclusive o `brstrap.log` antigo. A rolagem acompanha as
-novas entradas automaticamente.
+salva. **Flags na memória** abre a tabela com todas as flags injetadas na
+memoria do Roblox, o valor aplicado e a data/hora da ultima injeção de cada uma
+(historico salvo em `memory-flags.json`). A tabela tem busca por flag, valor ou
+data e o botao Atualizar recarrega o historico. **Limpar** apaga as entradas em
+memoria, o historico carregado e todos os arquivos de log, inclusive o
+`brstrap.log` antigo; o historico de flags na memoria nao e apagado por ele.
+A rolagem acompanha as novas entradas automaticamente.
 
 ## Efeito vidro
 
@@ -262,6 +266,7 @@ despercebidos depois que o processo pai termina.
   flags.json        conjunto carregado
   applied.json      estado do conjunto durante a sessao
   settings.json     auto-reapply, framerate cap, tema, formato e fundo
+  memory-flags.json flags injetadas na memoria com valor e data/hora
   global-settings.json  backup do FramerateCap e da qualidade gráfica originais
                         (restaurados e apagados ao fechar)
   backdrop.*        imagem ou GIF de fundo escolhido

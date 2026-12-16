@@ -530,6 +530,7 @@ namespace BRStrap
             else if (key == "preset") dialog = new TextPromptDialog("Salvar preset", "nome do preset", string.Empty);
             else if (key == "color")
                 dialog = new ColorPickerDialog((Color)ColorConverter.ConvertFromString("#E07A3F"));
+            else if (key == "memory") dialog = new MemoryFlagsDialog();
             else
             {
                 Report("dialogo desconhecido: " + kind);
@@ -987,6 +988,44 @@ namespace BRStrap
                 Catalog fallback = Catalog.Load(emptyOffsets);
                 check(fallback.Flags.Count == 15305 && fallback.LoadWarning.Length > 0,
                     "offsets externo vazio cai no embutido");
+
+                string memoryPath = Path.Combine(tempDir, "memory-flags.json");
+                List<MemoryAppliedFlag> memoryFirst = new List<MemoryAppliedFlag>();
+                MemoryAppliedFlag memA = new MemoryAppliedFlag();
+                memA.Name = "DFIntTaskSchedulerTargetFps";
+                memA.Value = "0";
+                memA.Changed = true;
+                MemoryAppliedFlag memB = new MemoryAppliedFlag();
+                memB.Name = "FFlagDebugSkyGray";
+                memB.Value = "true";
+                memoryFirst.Add(memA);
+                memoryFirst.Add(memB);
+                DateTime memWhen = new DateTime(2026, 12, 16, 12, 30, 45);
+                MemoryFlagStore.Record(memoryFirst, memWhen, "1234", memoryPath);
+                List<MemoryFlagRecord> memLoaded = MemoryFlagStore.Load(memoryPath);
+                check(memLoaded.Count == 2 &&
+                      memLoaded[0].Name == "DFIntTaskSchedulerTargetFps" &&
+                      memLoaded[0].Stamp == "16/12/2026 12:30:45" &&
+                      memLoaded[1].Name == "FFlagDebugSkyGray" &&
+                      memLoaded[1].Value == "true",
+                    "memória: histórico grava flags com data e hora");
+
+                List<MemoryAppliedFlag> memorySecond = new List<MemoryAppliedFlag>();
+                MemoryAppliedFlag memChanged = new MemoryAppliedFlag();
+                memChanged.Name = "FFlagDebugSkyGray";
+                memChanged.Value = "false";
+                memChanged.Changed = true;
+                memorySecond.Add(memChanged);
+                DateTime memWhen2 = new DateTime(2026, 12, 16, 12, 35, 45);
+                MemoryFlagStore.Record(memorySecond, memWhen2, "5678", memoryPath);
+                List<MemoryFlagRecord> memUpdated = MemoryFlagStore.Load(memoryPath);
+                check(memUpdated.Count == 2 &&
+                      memUpdated[0].Name == "FFlagDebugSkyGray" &&
+                      memUpdated[0].Value == "false" &&
+                      memUpdated[0].Stamp == "16/12/2026 12:35:45" &&
+                      memUpdated[1].Name == "DFIntTaskSchedulerTargetFps" &&
+                      memUpdated[1].Stamp == "16/12/2026 12:30:45",
+                    "memória: histórico atualiza só a flag reaplicada");
             }
             finally
             {

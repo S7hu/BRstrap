@@ -210,6 +210,9 @@ namespace BRStrap.Core
         private DateTime _clientSeen = DateTime.MinValue;
         private DateTime _lastMemorySweep = DateTime.MinValue;
         private string _lastMemorySignature = string.Empty;
+        private readonly HashSet<string> _memoryRecordedFlags =
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private string _memoryRecordedPids = string.Empty;
         private HashSet<string> _presetFlags;
         private DateTime _presetFlagsAt = DateTime.MinValue;
         private readonly bool _persistLogs;
@@ -702,6 +705,7 @@ namespace BRStrap.Core
             // covers the next launch.
             MemoryReport memory = MemoryEngine.Apply(MemoryEntries(), true);
             ApplyMemoryCounters(memory);
+            RecordMemoryFlags(memory, true);
 
             List<FlagChange> changes = new List<FlagChange>();
             HashSet<string> changedNames = new HashSet<string>(StringComparer.Ordinal);
@@ -777,6 +781,70 @@ namespace BRStrap.Core
             MemoryRunning = report.ClientRunning;
             MemoryApplied = report.Applied;
             MemoryTotal = report.Total;
+        }
+
+        private static string PidsKey(MemoryReport report)
+        {
+            if (report == null || report.Pids.Count == 0) return string.Empty;
+            List<int> pids = new List<int>(report.Pids);
+            pids.Sort();
+
+            StringBuilder text = new StringBuilder();
+            for (int i = 0; i < pids.Count; i++)
+            {
+                if (i > 0) text.Append(',');
+                text.Append(pids[i].ToString(CultureInfo.InvariantCulture));
+            }
+            return text.ToString();
+        }
+
+        // Records each successfully applied flag in the persistent memory
+        // ledger. On the first pass for a Roblox client (or a manual apply),
+        // every injected flag gets the current date/time; later auto-reapply
+        // ticks only refresh flags whose value actually changed or that were
+        // newly injected, so the table shows meaningful dates and does not
+        // rewrite the file every second.
+        private void RecordMemoryFlags(MemoryReport report, bool forceAll)
+        {
+            if (report == null || !report.ClientRunning ||
+                report.AppliedFlags.Count == 0)
+                return;
+
+            string pids = PidsKey(report);
+            if (forceAll || pids != _memoryRecordedPids)
+            {
+                _memoryRecordedFlags.Clear();
+                _memoryRecordedPids = pids;
+                forceAll = true;
+            }
+
+            List<MemoryAppliedFlag> pending = new List<MemoryAppliedFlag>();
+            for (int i = 0; i < report.AppliedFlags.Count; i++)
+            {
+                MemoryAppliedFlag applied = report.AppliedFlags[i];
+                if (applied == null || string.IsNullOrEmpty(applied.Name)) continue;
+                bool known = _memoryRecordedFlags.Contains(applied.Name);
+                if (forceAll || !known || applied.Changed) pending.Add(applied);
+            }
+
+            for (int i = 0; i < report.AppliedFlags.Count; i++)
+            {
+                MemoryAppliedFlag applied = report.AppliedFlags[i];
+                if (applied != null && !string.IsNullOrEmpty(applied.Name))
+                    _memoryRecordedFlags.Add(applied.Name);
+            }
+
+            if (pending.Count == 0 || !_persistLogs) return;
+
+            try
+            {
+                MemoryFlagStore.Record(pending, DateTime.Now, pids,
+                    MemoryFlagStore.FilePath);
+            }
+            catch (Exception ex)
+            {
+                Log("WARN", "memória: histórico não salvo: " + ex.Message);
+            }
         }
 
         // Memory and file can report the same flag; the first value seen wins.
@@ -898,6 +966,8 @@ namespace BRStrap.Core
                     MemoryRunning = false;
                     MemoryApplied = 0;
                     _lastMemorySignature = string.Empty;
+                    _memoryRecordedFlags.Clear();
+                    _memoryRecordedPids = string.Empty;
                     Log("INFO", "memória: Roblox fechou; injeção em memória pausada");
                     Notify();
                 }
@@ -935,6 +1005,7 @@ namespace BRStrap.Core
 
             MemoryReport report = MemoryEngine.Apply(entries, false);
             ApplyMemoryCounters(report);
+            RecordMemoryFlags(report, false);
 
             // The changed values are part of the stamp so a real change is
             // always logged, even when the counters stay the same.

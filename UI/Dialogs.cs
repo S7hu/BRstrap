@@ -1,6 +1,7 @@
 // Small modal dialogs: pick a flag from the catalog, or type a preset name.
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -292,6 +293,247 @@ namespace BRStrap.UI
             if (text.Length == 0) return;
             ValueText = text;
             DialogResult = true;
+        }
+    }
+
+    // Read-only table with every flag BRstrap injected into Roblox memory,
+    // each with its value and the date/time of the last successful injection.
+    internal sealed class MemoryFlagsDialog : Window
+    {
+        private readonly List<MemoryFlagRecord> _all = new List<MemoryFlagRecord>();
+        private readonly TextBox _search;
+        private readonly ListBox _list;
+        private readonly TextBlock _count;
+        private readonly TextBlock _empty;
+
+        public MemoryFlagsDialog()
+        {
+            Title = "Flags na memória";
+            Width = 860;
+            Height = 610;
+            MinWidth = 640;
+            MinHeight = 430;
+            WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            ShowInTaskbar = false;
+            Background = Palette.OpaqueBack;
+            Foreground = Palette.Text;
+            FontFamily = Palette.Ui;
+            Icon = AppIcon.Window();
+
+            Grid root = new Grid();
+            root.Margin = new Thickness(18);
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+            Grid head = new Grid();
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            StackPanel titles = new StackPanel();
+            titles.Children.Add(Palette.Label("Flags na memória", 17,
+                Palette.Text, FontWeights.Bold));
+            TextBlock sub = Palette.Label(
+                "todas as flags injetadas na memória do Roblox, com data e hora",
+                11, Palette.Muted, FontWeights.Normal);
+            sub.Margin = new Thickness(0, 2, 0, 0);
+            titles.Children.Add(sub);
+            head.Children.Add(titles);
+
+            Button refresh = Palette.MakeButton("Atualizar", false);
+            refresh.Padding = new Thickness(11, 5, 11, 5);
+            refresh.Margin = new Thickness(0);
+            refresh.VerticalAlignment = VerticalAlignment.Center;
+            refresh.ToolTip = "recarrega o histórico de injeções na memória";
+            refresh.Click += delegate { Reload(); };
+            Grid.SetColumn(refresh, 1);
+            head.Children.Add(refresh);
+            root.Children.Add(head);
+
+            _search = Palette.MakeField("buscar por flag, valor ou data");
+            _search.Margin = new Thickness(0, 14, 0, 10);
+            _search.TextChanged += delegate { ApplyFilter(); };
+            Grid.SetRow(_search, 1);
+            root.Children.Add(_search);
+
+            Border tableHeader = new Border();
+            tableHeader.Background = Palette.PanelAlt;
+            tableHeader.BorderBrush = Palette.Line;
+            tableHeader.BorderThickness = new Thickness(1);
+            tableHeader.CornerRadius = new CornerRadius(6);
+            tableHeader.Padding = new Thickness(14, 6, 14, 6);
+            tableHeader.Margin = new Thickness(0, 0, 0, 6);
+
+            Grid headerRow = new Grid();
+            headerRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(146) });
+            headerRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            headerRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(170) });
+
+            TextBlock whenHead = Palette.Label("DATA E HORA", 9.5,
+                Palette.Muted, FontWeights.SemiBold);
+            headerRow.Children.Add(whenHead);
+
+            TextBlock flagHead = Palette.Label("FLAG", 9.5,
+                Palette.Muted, FontWeights.SemiBold);
+            Grid.SetColumn(flagHead, 1);
+            headerRow.Children.Add(flagHead);
+
+            TextBlock valueHead = Palette.Label("VALOR", 9.5,
+                Palette.Muted, FontWeights.SemiBold);
+            Grid.SetColumn(valueHead, 2);
+            headerRow.Children.Add(valueHead);
+
+            tableHeader.Child = headerRow;
+            Grid.SetRow(tableHeader, 2);
+            root.Children.Add(tableHeader);
+
+            _list = new ListBox();
+            _list.Background = Brushes.Transparent;
+            _list.BorderThickness = new Thickness(0);
+            _list.Foreground = Palette.Text;
+            _list.FontFamily = Palette.Ui;
+            _list.ItemTemplate = RowTemplate();
+            _list.ItemContainerStyle = RowStyle();
+            _list.SelectionMode = SelectionMode.Single;
+            _list.Padding = new Thickness(0);
+            _list.Margin = new Thickness(0);
+            VirtualizingStackPanel.SetIsVirtualizing(_list, true);
+            VirtualizingStackPanel.SetVirtualizationMode(_list, VirtualizationMode.Recycling);
+            ScrollViewer.SetCanContentScroll(_list, true);
+            ScrollViewer.SetHorizontalScrollBarVisibility(_list, ScrollBarVisibility.Disabled);
+            ScrollViewer.SetVerticalScrollBarVisibility(_list, ScrollBarVisibility.Auto);
+
+            _empty = Palette.Label("nenhuma flag foi injetada na memória ainda",
+                11.5, Palette.Muted, FontWeights.Normal);
+            _empty.HorizontalAlignment = HorizontalAlignment.Center;
+            _empty.VerticalAlignment = VerticalAlignment.Center;
+            _empty.IsHitTestVisible = false;
+
+            Grid area = new Grid();
+            Border card = Palette.Card(_list, new Thickness(8, 6, 8, 6));
+            area.Children.Add(card);
+            area.Children.Add(_empty);
+            Grid.SetRow(area, 3);
+            root.Children.Add(area);
+
+            Grid footer = new Grid();
+            footer.Margin = new Thickness(2, 10, 0, 0);
+            footer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            _count = Palette.Label(string.Empty, 10.5, Palette.Muted, FontWeights.Normal);
+            _count.VerticalAlignment = VerticalAlignment.Center;
+            footer.Children.Add(_count);
+
+            Button close = Palette.MakeButton("Fechar", true);
+            close.IsCancel = true;
+            close.Margin = new Thickness(0);
+            close.Click += delegate { DialogResult = false; };
+            Grid.SetColumn(close, 1);
+            footer.Children.Add(close);
+            Grid.SetRow(footer, 4);
+            root.Children.Add(footer);
+
+            Content = root;
+
+            Loaded += delegate
+            {
+                Reload();
+                _search.Focus();
+            };
+        }
+
+        private void Reload()
+        {
+            List<MemoryFlagRecord> loaded = MemoryFlagStore.Load();
+            _all.Clear();
+            for (int i = 0; i < loaded.Count; i++) _all.Add(loaded[i]);
+            ApplyFilter();
+        }
+
+        private void ApplyFilter()
+        {
+            string needle = (_search.Text ?? string.Empty).Trim();
+            List<MemoryFlagRecord> shown = new List<MemoryFlagRecord>();
+            for (int i = 0; i < _all.Count; i++)
+            {
+                MemoryFlagRecord record = _all[i];
+                if (needle.Length == 0 ||
+                    record.Name.IndexOf(needle, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    record.Value.IndexOf(needle, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    record.Stamp.IndexOf(needle, StringComparison.OrdinalIgnoreCase) >= 0)
+                    shown.Add(record);
+            }
+
+            _list.ItemsSource = shown;
+
+            string text = shown.Count.ToString(CultureInfo.InvariantCulture) + " de " +
+                _all.Count.ToString(CultureInfo.InvariantCulture) + " flags";
+            if (_all.Count > 0) text += " · última injeção " + _all[0].Stamp;
+            _count.Text = text;
+
+            if (_all.Count == 0)
+            {
+                _empty.Text = "nenhuma flag foi injetada na memória ainda";
+                _empty.Visibility = Visibility.Visible;
+            }
+            else if (shown.Count == 0)
+            {
+                _empty.Text = "nenhuma flag corresponde à busca";
+                _empty.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                _empty.Visibility = Visibility.Collapsed;
+            }
+        }
+
+        private static DataTemplate RowTemplate()
+        {
+            string xaml =
+                "<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>" +
+                "  <Border Background='Transparent' Padding='6,4' Margin='0,1'>" +
+                "    <Grid>" +
+                "      <Grid.ColumnDefinitions>" +
+                "        <ColumnDefinition Width='146'/>" +
+                "        <ColumnDefinition Width='*'/>" +
+                "        <ColumnDefinition Width='170'/>" +
+                "      </Grid.ColumnDefinitions>" +
+                "      <TextBlock Grid.Column='0' Text='{Binding Stamp}' Foreground='#8A8F98'" +
+                "                 FontFamily='Consolas' FontSize='10.5' VerticalAlignment='Top'/>" +
+                "      <TextBlock Grid.Column='1' Text='{Binding Name}' Foreground='#F2F3F5'" +
+                "                 FontFamily='Consolas' FontSize='11' TextWrapping='Wrap'" +
+                "                 Margin='0,0,12,0' VerticalAlignment='Top'/>" +
+                "      <TextBlock Grid.Column='2' Text='{Binding Value}' Foreground='#C7CACF'" +
+                "                 FontFamily='Consolas' FontSize='11' TextWrapping='Wrap'" +
+                "                 VerticalAlignment='Top'/>" +
+                "    </Grid>" +
+                "  </Border>" +
+                "</DataTemplate>";
+
+            return (DataTemplate)System.Windows.Markup.XamlReader.Parse(xaml);
+        }
+
+        private static Style RowStyle()
+        {
+            FrameworkElementFactory presenter = new FrameworkElementFactory(typeof(ContentPresenter));
+            presenter.SetValue(FrameworkElement.HorizontalAlignmentProperty,
+                HorizontalAlignment.Stretch);
+
+            ControlTemplate template = new ControlTemplate(typeof(ListBoxItem));
+            template.VisualTree = presenter;
+
+            Style style = new Style(typeof(ListBoxItem));
+            style.Setters.Add(new Setter(Control.TemplateProperty, template));
+            style.Setters.Add(new Setter(Control.BackgroundProperty, Brushes.Transparent));
+            style.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(0)));
+            style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(0)));
+            style.Setters.Add(new Setter(Control.HorizontalContentAlignmentProperty,
+                HorizontalAlignment.Stretch));
+            style.Setters.Add(new Setter(UIElement.FocusableProperty, false));
+            return style;
         }
     }
 }
