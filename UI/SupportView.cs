@@ -166,19 +166,19 @@ namespace BRStrap.UI
                 "entre na comunidade e abra um ticket"));
 
             body.Children.Add(ServerRow("BR Rankings | BLR", "discord.gg/blrbr", ServerOne,
-                AppIcon.ServerBlr()));
+                AppIcon.ServerBlr(), Colors.White));
             body.Children.Add(Separator());
             body.Children.Add(ServerRow("DR Rankings | BLR", "discord.gg/drrankings", ServerTwo,
-                AppIcon.ServerDr()));
+                AppIcon.ServerDr(), Color.FromRgb(0xE0, 0x5A, 0x5A)));
             body.Children.Add(Separator());
             body.Children.Add(ServerRow("SR Rankings | BLR", "discord.gg/9DqaXz3vpQ", ServerThree,
-                AppIcon.ServerSr()));
+                AppIcon.ServerSr(), Color.FromRgb(0x5F, 0xD0, 0xE8)));
 
             return Palette.Card(body, new Thickness(16, 14, 16, 14));
         }
 
         private UIElement ServerRow(string name, string code, string url,
-            BitmapSource photo)
+            BitmapSource photo, Color accent)
         {
             // The whole row gets a soft hover plate; the server icon grows a
             // little and its coloured glow comes up. The movement is only
@@ -206,7 +206,8 @@ namespace BRStrap.UI
             avatar.Height = 44;
             avatar.CornerRadius = new CornerRadius(13);
             avatar.Background = Palette.PanelAlt;
-            avatar.BorderBrush = new SolidColorBrush(Color.FromArgb(115, 255, 255, 255));
+            avatar.BorderBrush = new SolidColorBrush(
+                Color.FromArgb(120, accent.R, accent.G, accent.B));
             avatar.BorderThickness = new Thickness(1);
             avatar.Margin = new Thickness(0, 0, 11, 0);
             avatar.VerticalAlignment = VerticalAlignment.Center;
@@ -216,10 +217,10 @@ namespace BRStrap.UI
             avatar.RenderTransformOrigin = new Point(0.5, 0.5);
 
             DropShadowEffect glow = new DropShadowEffect();
-            glow.Color = Colors.White;
+            glow.Color = accent;
             glow.BlurRadius = 14;
             glow.ShadowDepth = 0;
-            glow.Opacity = 0.22;
+            glow.Opacity = 0.24;
             avatar.Effect = glow;
 
             if (photo != null)
