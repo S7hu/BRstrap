@@ -202,7 +202,7 @@ namespace BRStrap.Core
             }
             catch (Exception ex)
             {
-                Error("nao foi possivel listar processos: " + ex.Message);
+                Error("não foi possível listar processos: " + ex.Message);
                 return null;
             }
 
@@ -245,7 +245,7 @@ namespace BRStrap.Core
             }
             catch (Exception ex)
             {
-                Error("nao foi possivel listar processos: " + ex.Message);
+                Error("não foi possível listar processos: " + ex.Message);
                 return null;
             }
             finally

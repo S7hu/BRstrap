@@ -468,7 +468,7 @@ namespace BRStrap.Core
                         string salvage = target.Path + ".broken-" +
                             DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
                         File.Copy(target.Path, salvage, true);
-                        result.Errors.Add(target.Label + ": JSON invalido, copia em " +
+                        result.Errors.Add(target.Label + ": JSON inválido, copia em " +
                             Path.GetFileName(salvage));
                         existing = new JObj();
                     }
@@ -770,7 +770,7 @@ namespace BRStrap.Core
                             string salvage = path + ".broken-" +
                                 DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
                             File.Copy(path, salvage, true);
-                            errors.Add(path + ": JSON invalido, copia em " +
+                            errors.Add(path + ": JSON inválido, copia em " +
                                 Path.GetFileName(salvage));
                             existing = new JObj();
                             broken = true;
@@ -992,7 +992,7 @@ namespace BRStrap.Core
                 if (target == null) continue;
                 if (!IsManagedTarget(target))
                 {
-                    errors.Add("manifesto: alvo invalido");
+                    errors.Add("manifesto: alvo inválido");
                     continue;
                 }
 
@@ -1020,14 +1020,14 @@ namespace BRStrap.Core
                     }
                     catch (Exception)
                     {
-                        errors.Add("manifesto: backup invalido");
+                        errors.Add("manifesto: backup inválido");
                         continue;
                     }
 
                     string backupRoot = Path.GetFullPath(newest) + Path.DirectorySeparatorChar;
                     if (!source.StartsWith(backupRoot, StringComparison.OrdinalIgnoreCase))
                     {
-                        errors.Add("manifesto: backup invalido");
+                        errors.Add("manifesto: backup inválido");
                         continue;
                     }
 

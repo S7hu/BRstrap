@@ -262,6 +262,7 @@ namespace BRStrap.UI
             header.Children.Add(pill);
 
             hero.Child = header;
+            Palette.AddHeroSheen(hero, 5);
             return hero;
         }
 
@@ -1283,7 +1284,9 @@ namespace BRStrap.UI
             StackPanel nameRow = new StackPanel();
             nameRow.Orientation = Orientation.Horizontal;
 
-            FrameworkElement icon = Palette.Icon(IconFolder, 11, exists ? Palette.Muted : Palette.Bad);            icon.Margin = new Thickness(0, 0, 6, 0);
+            FrameworkElement icon = Palette.Icon(IconFolder, 11,
+                exists ? Palette.Muted : Palette.Bad);
+            icon.Margin = new Thickness(0, 0, 6, 0);
             nameRow.Children.Add(icon);
             nameRow.Children.Add(Palette.Label(label, 10.5, Palette.Text, FontWeights.SemiBold));
             row.Children.Add(nameRow);
@@ -1392,7 +1395,7 @@ namespace BRStrap.UI
                 _state.SetOptimize(toggle.IsOn);
                 if (toggle.IsOn)
                     _state.Log("OK", "Modo Desempenho ATIVADO: " + Optimizer.KeyCount +
-                        " flags de desempenho + qualidade grafica no minimo");
+                        " flags de desempenho + qualidade gráfica no mínimo");
             };
             Grid.SetColumn(toggle, 1);
             row.Children.Add(toggle);
@@ -1597,7 +1600,7 @@ namespace BRStrap.UI
             }
             catch (Exception ex)
             {
-                _state.Log("WARN", "nao abriu a pasta: " + ex.Message);
+                _state.Log("WARN", "não abriu a pasta: " + ex.Message);
             }
         }
     }

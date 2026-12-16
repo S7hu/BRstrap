@@ -15,12 +15,20 @@ namespace BRStrap.UI
 {
     internal sealed class UpdateView : Grid
     {
+        private const string IconUpdate =
+            "M12 3 A9 9 0 1 0 21 12 M21 3 V9 H15";
+        private const string IconAuto =
+            "M12 8 V12 L15 14 M12 3 A9 9 0 1 0 21 12 M21 3 V9 H15";
+        private const string IconNotes =
+            "M6 3 H18 V21 H6 Z M9 8 H15 M9 12 H15 M9 16 H13";
+
         private readonly AppState _state;
         private readonly bool _preview;
 
         private readonly TextBlock _installedValue;
         private readonly TextBlock _latestValue;
         private readonly TextBlock _status;
+        private readonly TextBlock _arrow;
         private readonly ProgressBar _progress;
         private readonly Button _check;
         private readonly Button _install;
@@ -47,6 +55,7 @@ namespace BRStrap.UI
             _latestValue = Palette.MonoLabel("—", 24, Palette.Muted);
             _status = Palette.Label("pronto para verificar", 11, Palette.Muted, FontWeights.Normal);
             _status.TextWrapping = TextWrapping.Wrap;
+            _arrow = Palette.Label("→", 18, Palette.Muted, FontWeights.Normal);
             _progress = MakeProgressBar();
 
             _notes = new StackPanel();
@@ -104,22 +113,19 @@ namespace BRStrap.UI
 
         private UIElement BuildHeader()
         {
-            StackPanel head = new StackPanel();
-            head.Margin = new Thickness(0, 0, 0, 14);
-            head.Children.Add(Palette.Label("ATUALIZAÇÕES", 26, Palette.Text, FontWeights.Bold));
-
-            TextBlock sub = Palette.Label("mantenha o BRstrap na versão mais recente", 11.5,
-                Palette.Muted, FontWeights.Normal);
-            sub.Margin = new Thickness(0, 1, 0, 0);
-            head.Children.Add(sub);
-            return head;
+            return Palette.Hero("ATUALIZAÇÕES",
+                "mantenha o BRstrap na versão mais recente", IconUpdate,
+                Palette.Pill("v" + AppIcon.Version, Palette.Accent, true), 7);
         }
 
         private UIElement BuildVersionCard()
         {
             StackPanel body = new StackPanel();
+            body.Children.Add(Palette.CardHead(IconUpdate, "VERSÃO",
+                "instalada e a publicada no GitHub", null));
 
             Grid row = new Grid();
+            row.Margin = new Thickness(0, 10, 0, 0);
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -129,7 +135,7 @@ namespace BRStrap.UI
             installed.Children.Add(_installedValue);
             row.Children.Add(installed);
 
-            TextBlock arrow = Palette.Label("→", 18, Palette.Muted, FontWeights.Normal);
+            TextBlock arrow = _arrow;
             arrow.Margin = new Thickness(18, 18, 18, 0);
             Grid.SetColumn(arrow, 1);
             row.Children.Add(arrow);
@@ -154,44 +160,42 @@ namespace BRStrap.UI
             buttons.Children.Add(_open);
             body.Children.Add(buttons);
 
-            return Palette.Card(body);
+            Border card = Palette.SurfaceCard(body);
+            card.Margin = new Thickness(0, 0, 0, 10);
+            return Palette.WithShine(card, 0, 3);
         }
 
         private UIElement BuildAutoCard()
         {
-            Grid row = new Grid();
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            StackPanel body = new StackPanel();
 
-            StackPanel text = new StackPanel();
-            text.Children.Add(Palette.Label("verificar ao abrir", 12, Palette.Text,
-                FontWeights.SemiBold));
+            body.Children.Add(Palette.CardHead(IconAuto, "VERIFICAÇÃO AUTOMÁTICA",
+                "mantém o BRstrap atualizado sem sair do app", _auto));
+
             TextBlock hint = Palette.Label(
-                "consulta o GitHub quando o app inicia e ao abrir esta página; " +
-                "se houver versão nova, o log avisa",
+                "consulta o GitHub quando o app inicia e ao abrir esta página. " +
+                "se houver versão nova, o log avisa.",
                 10.5, Palette.Muted, FontWeights.Normal);
-            hint.Margin = new Thickness(0, 3, 14, 0);
+            hint.Margin = new Thickness(0, 10, 0, 0);
             hint.TextWrapping = TextWrapping.Wrap;
-            text.Children.Add(hint);
-            row.Children.Add(text);
+            body.Children.Add(hint);
 
-            Grid.SetColumn(_auto, 1);
-            row.Children.Add(_auto);
-
-            Border card = Palette.Card(row);
-            card.Margin = new Thickness(0, 8, 0, 0);
-            return card;
+            Border card = Palette.SurfaceCard(body);
+            card.Margin = new Thickness(0, 0, 0, 10);
+            return Palette.WithShine(card, 1, 3);
         }
 
         private UIElement BuildNotesCard()
         {
             StackPanel body = new StackPanel();
-            body.Children.Add(Palette.Label("NOVIDADES", 9.5, Palette.Muted, FontWeights.SemiBold));
-            _notes.Margin = new Thickness(0, 6, 0, 0);
+            body.Children.Add(Palette.CardHead(IconNotes, "NOVIDADES",
+                "notas da release publicada no GitHub", null));
+            _notes.Margin = new Thickness(0, 10, 0, 0);
             body.Children.Add(_notes);
-            Border card = Palette.Card(body);
-            card.Margin = new Thickness(0, 8, 0, 0);
-            return card;
+
+            Border card = Palette.SurfaceCard(body);
+            card.Margin = new Thickness(0, 0, 0, 0);
+            return Palette.WithShine(card, 2, 3);
         }
 
         // ---------- release notes ----------
@@ -517,6 +521,7 @@ namespace BRStrap.UI
             int order = AppUpdater.CompareVersions(release.Version, AppIcon.Version);
             if (order > 0)
             {
+                _arrow.Foreground = Palette.Amber;
                 _status.Text = "nova versão disponível: " + release.Version +
                     " (instalada: " + AppIcon.Version + ")";
                 _status.Foreground = Palette.Amber;
@@ -529,6 +534,7 @@ namespace BRStrap.UI
             }
             else
             {
+                _arrow.Foreground = Palette.Good;
                 _status.Text = "você está na versão mais recente";
                 _status.Foreground = Palette.Good;
                 _install.IsEnabled = false;
@@ -567,6 +573,13 @@ namespace BRStrap.UI
             client.DownloadFileCompleted += delegate(object sender, AsyncCompletedEventArgs e)
             {
                 _client = null;
+                try
+                {
+                    client.Dispose();
+                }
+                catch (Exception)
+                {
+                }
                 if (e.Error != null)
                 {
                     ResetDownload("não baixou: " + e.Error.Message, Palette.Bad);
@@ -592,6 +605,14 @@ namespace BRStrap.UI
             }
             catch (Exception ex)
             {
+                _client = null;
+                try
+                {
+                    client.Dispose();
+                }
+                catch (Exception)
+                {
+                }
                 ResetDownload("não baixou: " + ex.Message, Palette.Bad);
             }
         }

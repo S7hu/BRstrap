@@ -134,7 +134,7 @@ namespace BRStrap.UI
         {
             _flagsValue.Text = _state.Loaded.Count.ToString(CultureInfo.InvariantCulture);
             _offsetsValue.Text = _state.Catalog.Flags.Count.ToString(CultureInfo.InvariantCulture);
-            _offsetsSub.Text = _state.Catalog.External ? "arquivo externo" : "catalogo embutido";
+            _offsetsSub.Text = _state.Catalog.External ? "arquivo externo" : "catálogo embutido";
             _injectedValue.Text = _state.Injected.ToString(CultureInfo.InvariantCulture);
             _injectedSub.Text = _state.LastApplyText;
 
@@ -155,7 +155,7 @@ namespace BRStrap.UI
             {
                 _robloxValue.Text = "Sem cliente";
                 _robloxValue.Foreground = Palette.Text;
-                _robloxSub.Text = "Roblox nao instalado";
+                _robloxSub.Text = "Roblox não instalado";
                 _systemRoblox.Text = "Roblox não instalado";
                 _systemBuild.Text = "build --";
                 _systemDot.Background = Palette.Bad;
@@ -318,6 +318,7 @@ namespace BRStrap.UI
             header.Children.Add(right);
 
             hero.Child = header;
+            Palette.AddHeroSheen(hero, 0);
             return hero;
         }
 
@@ -924,10 +925,10 @@ namespace BRStrap.UI
                 capRow.Children.Add(preset);
             }
 
-            Button max = Palette.MakeButton("Max", false);
+            Button max = Palette.MakeButton("Máx", false);
             max.Padding = new Thickness(9, 5, 9, 5);
             max.Margin = new Thickness(6, 0, 0, 0);
-            max.ToolTip = "sem limite pratico (999999, acima do clamp de 240)";
+            max.ToolTip = "sem limite prático (999999, acima do clamp de 240)";
             max.Click += delegate { _cap.Text = "999999"; };
             capRow.Children.Add(max);
 
@@ -956,7 +957,7 @@ namespace BRStrap.UI
                 CultureInfo.InvariantCulture, out value) || value < 0 ||
                 (value > 0 && value < 15))
             {
-                _state.Log("WARN", "framerate cap invalido: 0 para desligar, ou 15 ou mais");
+                _state.Log("WARN", "framerate cap inválido: 0 para desligar, ou 15 ou mais");
                 return;
             }
 

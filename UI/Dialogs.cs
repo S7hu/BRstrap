@@ -48,7 +48,7 @@ namespace BRStrap.UI
 
             root.Children.Add(Palette.Label("Adicionar flag", 17, Palette.Text, FontWeights.Bold));
 
-            TextBlock sub = Palette.Label("busca no catalogo, ou digita um nome que nao esta nele",
+            TextBlock sub = Palette.Label("busca no catálogo, ou digita um nome que não está nele",
                 11, Palette.Muted, FontWeights.Normal);
             sub.Margin = new Thickness(0, 2, 0, 10);
             Grid.SetRow(sub, 1);
@@ -129,7 +129,11 @@ namespace BRStrap.UI
 
             PreviewKeyDown += delegate (object sender, KeyEventArgs e)
             {
-                if (e.Key == Key.Enter && _name.IsFocused) Commit();
+                if (e.Key == Key.Enter && _name.IsFocused)
+                {
+                    Commit();
+                    e.Handled = true;
+                }
             };
 
             Loaded += delegate
@@ -164,7 +168,7 @@ namespace BRStrap.UI
             }
 
             _results.ItemsSource = matches;
-            _hint.Text = matches.Count + " de " + _catalog.Flags.Count + " flags no catalogo";
+            _hint.Text = matches.Count + " de " + _catalog.Flags.Count + " flags no catálogo";
         }
 
         private void Commit()
@@ -181,7 +185,7 @@ namespace BRStrap.UI
             {
                 if (char.IsWhiteSpace(name[i]))
                 {
-                    _hint.Text = "nome nao pode ter espaco";
+                    _hint.Text = "nome não pode ter espaço";
                     _hint.Foreground = Palette.Bad;
                     return;
                 }

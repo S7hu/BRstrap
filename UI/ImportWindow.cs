@@ -61,6 +61,7 @@ namespace BRStrap.UI
         private TextBlock _summary;
         private Button _apply;
         private readonly DispatcherTimer _debounce;
+        private string _parsedText;
 
         public List<FlagSeed> Selected { get; private set; }
 
@@ -306,6 +307,7 @@ namespace BRStrap.UI
             _preview.Background = Brushes.Transparent;
             _preview.BorderThickness = new Thickness(0);
             _preview.Foreground = Palette.Text;
+            _preview.FontFamily = Palette.Ui;
             _preview.ItemTemplate = RowTemplate();
             _preview.ItemContainerStyle = RowStyle();
             _preview.SelectionMode = SelectionMode.Single;
@@ -313,6 +315,19 @@ namespace BRStrap.UI
             VirtualizingStackPanel.SetIsVirtualizing(_preview, true);
             VirtualizingStackPanel.SetVirtualizationMode(_preview, VirtualizationMode.Recycling);
             ScrollViewer.SetCanContentScroll(_preview, true);
+            _preview.ItemContainerGenerator.StatusChanged += delegate
+            {
+                if (_preview.ItemContainerGenerator.Status !=
+                    System.Windows.Controls.Primitives.GeneratorStatus.ContainersGenerated)
+                    return;
+                Dispatcher.BeginInvoke(new Action(delegate { Palette.SkinTree(_preview); }),
+                    DispatcherPriority.Loaded);
+            };
+            _preview.Loaded += delegate
+            {
+                Dispatcher.BeginInvoke(new Action(delegate { Palette.SkinTree(_preview); }),
+                    DispatcherPriority.Loaded);
+            };
             _preview.KeyDown += delegate(object sender, KeyEventArgs e)
             {
                 if (e.Key != Key.Space) return;
@@ -414,7 +429,7 @@ namespace BRStrap.UI
 
             if (text.Trim().Length == 0)
             {
-                _status.Text = "aguardando conteudo";
+                _status.Text = "aguardando conteúdo";
                 _status.Foreground = Palette.Muted;
             }
             else if (errors.Count > 0)
@@ -430,6 +445,7 @@ namespace BRStrap.UI
                 _status.Foreground = Palette.Muted;
             }
 
+            _parsedText = text;
             RefreshSummary();
         }
 
@@ -483,7 +499,7 @@ namespace BRStrap.UI
                 if (trimmed.IndexOf("\"flags\"", StringComparison.OrdinalIgnoreCase) >= 0)
                     return "conjunto { flags }";
                 if (trimmed.IndexOf("\"name\"", StringComparison.OrdinalIgnoreCase) >= 0)
-                    return "objeto de strap";
+                    return "objeto do BRstrap";
                 return "JSON plano";
             }
             if (trimmed.IndexOf('=') > 0) return "Nome=valor";
@@ -506,17 +522,16 @@ namespace BRStrap.UI
             try
             {
                 _input.Text = File.ReadAllText(path);
-                _status.Text = Path.GetFileName(path);
-                _status.Foreground = Palette.Muted;
+                _debounce.Stop();
+                Parse();
+                _status.Text = Path.GetFileName(path) + "  ·  " + _status.Text;
             }
             catch (Exception ex)
             {
                 // Dropped paths can be folders or files we cannot read.
-                _status.Text = "nao leu: " + ex.Message;
+                _status.Text = "não leu: " + ex.Message;
                 _status.Foreground = Palette.Bad;
-                return;
             }
-            Parse();
         }
 
         private void Accept()
@@ -530,9 +545,12 @@ namespace BRStrap.UI
             }
 
             // The preview is debounced; import what is on screen right now,
-            // not the previous parse.
+            // not the previous parse. Rebuilding is only needed when the text
+            // changed, otherwise the user's unchecked rows must be preserved.
             _debounce.Stop();
-            Parse();
+            if (!string.Equals(_input.Text ?? string.Empty, _parsedText,
+                StringComparison.Ordinal))
+                Parse();
 
             Selected.Clear();
             for (int i = 0; i < _rows.Count; i++)
@@ -579,33 +597,7 @@ namespace BRStrap.UI
                 "        <ColumnDefinition Width='44'/>" +
                 "      </Grid.ColumnDefinitions>" +
                 "      <CheckBox Grid.Column='0' IsChecked='{Binding Checked, Mode=TwoWay}'" +
-                "                VerticalAlignment='Center' Cursor='Hand'>" +
-                "        <CheckBox.Style>" +
-                "          <Style TargetType='CheckBox'>" +
-                "            <Setter Property='Template'>" +
-                "              <Setter.Value>" +
-                "                <ControlTemplate TargetType='CheckBox'>" +
-                "                  <Grid Width='14' Height='14'>" +
-                "                    <Border x:Name='plate' CornerRadius='3' Background='#141518'" +
-                "                            BorderBrush='#2C2F35' BorderThickness='1'/>" +
-                "                    <Path x:Name='tick' Data='M2.6 7 L5.4 9.8 L11 4.2' Stroke='#050506'" +
-                "                          StrokeThickness='1.7' StrokeStartLineCap='Round'" +
-                "                          StrokeEndLineCap='Round' Opacity='0'" +
-                "                          HorizontalAlignment='Center' VerticalAlignment='Center'/>" +
-                "                  </Grid>" +
-                "                  <ControlTemplate.Triggers>" +
-                "                    <Trigger Property='IsChecked' Value='True'>" +
-                "                      <Setter TargetName='tick' Property='Opacity' Value='1'/>" +
-                "                      <Setter TargetName='plate' Property='Background' Value='#F2F3F5'/>" +
-                "                      <Setter TargetName='plate' Property='BorderBrush' Value='#F2F3F5'/>" +
-                "                    </Trigger>" +
-                "                  </ControlTemplate.Triggers>" +
-                "                </ControlTemplate>" +
-                "              </Setter.Value>" +
-                "            </Setter>" +
-                "          </Style>" +
-                "        </CheckBox.Style>" +
-                "      </CheckBox>" +
+                "                VerticalAlignment='Center' Cursor='Hand'/>" +
                 "      <TextBlock Grid.Column='1' Text='{Binding Name}' Foreground='#F2F3F5'" +
                 "                 FontFamily='Consolas' FontSize='10.5' VerticalAlignment='Center'" +
                 "                 TextTrimming='CharacterEllipsis' Margin='0,0,6,0'/>" +

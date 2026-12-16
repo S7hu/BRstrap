@@ -385,6 +385,385 @@ namespace BRStrap.UI
             return border;
         }
 
+        // Rounded surface used by the newer pages: 10px corners and the same
+        // breathing room as the home/settings cards.
+        public static Border SurfaceCard(UIElement child)
+        {
+            return SurfaceCard(child, new Thickness(16, 13, 16, 14));
+        }
+
+        public static Border SurfaceCard(UIElement child, Thickness padding)
+        {
+            Border border = Card(child, padding);
+            border.CornerRadius = new CornerRadius(10);
+            return border;
+        }
+
+        // ---------- shared page chrome + motion ----------
+
+        private static readonly Brush HeroWashBrush = BuildHeroWash();
+
+        private static Brush BuildHeroWash()
+        {
+            LinearGradientBrush wash = new LinearGradientBrush();
+            wash.StartPoint = new Point(0, 0);
+            wash.EndPoint = new Point(1, 0);
+            wash.GradientStops.Add(new GradientStop(Color.FromArgb(244, 11, 12, 14), 0));
+            wash.GradientStops.Add(new GradientStop(Color.FromArgb(210, 11, 12, 14), 0.55));
+            wash.GradientStops.Add(new GradientStop(Color.FromArgb(150, 11, 12, 14), 1));
+            wash.Freeze();
+            return wash;
+        }
+
+        // Small accent tick that sits above every card heading.
+        public static Border Tick()
+        {
+            Border tick = new Border();
+            tick.Width = 22;
+            tick.Height = 2;
+            tick.CornerRadius = new CornerRadius(1);
+            tick.Background = Accent;
+            tick.HorizontalAlignment = HorizontalAlignment.Left;
+            tick.Margin = new Thickness(0, 0, 0, 9);
+            return tick;
+        }
+
+        // Rounded icon square. Used by the page hero bands and card headers.
+        public static Border IconBox(string data, double size, double iconSize,
+            Brush background, Brush foreground)
+        {
+            Border box = new Border();
+            box.Width = size;
+            box.Height = size;
+            box.CornerRadius = new CornerRadius(size * 0.29);
+            box.Background = background;
+            box.Child = Icon(data, iconSize, foreground);
+            return box;
+        }
+
+        // Translucent status pill with a coloured dot, used on page headers.
+        public static Border Pill(string text, Brush dotColour, bool pulse)
+        {
+            Border pill = new Border();
+            pill.Background = new SolidColorBrush(Color.FromArgb(160, 5, 5, 6));
+            pill.BorderBrush = Line;
+            pill.BorderThickness = new Thickness(1);
+            pill.CornerRadius = new CornerRadius(20);
+            pill.Padding = new Thickness(11, 4, 13, 4);
+            pill.VerticalAlignment = VerticalAlignment.Center;
+
+            StackPanel line = new StackPanel();
+            line.Orientation = Orientation.Horizontal;
+            line.VerticalAlignment = VerticalAlignment.Center;
+
+            if (dotColour != null)
+            {
+                Border dot = Dot(dotColour, 6);
+                dot.Margin = new Thickness(0, 0, 7, 0);
+                line.Children.Add(dot);
+                if (pulse) Pulse(dot, 0.35, 1.0);
+            }
+            line.Children.Add(Label(text, 10.5, Text, FontWeights.Normal));
+            pill.Child = line;
+            return pill;
+        }
+
+        // Standard page header: gradient band, 40px icon tile, display title
+        // and an optional right-hand action/status element.
+        public static Border Hero(string title, string subtitle, string iconData,
+            UIElement right, int index)
+        {
+            Border hero = new Border();
+            hero.Margin = new Thickness(0, 0, 0, 12);
+            hero.Padding = new Thickness(16, 13, 16, 13);
+            hero.CornerRadius = new CornerRadius(12);
+            hero.BorderThickness = new Thickness(1);
+            hero.BorderBrush = Line;
+            hero.Background = HeroWashBrush;
+
+            Grid header = new Grid();
+            header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            StackPanel left = new StackPanel();
+            left.Orientation = Orientation.Horizontal;
+            left.VerticalAlignment = VerticalAlignment.Center;
+
+            Border markBox = IconBox(iconData, 40, 19, AccentDim, Accent);
+            markBox.CornerRadius = new CornerRadius(11);
+            markBox.BorderBrush = Line;
+            markBox.BorderThickness = new Thickness(1);
+            markBox.Margin = new Thickness(0, 0, 12, 0);
+            markBox.VerticalAlignment = VerticalAlignment.Center;
+            left.Children.Add(markBox);
+
+            StackPanel words = new StackPanel();
+            words.VerticalAlignment = VerticalAlignment.Center;
+
+            TextBlock titleBlock = Label(title, 25, Text, FontWeights.Bold);
+            titleBlock.FontFamily = Display;
+            words.Children.Add(titleBlock);
+
+            TextBlock sub = Label(subtitle, 11.5, Muted, FontWeights.Normal);
+            sub.Margin = new Thickness(0, 2, 0, 0);
+            sub.TextTrimming = TextTrimming.CharacterEllipsis;
+            words.Children.Add(sub);
+            left.Children.Add(words);
+            header.Children.Add(left);
+
+            if (right != null)
+            {
+                FrameworkElement rightElement = right as FrameworkElement;
+                if (rightElement != null)
+                    rightElement.VerticalAlignment = VerticalAlignment.Center;
+                Grid.SetColumn(right, 1);
+                header.Children.Add(right);
+            }
+
+            Grid content = new Grid();
+            content.Children.Add(header);
+            content.Children.Add(ShineOverlay((index * 650) % 5800, 5800, 1300, 12, 24, true));
+            hero.Child = content;
+            return hero;
+        }
+
+        // Adds the periodic light sweep to an existing hand-built hero band.
+        public static void AddHeroSheen(Border hero, int index)
+        {
+            if (hero == null) return;
+            UIElement child = hero.Child;
+            if (child == null) return;
+
+            hero.Child = null;
+            Grid content = new Grid();
+            content.Children.Add(child);
+            double radius = hero.CornerRadius.TopLeft;
+            content.Children.Add(ShineOverlay((index * 650) % 5800, 5800, 1300, radius, 24, true));
+            hero.Child = content;
+        }
+
+        // Shared card heading: accent tick, 24px icon tile, optional hint and
+        // right-hand action area.
+        public static StackPanel CardHead(string icon, string title, string hint, UIElement right)
+        {
+            TextBlock hintBlock = null;
+            if (!string.IsNullOrEmpty(hint))
+                hintBlock = Label(hint, 10.5, Muted, FontWeights.Normal);
+            return CardHead(icon, title, hintBlock, right);
+        }
+
+        public static StackPanel CardHead(string icon, string title, TextBlock hintBlock, UIElement right)
+        {
+            StackPanel wrapper = new StackPanel();
+            wrapper.Children.Add(Tick());
+
+            Grid row = new Grid();
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            StackPanel left = new StackPanel();
+            left.Orientation = Orientation.Horizontal;
+
+            Border iconBox = IconBox(icon, 24, 12, AccentDim, Accent);
+            iconBox.CornerRadius = new CornerRadius(7);
+            iconBox.Margin = new Thickness(0, 0, 9, 0);
+            left.Children.Add(iconBox);
+
+            StackPanel words = new StackPanel();
+            words.VerticalAlignment = VerticalAlignment.Center;
+            words.Children.Add(Label(title, 9.5, Muted, FontWeights.SemiBold));
+
+            if (hintBlock != null)
+            {
+                hintBlock.Margin = new Thickness(0, 2, 0, 0);
+                hintBlock.TextWrapping = TextWrapping.Wrap;
+                words.Children.Add(hintBlock);
+            }
+            left.Children.Add(words);
+            row.Children.Add(left);
+
+            if (right != null)
+            {
+                FrameworkElement rightElement = right as FrameworkElement;
+                if (rightElement != null)
+                    rightElement.VerticalAlignment = VerticalAlignment.Center;
+                Grid.SetColumn(right, 1);
+                row.Children.Add(right);
+            }
+
+            wrapper.Children.Add(row);
+            return wrapper;
+        }
+
+        // Wraps a card in a non-interactive light sweep. The wrapper inherits
+        // the card margin so callers do not need to change their layout.
+        public static Grid WithShine(Border card, int index, int total)
+        {
+            Grid wrapper = new Grid();
+            if (card == null) return wrapper;
+
+            wrapper.Margin = card.Margin;
+            card.Margin = new Thickness(0);
+            int cycle = Math.Max(1, total) * 1320;
+            wrapper.Children.Add(card);
+            wrapper.Children.Add(ShineOverlay(index * 1320, cycle, 850, card.CornerRadius.TopLeft, 34, true));
+            return wrapper;
+        }
+
+        public static Grid ShineOverlay(int beginMs, int cycleMs, int sweepMs,
+            double radius, byte alpha, bool diagonal)
+        {
+            GradientStop lead = new GradientStop(Color.FromArgb(0, 255, 255, 255), -0.25);
+            GradientStop core = new GradientStop(Color.FromArgb(alpha, 255, 255, 255), -0.08);
+            GradientStop tail = new GradientStop(Color.FromArgb(0, 255, 255, 255), 0.09);
+
+            LinearGradientBrush brush = new LinearGradientBrush();
+            brush.StartPoint = new Point(0, 0);
+            brush.EndPoint = new Point(1, diagonal ? 1 : 0);
+            brush.GradientStops.Add(lead);
+            brush.GradientStops.Add(core);
+            brush.GradientStops.Add(tail);
+
+            Border band = new Border();
+            band.Background = brush;
+            band.IsHitTestVisible = false;
+
+            Grid overlay = new Grid();
+            overlay.IsHitTestVisible = false;
+            overlay.Children.Add(band);
+            overlay.SizeChanged += delegate
+            {
+                overlay.Clip = new RectangleGeometry(
+                    new Rect(0, 0, overlay.ActualWidth, overlay.ActualHeight), radius, radius);
+            };
+
+            int cycle = Math.Max(1, cycleMs);
+            int sweep = Math.Min(Math.Max(1, sweepMs), cycle);
+            SweepStop(lead, beginMs, cycle, sweep, -0.25, 1.25);
+            SweepStop(core, beginMs, cycle, sweep, -0.08, 1.42);
+            SweepStop(tail, beginMs, cycle, sweep, 0.09, 1.59);
+            return overlay;
+        }
+
+        private static void SweepStop(GradientStop stop, int begin, int cycle, int sweepMs,
+            double from, double to)
+        {
+            DoubleAnimationUsingKeyFrames animation = new DoubleAnimationUsingKeyFrames();
+            animation.BeginTime = TimeSpan.FromMilliseconds(begin);
+            animation.Duration = new Duration(TimeSpan.FromMilliseconds(cycle));
+            animation.RepeatBehavior = RepeatBehavior.Forever;
+            animation.KeyFrames.Add(new LinearDoubleKeyFrame(from,
+                KeyTime.FromTimeSpan(TimeSpan.Zero)));
+            animation.KeyFrames.Add(new EasingDoubleKeyFrame(to,
+                KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(sweepMs)),
+                new QuadraticEase { EasingMode = EasingMode.EaseInOut }));
+            animation.KeyFrames.Add(new LinearDoubleKeyFrame(to,
+                KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(cycle))));
+            stop.BeginAnimation(GradientStop.OffsetProperty, animation);
+        }
+
+        public static void Animate(DependencyObject target, DependencyProperty property,
+            double to, int milliseconds)
+        {
+            if (target == null || property == null) return;
+            IAnimatable animatable = target as IAnimatable;
+            if (animatable == null) return;
+            DoubleAnimation change = new DoubleAnimation(to, TimeSpan.FromMilliseconds(milliseconds));
+            change.EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut };
+            animatable.BeginAnimation(property, change);
+        }
+
+        public static void AnimateColor(SolidColorBrush brush, Color to, int milliseconds)
+        {
+            if (brush == null) return;
+            ColorAnimation change = new ColorAnimation(to, TimeSpan.FromMilliseconds(milliseconds));
+            change.EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut };
+            brush.BeginAnimation(SolidColorBrush.ColorProperty, change);
+        }
+
+        // Subtle scale on pointer-over for swatches, icon tiles and nav items.
+        public static void AttachScaleHover(UIElement element, double toScale)
+        {
+            FrameworkElement fe = element as FrameworkElement;
+            if (fe == null) return;
+            ScaleTransform scale = new ScaleTransform(1, 1);
+            fe.RenderTransformOrigin = new Point(0.5, 0.5);
+            fe.RenderTransform = scale;
+            fe.MouseEnter += delegate
+            {
+                Animate(scale, ScaleTransform.ScaleXProperty, toScale, 120);
+                Animate(scale, ScaleTransform.ScaleYProperty, toScale, 120);
+            };
+            fe.MouseLeave += delegate
+            {
+                Animate(scale, ScaleTransform.ScaleXProperty, 1, 160);
+                Animate(scale, ScaleTransform.ScaleYProperty, 1, 160);
+            };
+        }
+
+        // Soft vertical lift plus accent border when a card or row is hovered.
+        public static void AttachHoverLift(Border card, double lift)
+        {
+            if (card == null) return;
+            Brush rest = card.BorderBrush;
+            TranslateTransform move = new TranslateTransform(0, 0);
+            card.RenderTransform = move;
+            card.MouseEnter += delegate
+            {
+                card.BorderBrush = Accent;
+                Animate(move, TranslateTransform.YProperty, lift, 130);
+            };
+            card.MouseLeave += delegate
+            {
+                card.BorderBrush = rest;
+                Animate(move, TranslateTransform.YProperty, 0, 170);
+            };
+        }
+
+        // Endless gentle ping for live indicators.
+        public static void Pulse(Border dot, double minOpacity, double maxOpacity)
+        {
+            if (dot == null) return;
+            ScaleTransform scale = new ScaleTransform(1, 1);
+            dot.RenderTransformOrigin = new Point(0.5, 0.5);
+            dot.RenderTransform = scale;
+
+            DoubleAnimation opacity = new DoubleAnimation(minOpacity, maxOpacity,
+                TimeSpan.FromMilliseconds(900));
+            opacity.AutoReverse = true;
+            opacity.RepeatBehavior = RepeatBehavior.Forever;
+            opacity.EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut };
+            dot.BeginAnimation(UIElement.OpacityProperty, opacity);
+
+            DoubleAnimation grow = new DoubleAnimation(0.82, 1.18,
+                TimeSpan.FromMilliseconds(900));
+            grow.AutoReverse = true;
+            grow.RepeatBehavior = RepeatBehavior.Forever;
+            grow.EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut };
+            scale.BeginAnimation(ScaleTransform.ScaleXProperty, grow);
+            scale.BeginAnimation(ScaleTransform.ScaleYProperty, grow);
+        }
+
+        // Fade + slide used whenever the shell swaps pages. RenderTransform keeps
+        // the animation off the layout pass.
+        public static void PlayEntrance(FrameworkElement element, double fromY, int milliseconds)
+        {
+            if (element == null) return;
+            TranslateTransform slide = new TranslateTransform(0, fromY);
+            element.RenderTransform = slide;
+            element.Opacity = 0;
+
+            DoubleAnimation fade = new DoubleAnimation(0, 1,
+                TimeSpan.FromMilliseconds(milliseconds));
+            fade.EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut };
+            element.BeginAnimation(UIElement.OpacityProperty, fade);
+
+            DoubleAnimation move = new DoubleAnimation(fromY, 0,
+                TimeSpan.FromMilliseconds(milliseconds));
+            move.EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut };
+            slide.BeginAnimation(TranslateTransform.YProperty, move);
+        }
+
         public static Button MakeButton(string text, bool primary)
         {
             Button button = new Button();
@@ -753,9 +1132,17 @@ namespace BRStrap.UI
             box.FocusVisualStyle = null;
         }
 
+        private static readonly ConditionalWeakTable<CheckBox, object> Skinned =
+            new ConditionalWeakTable<CheckBox, object>();
+
         public static void Skin(CheckBox box)
         {
             if (box == null) return;
+
+            object marker;
+            if (Skinned.TryGetValue(box, out marker)) return;
+            Skinned.Add(box, new object());
+
             box.Style = CheckStyle();
             box.FocusVisualStyle = null;
             box.Cursor = Cursors.Hand;
@@ -772,8 +1159,23 @@ namespace BRStrap.UI
             PaintCheck(box);
         }
 
-        private static void PaintCheck(CheckBox box)
+        // Skins every stock CheckBox inside a generated row. Virtualized lists
+        // call this whenever containers are realized.
+        public static void SkinTree(DependencyObject root)
         {
+            if (root == null) return;
+
+            CheckBox box = root as CheckBox;
+            if (box != null) Skin(box);
+
+            int count = VisualTreeHelper.GetChildrenCount(root);
+            for (int i = 0; i < count; i++)
+                SkinTree(VisualTreeHelper.GetChild(root, i));
+        }
+
+        public static void PaintCheck(CheckBox box)
+        {
+            if (box == null) return;
             bool on = box.IsChecked == true;
             box.Background = on ? (Brush)ToolbarPrimary : PanelAlt;
             box.BorderBrush = on ? (Brush)ToolbarPrimary : Line;

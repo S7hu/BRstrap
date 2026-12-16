@@ -37,6 +37,24 @@ namespace BRStrap.Core
 
         public string Origin { get; set; }
 
+        // Friendly label for the table; the stored value stays machine-friendly
+        // ("catalogo", "otimizacao") so existing flags.json files keep loading.
+        public string OriginLabel
+        {
+            get
+            {
+                if (string.IsNullOrEmpty(Origin)) return string.Empty;
+                switch (Origin.ToLowerInvariant())
+                {
+                    case "catalogo": return "catálogo";
+                    case "otimizacao": return "otimização";
+                    case "import": return "importado";
+                    case "custom": return "personalizada";
+                    default: return Origin;
+                }
+            }
+        }
+
         public FlagType Type
         {
             get { return _type; }
@@ -618,7 +636,7 @@ namespace BRStrap.Core
                 {
                     if (Settings.FrameCap > 0 || Settings.Optimize)
                         Log("INFO", "GlobalBasicSettings: FramerateCap=" + Settings.FrameCap +
-                            (Settings.Optimize ? " · qualidade grafica no minimo" : string.Empty) +
+                            (Settings.Optimize ? " · qualidade gráfica no mínimo" : string.Empty) +
                             (running > 0 ? " · reinicie o Roblox para aplicar" : string.Empty));
                     else
                         Log("INFO", "GlobalBasicSettings restaurado (FramerateCap e qualidade originais)" +
@@ -648,7 +666,7 @@ namespace BRStrap.Core
             ApplyResult result = ClientSettings.Apply(Payload(), true);
             SyncGlobalCap(true, true);
             Log("INFO", "Modo Desempenho desligado: flags removidas do ClientAppSettings" +
-                " (na memoria valem ate o Roblox reiniciar)");
+                " (na memória valem até o Roblox reiniciar)");
             return result;
         }
 
@@ -678,8 +696,8 @@ namespace BRStrap.Core
             }
 
             if (!quiet)
-                Log("INFO", "injecao: " + payload.Count +
-                    " flags marcadas · memoria primeiro, arquivos depois");
+                Log("INFO", "injeção: " + payload.Count +
+                    " flags marcadas · memória primeiro, arquivos depois");
 
             // Memory first: the running client sees the values now; the file
             // covers the next launch.
@@ -697,23 +715,23 @@ namespace BRStrap.Core
             if (!quiet)
             {
                 for (int i = 0; i < memory.Messages.Count; i++)
-                    Log("WARN", "memoria: " + memory.Messages[i]);
+                    Log("WARN", "memória: " + memory.Messages[i]);
 
                 if (memory.ClientRunning)
                 {
                     if (memory.Applied > 0)
-                        Log("OK", "memoria: " + memory.Applied + "/" + memory.Total +
+                        Log("OK", "memória: " + memory.Applied + "/" + memory.Total +
                             " flags injetadas · " + memory.Clients + " cliente(s)" +
                             PidText(memory));
 
                     if (memory.Failed > 0 || memory.Missing > 0)
-                        Log("WARN", "memoria: " + memory.Failed + " falharam, " +
+                        Log("WARN", "memória: " + memory.Failed + " falharam, " +
                             memory.Missing + " ausentes, " + memory.Skipped + " ignoradas" +
                             MissingText(memory));
                 }
                 else
                 {
-                    Log("INFO", "Roblox fechado: a injecao em memoria entra quando o cliente abrir");
+                    Log("INFO", "Roblox fechado: a injeção em memória entra quando o cliente abrir");
                 }
             }
 
@@ -881,7 +899,7 @@ namespace BRStrap.Core
                     MemoryRunning = false;
                     MemoryApplied = 0;
                     _lastMemorySignature = string.Empty;
-                    Log("INFO", "memoria: Roblox fechou; injecao em memoria pausada");
+                    Log("INFO", "memória: Roblox fechou; injeção em memória pausada");
                     Notify();
                 }
                 return;
@@ -897,7 +915,7 @@ namespace BRStrap.Core
                 _burstPass = 0;
                 _announceNextInjection = true;
                 _lastMemorySweep = DateTime.MinValue;
-                Log("INFO", "memoria: Roblox detectado; injecao sincronizada iniciada");
+                Log("INFO", "memória: Roblox detectado; injeção sincronizada iniciada");
                 Notify();
             }
 
@@ -942,7 +960,7 @@ namespace BRStrap.Core
 
             if (!report.ClientRunning)
             {
-                Log("WARN", "memoria: " + (report.Error ?? "cliente nao acessivel"));
+                Log("WARN", "memória: " + (report.Error ?? "cliente não acessível"));
                 return;
             }
 
@@ -950,11 +968,11 @@ namespace BRStrap.Core
                 Log("INFO", "valor alterado: " + report.Changes[i].Text);
 
             if (report.Applied > 0)
-                Log("OK", "memoria: " + report.Applied + "/" + report.Total +
+                Log("OK", "memória: " + report.Applied + "/" + report.Total +
                     " reaplicadas em " + report.Clients + " cliente(s)" + PidText(report));
 
             if (report.Failed > 0 || report.Missing > 0)
-                Log("WARN", "memoria: " + report.Failed + " falharam, " +
+                Log("WARN", "memória: " + report.Failed + " falharam, " +
                     report.Missing + " ausentes" + MissingText(report));
         }
 
@@ -962,7 +980,7 @@ namespace BRStrap.Core
         {
             if (_setLoadFailed && Loaded.Count == 0)
             {
-                Log("WARN", "conjunto salvo ilegivel: nao sobrescrevi " + ClientSettings.SetPath);
+                Log("WARN", "conjunto salvo ilegível: não sobrescrevi " + ClientSettings.SetPath);
                 return;
             }
 
@@ -980,15 +998,15 @@ namespace BRStrap.Core
             }
             catch (IOException ex)
             {
-                Log("WARN", "nao salvou o conjunto: " + ex.Message);
+                Log("WARN", "não salvou o conjunto: " + ex.Message);
             }
             catch (UnauthorizedAccessException ex)
             {
-                Log("WARN", "nao salvou o conjunto: " + ex.Message);
+                Log("WARN", "não salvou o conjunto: " + ex.Message);
             }
             catch (System.Security.SecurityException ex)
             {
-                Log("WARN", "nao salvou o conjunto: " + ex.Message);
+                Log("WARN", "não salvou o conjunto: " + ex.Message);
             }
         }
 
@@ -998,8 +1016,8 @@ namespace BRStrap.Core
             List<FlagSeed> saved = Library.LoadSetDetailed(ClientSettings.SetPath, out failed);
             _setLoadFailed = failed;
             if (failed)
-                Log("WARN", "conjunto: nao consegui ler " + ClientSettings.SetPath +
-                    " (o arquivo nao sera sobrescrito)");
+                Log("WARN", "conjunto: não consegui ler " + ClientSettings.SetPath +
+                    " (o arquivo não será sobrescrito)");
 
             for (int i = 0; i < saved.Count; i++)
             {
@@ -1016,7 +1034,7 @@ namespace BRStrap.Core
                 Library.LoadSetDetailed(Library.PresetPath(name));
             if (saved.Count == 0)
             {
-                Log("WARN", "preset vazio ou ilegivel: " + name);
+                Log("WARN", "preset vazio ou ilegível: " + name);
                 return;
             }
 
@@ -1071,17 +1089,17 @@ namespace BRStrap.Core
             }
             catch (IOException ex)
             {
-                Log("WARN", "nao salvou o preset: " + ex.Message);
+                Log("WARN", "não salvou o preset: " + ex.Message);
                 return false;
             }
             catch (UnauthorizedAccessException ex)
             {
-                Log("WARN", "nao salvou o preset: " + ex.Message);
+                Log("WARN", "não salvou o preset: " + ex.Message);
                 return false;
             }
             catch (System.Security.SecurityException ex)
             {
-                Log("WARN", "nao salvou o preset: " + ex.Message);
+                Log("WARN", "não salvou o preset: " + ex.Message);
                 return false;
             }
         }

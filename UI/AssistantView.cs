@@ -262,6 +262,7 @@ namespace BRStrap.UI
             header.Children.Add(pill);
 
             hero.Child = header;
+            Palette.AddHeroSheen(hero, 8);
             return hero;
         }
 

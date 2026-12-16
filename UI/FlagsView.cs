@@ -8,12 +8,16 @@ using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 using BRStrap.Core;
 
 namespace BRStrap.UI
 {
     internal sealed class FlagsView : Grid
     {
+        private const string IconFlag = "M6 3 L18 3 L18 21 L12 17 L6 21 Z";
+        private const string IconPlus = "M12 5 V19 M5 12 H19";
+
         private readonly AppState _state;
         private readonly TextBox _search;
         private readonly TextBox _newName;
@@ -88,6 +92,7 @@ namespace BRStrap.UI
             _list.Background = Brushes.Transparent;
             _list.BorderThickness = new Thickness(0);
             _list.Foreground = Palette.Text;
+            _list.FontFamily = Palette.Ui;
             _list.ItemTemplate = RowTemplate();
             _list.ItemContainerStyle = RowStyle();
             _list.SelectionMode = SelectionMode.Extended;
@@ -96,6 +101,19 @@ namespace BRStrap.UI
             ScrollViewer.SetCanContentScroll(_list, true);
             ScrollViewer.SetHorizontalScrollBarVisibility(_list, ScrollBarVisibility.Disabled);
             _list.Padding = new Thickness(0);
+            _list.ItemContainerGenerator.StatusChanged += delegate
+            {
+                if (_list.ItemContainerGenerator.Status !=
+                    System.Windows.Controls.Primitives.GeneratorStatus.ContainersGenerated)
+                    return;
+                Dispatcher.BeginInvoke(new Action(delegate { Palette.SkinTree(_list); }),
+                    DispatcherPriority.Loaded);
+            };
+            _list.Loaded += delegate
+            {
+                Dispatcher.BeginInvoke(new Action(delegate { Palette.SkinTree(_list); }),
+                    DispatcherPriority.Loaded);
+            };
             _list.KeyDown += delegate(object sender, KeyEventArgs e)
             {
                 if (e.Key != Key.Delete) return;
@@ -116,7 +134,9 @@ namespace BRStrap.UI
             Grid.SetRow(toolbar, 3);
             Children.Add(toolbar);
 
-            Children.Add(BuildTable());
+            UIElement table = BuildTable();
+            Grid.SetRow(table, 4);
+            Children.Add(table);
 
             _statusLine = Palette.Label(string.Empty, 10.5, Palette.Muted, FontWeights.Normal);
             _statusLine.Margin = new Thickness(2, 6, 0, 0);
@@ -180,7 +200,7 @@ namespace BRStrap.UI
             {
                 _addSub.Text = locked
                     ? "modo presets ativo: editar valores, adicionar e importar estão desativados"
-                    : "cria uma entrada personalizada de FastFlag, ou usa o catalogo";
+                    : "cria uma entrada personalizada de FastFlag, ou usa o catálogo";
                 _addSub.Foreground = locked ? Palette.Amber : Palette.Muted;
             }
 
@@ -188,7 +208,7 @@ namespace BRStrap.UI
             {
                 _emptyHint.Text = locked
                     ? "Modo presets ativo: carregue um preset na página Presets."
-                    : "Adiciona acima, cola um bloco, ou importa um JSON.";
+                    : "Adicione acima, cole um bloco ou importe um JSON.";
             }
         }
 
@@ -229,8 +249,8 @@ namespace BRStrap.UI
             if (_statusLine != null)
             {
                 _statusLine.Text = visible == _state.Loaded.Count
-                    ? "ultima aplicacao: " + _state.LastApplyText
-                    : "filtro: " + visible + " de " + _state.Loaded.Count + " · ultima aplicacao: " +
+                    ? "última aplicação: " + _state.LastApplyText
+                    : "filtro: " + visible + " de " + _state.Loaded.Count + " · última aplicação: " +
                       _state.LastApplyText;
             }
         }
@@ -267,17 +287,6 @@ namespace BRStrap.UI
 
         private UIElement BuildHeader()
         {
-            Grid header = new Grid();
-            header.Margin = new Thickness(0, 0, 0, 12);
-
-            StackPanel left = new StackPanel();
-            left.Children.Add(Palette.Label("FastFlags", 26, Palette.Text, FontWeights.Bold));
-            TextBlock sub = Palette.Label("fastflags salvas · injeção na memória + ClientAppSettings", 11.5,
-                Palette.Muted, FontWeights.Normal);
-            sub.Margin = new Thickness(0, 1, 0, 0);
-            left.Children.Add(sub);
-            header.Children.Add(left);
-
             StackPanel right = new StackPanel();
             right.Orientation = Orientation.Horizontal;
             right.HorizontalAlignment = HorizontalAlignment.Right;
@@ -285,9 +294,10 @@ namespace BRStrap.UI
             right.Children.Add(_statusRoblox);
             right.Children.Add(_statusMemory);
             right.Children.Add(_statusOffsets);
-            header.Children.Add(right);
 
-            return header;
+            return Palette.Hero("FastFlags",
+                "fastflags salvas · injeção na memória + ClientAppSettings",
+                IconFlag, right, 1);
         }
 
         // ---------- add form ----------
@@ -296,26 +306,21 @@ namespace BRStrap.UI
         {
             StackPanel body = new StackPanel();
 
-            StackPanel titleRow = new StackPanel();
-            titleRow.Orientation = Orientation.Horizontal;
-            titleRow.Children.Add(Palette.Label("NOVA FASTFLAG", 10, Palette.Text, FontWeights.SemiBold));
-
             Border badge = new Border();
             badge.Background = Palette.AccentDim;
             badge.CornerRadius = new CornerRadius(4);
             badge.Padding = new Thickness(7, 2, 7, 2);
-            badge.Margin = new Thickness(8, 0, 0, 0);
+            badge.VerticalAlignment = VerticalAlignment.Center;
             TextBlock badgeText = Palette.Label("CUSTOM", 8.5, Palette.Accent, FontWeights.SemiBold);
             badge.Child = badgeText;
-            titleRow.Children.Add(badge);
-            body.Children.Add(titleRow);
 
-            _addSub = Palette.Label("cria uma entrada personalizada de FastFlag, ou usa o catalogo",
+            _addSub = Palette.Label(
+                "cria uma entrada personalizada de FastFlag, ou usa o catálogo",
                 10.5, Palette.Muted, FontWeights.Normal);
-            _addSub.Margin = new Thickness(0, 3, 0, 9);
-            body.Children.Add(_addSub);
+            body.Children.Add(Palette.CardHead(IconPlus, "NOVA FASTFLAG", _addSub, badge));
 
             Grid row = new Grid();
+            row.Margin = new Thickness(0, 10, 0, 0);
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -363,9 +368,9 @@ namespace BRStrap.UI
             _presetNotice.Visibility = Visibility.Collapsed;
             body.Children.Add(_presetNotice);
 
-            Border card = Palette.Card(body);
+            Border card = Palette.SurfaceCard(body);
             card.Margin = new Thickness(0, 0, 0, 10);
-            return card;
+            return Palette.WithShine(card, 0, 3);
         }
 
         private FlagType SelectedType()
@@ -396,7 +401,7 @@ namespace BRStrap.UI
             for (int i = 0; i < name.Length; i++)
             {
                 if (!char.IsWhiteSpace(name[i])) continue;
-                _state.Log("WARN", "nome da flag nao pode ter espaco");
+                _state.Log("WARN", "nome da flag não pode ter espaço");
                 return;
             }
 
@@ -445,14 +450,6 @@ namespace BRStrap.UI
 
         private UIElement BuildToolbar()
         {
-            Border shell = new Border();
-            shell.Background = Palette.Panel;
-            shell.BorderBrush = Palette.Line;
-            shell.BorderThickness = new Thickness(1);
-            shell.CornerRadius = new CornerRadius(10);
-            shell.Padding = new Thickness(14, 11, 14, 11);
-            shell.Margin = new Thickness(0, 0, 0, 10);
-
             StackPanel body = new StackPanel();
 
             // Top tier: the primary action and the file actions sit in a single
@@ -572,8 +569,9 @@ namespace BRStrap.UI
 
             body.Children.Add(utility);
 
-            shell.Child = body;
-            return shell;
+            Border shell = Palette.SurfaceCard(body, new Thickness(14, 11, 14, 11));
+            shell.Margin = new Thickness(0, 0, 0, 10);
+            return Palette.WithShine(shell, 1, 3);
         }
 
         private static UIElement ApplyLabel()
@@ -595,13 +593,6 @@ namespace BRStrap.UI
 
         private UIElement BuildTable()
         {
-            Border shell = new Border();
-            shell.Background = Palette.Panel;
-            shell.BorderBrush = Palette.Line;
-            shell.BorderThickness = new Thickness(1);
-            shell.CornerRadius = new CornerRadius(8);
-            shell.Margin = new Thickness(0, 0, 0, 0);
-
             Grid body = new Grid();
             body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             body.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -611,9 +602,9 @@ namespace BRStrap.UI
             Grid.SetRow(_list, 1);
             body.Children.Add(_list);
 
-            shell.Child = body;
-            Grid.SetRow(shell, 4);
-            return shell;
+            Border shell = Palette.SurfaceCard(body, new Thickness(0));
+            shell.Margin = new Thickness(0);
+            return Palette.WithShine(shell, 2, 3);
         }
 
         private UIElement BuildColumnHeader()
@@ -682,33 +673,7 @@ namespace BRStrap.UI
                 "        <ColumnDefinition Width='90'/>" +
                 "      </Grid.ColumnDefinitions>" +
                 "      <CheckBox Grid.Column='0' IsChecked='{Binding Include, Mode=TwoWay}'" +
-                "                VerticalAlignment='Center' Cursor='Hand'>" +
-                "        <CheckBox.Style>" +
-                "          <Style TargetType='CheckBox'>" +
-                "            <Setter Property='Template'>" +
-                "              <Setter.Value>" +
-                "                <ControlTemplate TargetType='CheckBox'>" +
-                "                  <Grid Width='16' Height='16'>" +
-                "                    <Border x:Name='plate' CornerRadius='3.5' Background='#141518'" +
-                "                            BorderBrush='#24262B' BorderThickness='1'/>" +
-                "                    <Path x:Name='tick' Data='M3 8 L6.2 11.2 L12.5 4.6' Stroke='#FFFFFF'" +
-                "                          StrokeThickness='1.8' StrokeStartLineCap='Round'" +
-                "                          StrokeEndLineCap='Round' Opacity='0'" +
-                "                          HorizontalAlignment='Center' VerticalAlignment='Center'/>" +
-                "                  </Grid>" +
-                "                  <ControlTemplate.Triggers>" +
-                "                    <Trigger Property='IsChecked' Value='True'>" +
-                "                      <Setter TargetName='tick' Property='Opacity' Value='1'/>" +
-                "                      <Setter TargetName='plate' Property='Background' Value='#3B82F6'/>" +
-                "                      <Setter TargetName='plate' Property='BorderBrush' Value='#3B82F6'/>" +
-                "                    </Trigger>" +
-                "                  </ControlTemplate.Triggers>" +
-                "                </ControlTemplate>" +
-                "              </Setter.Value>" +
-                "            </Setter>" +
-                "          </Style>" +
-                "        </CheckBox.Style>" +
-                "      </CheckBox>" +
+                "                VerticalAlignment='Center' Cursor='Hand'/>" +
                 "      <TextBlock Grid.Column='1' Text='{Binding Name}' Foreground='#F2F3F5'" +
                 "                 FontFamily='Consolas' FontSize='11.5' VerticalAlignment='Center'" +
                 "                 TextTrimming='CharacterEllipsis'/>" +
@@ -718,7 +683,7 @@ namespace BRStrap.UI
                 "               Background='#141518' BorderBrush='#24262B' BorderThickness='1'" +
                 "               FontFamily='Consolas' FontSize='11' Padding='5,2,5,2' Margin='2,0,8,0'" +
                 "               CaretBrush='#F2F3F5' SelectionBrush='#F2F3F5' SelectionTextBrush='#050506'" +
-                "               ToolTip='true / false / numero / texto'>" +
+                "               ToolTip='true / false / número / texto'>" +
                 "        <TextBox.Style>" +
                 "          <Style TargetType='TextBox'>" +
                 "            <Setter Property='Template'>" +
@@ -754,7 +719,7 @@ namespace BRStrap.UI
                 "                 FontSize='10.5' VerticalAlignment='Center'/>" +
                 "      <TextBlock Grid.Column='4' Text='—' Foreground='#6E727A'" +
                 "                 FontSize='10.5' VerticalAlignment='Center'/>" +
-                "      <TextBlock Grid.Column='5' Text='{Binding Origin}' Foreground='#8A8F98'" +
+                "      <TextBlock Grid.Column='5' Text='{Binding OriginLabel}' Foreground='#8A8F98'" +
                 "                 FontSize='10.5' VerticalAlignment='Center'/>" +
                 "    </Grid>" +
                 "  </Border>" +
@@ -785,7 +750,7 @@ namespace BRStrap.UI
             empty.Children.Add(title);
 
             _emptyHint = Palette.Label(
-                "Adiciona acima, cola um bloco, ou importa um JSON.",
+                "Adicione acima, cole um bloco ou importe um JSON.",
                 11, Palette.Muted, FontWeights.Normal);
             _emptyHint.HorizontalAlignment = HorizontalAlignment.Center;
             _emptyHint.Margin = new Thickness(0, 4, 0, 0);
@@ -822,11 +787,11 @@ namespace BRStrap.UI
         private void PasteFlags()
         {
             string text = string.Empty;
-            string label = "aguardando conteudo";
+            string label = "aguardando conteúdo";
             try
             {
                 if (Clipboard.ContainsText()) text = Clipboard.GetText();
-                if (text != null && text.Trim().Length > 0) label = "colado da area de transferencia";
+                if (text != null && text.Trim().Length > 0) label = "colado da área de transferência";
             }
             catch (Exception)
             {
@@ -859,7 +824,7 @@ namespace BRStrap.UI
             MemoryScanReport report = MemoryEngine.Scan(_state.Loaded);
             if (!report.Ok)
             {
-                string failure = "Nao foi possivel escanear os offsets.\n\n" + report.Error +
+                string failure = "Não foi possível escanear os offsets.\n\n" + report.Error +
                     "\n\nAbra o Roblox uma vez e tente de novo.";
                 _state.Log("WARN", "Escanear Offsets (Day-0): " + report.Error);
                 MessageBox.Show(failure, "Escanear Offsets (Day-0)",
@@ -879,7 +844,7 @@ namespace BRStrap.UI
                     message += "\n  " + report.MissingNames[i];
                 if (report.Missing > report.MissingNames.Count) message += "\n  ...";
 
-                message += "\n\nSe o cliente estava fechado, abra o Roblox para escanear a memoria " +
+                message += "\n\nSe o cliente estava fechado, abra o Roblox para escanear a memória " +
                            "do processo em vez do arquivo.";
             }
 
@@ -893,7 +858,7 @@ namespace BRStrap.UI
 
         private void Import()
         {
-            RunImport(string.Empty, "carregue um arquivo ou cole o conteudo");
+            RunImport(string.Empty, "carregue um arquivo ou cole o conteúdo");
         }
 
         // One window for both paths: paste and file land in the same preview.
@@ -952,17 +917,17 @@ namespace BRStrap.UI
             }
             catch (IOException ex)
             {
-                _state.Log("WARN", "nao gravou o arquivo: " + ex.Message);
+                _state.Log("WARN", "não gravou o arquivo: " + ex.Message);
                 return;
             }
             catch (UnauthorizedAccessException ex)
             {
-                _state.Log("WARN", "nao gravou o arquivo: " + ex.Message);
+                _state.Log("WARN", "não gravou o arquivo: " + ex.Message);
                 return;
             }
             catch (System.Security.SecurityException ex)
             {
-                _state.Log("WARN", "nao gravou o arquivo: " + ex.Message);
+                _state.Log("WARN", "não gravou o arquivo: " + ex.Message);
                 return;
             }
 
@@ -989,7 +954,7 @@ namespace BRStrap.UI
 
             if (selected.Count == 0)
             {
-                _state.Log("WARN", "seleciona uma flag na lista para remover");
+                _state.Log("WARN", "selecione uma flag na lista para remover");
                 return;
             }
 

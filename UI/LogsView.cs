@@ -16,6 +16,8 @@ namespace BRStrap.UI
 {
     internal sealed class LogsView : Grid
     {
+        private const string IconLogs = "M5 4 H19 V6 H5 Z M5 9 H19 V11 H5 Z M5 14 H19 V16 H5 Z M5 19 H14 V21 H5 Z";
+
         private readonly AppState _state;
         private readonly TextBox _search;
         private readonly ComboBox _level;
@@ -88,7 +90,7 @@ namespace BRStrap.UI
             ScrollViewer.SetHorizontalScrollBarVisibility(_list, ScrollBarVisibility.Disabled);
             ScrollViewer.SetVerticalScrollBarVisibility(_list, ScrollBarVisibility.Auto);
 
-            _empty = Palette.Label("nenhuma log ainda", 11.5, Palette.Muted, FontWeights.Normal);
+            _empty = Palette.Label("nenhum log ainda", 11.5, Palette.Muted, FontWeights.Normal);
             _empty.HorizontalAlignment = HorizontalAlignment.Center;
             _empty.VerticalAlignment = VerticalAlignment.Center;
             _empty.IsHitTestVisible = false;
@@ -323,12 +325,12 @@ namespace BRStrap.UI
 
             if (_rows.Count == 0)
             {
-                _empty.Text = "nenhuma log ainda";
+                _empty.Text = "nenhum log ainda";
                 _empty.Visibility = Visibility.Visible;
             }
             else if (visible == 0)
             {
-                _empty.Text = "nenhuma log corresponde ao filtro";
+                _empty.Text = "nenhum log corresponde ao filtro";
                 _empty.Visibility = Visibility.Visible;
             }
             else
@@ -362,39 +364,41 @@ namespace BRStrap.UI
 
         private UIElement BuildHeader()
         {
-            Grid header = new Grid();
-            header.Margin = new Thickness(0, 0, 0, 12);
-            header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-            StackPanel left = new StackPanel();
-            left.Children.Add(Palette.Label("Logs", 26, Palette.Text, FontWeights.Bold));
-            TextBlock sub = Palette.Label("todas as logs de injeção, memória e arquivos", 11.5,
-                Palette.Muted, FontWeights.Normal);
-            sub.Margin = new Thickness(0, 2, 0, 0);
-            left.Children.Add(sub);
-            header.Children.Add(left);
-
             StackPanel right = new StackPanel();
             right.Orientation = Orientation.Horizontal;
             right.VerticalAlignment = VerticalAlignment.Center;
-            _count.Margin = new Thickness(0, 0, 16, 0);
-            right.Children.Add(_count);
-            Border dot = Palette.Dot(Palette.Accent, 7);
-            dot.Margin = new Thickness(0, 0, 7, 0);
-            right.Children.Add(dot);
-            TextBlock live = Palette.Label("sincronizado ao vivo", 11.5, Palette.Text, FontWeights.Normal);
-            right.Children.Add(live);
-            Grid.SetColumn(right, 1);
-            header.Children.Add(right);
 
-            return header;
+            _count.Margin = new Thickness(0, 0, 12, 0);
+            right.Children.Add(_count);
+
+            Border pill = new Border();
+            pill.Background = new SolidColorBrush(Color.FromArgb(160, 5, 5, 6));
+            pill.BorderBrush = Palette.Line;
+            pill.BorderThickness = new Thickness(1);
+            pill.CornerRadius = new CornerRadius(20);
+            pill.Padding = new Thickness(11, 4, 13, 4);
+            pill.VerticalAlignment = VerticalAlignment.Center;
+
+            StackPanel line = new StackPanel();
+            line.Orientation = Orientation.Horizontal;
+            line.VerticalAlignment = VerticalAlignment.Center;
+
+            Border dot = Palette.Dot(Palette.Accent, 6);
+            dot.Margin = new Thickness(0, 0, 7, 0);
+            line.Children.Add(dot);
+            Palette.Pulse(dot, 0.35, 1.0);
+            line.Children.Add(Palette.Label("sincronizado ao vivo", 10.5,
+                Palette.Text, FontWeights.Normal));
+            pill.Child = line;
+            right.Children.Add(pill);
+
+            return Palette.Hero("Logs", "todas as logs de injeção, memória e arquivos",
+                IconLogs, right, 4);
         }
 
         private UIElement BuildFilters()
         {
             Grid bar = new Grid();
-            bar.Margin = new Thickness(0, 0, 0, 10);
             bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
             bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(132) });
@@ -423,7 +427,9 @@ namespace BRStrap.UI
             Grid.SetColumn(actions, 4);
             bar.Children.Add(actions);
 
-            return bar;
+            Border shell = Palette.SurfaceCard(bar, new Thickness(12, 9, 12, 9));
+            shell.Margin = new Thickness(0, 0, 0, 10);
+            return shell;
         }
 
         private UIElement BuildTableHeader()
@@ -546,7 +552,7 @@ namespace BRStrap.UI
         private void ClearAllLogs()
         {
             MessageBoxResult answer = MessageBox.Show(
-                "Limpar todas as logs?\n\nAs entradas desta sessão, o histórico carregado e " +
+                "Limpar todos os logs?\n\nAs entradas desta sessão, o histórico carregado e " +
                 "os arquivos de log serão apagados.",
                 "BRstrap", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (answer != MessageBoxResult.Yes) return;
@@ -562,10 +568,10 @@ namespace BRStrap.UI
             _lastLive = null;
             ApplyFilter();
 
-            _state.Log("OK", "logs limpas: " + entries + " entrada(s), " + files +
+            _state.Log("OK", "logs limpos: " + entries + " entrada(s), " + files +
                 " arquivo(s)");
             for (int i = 0; i < errors.Count; i++)
-                _state.Log("WARN", "log não apagada: " + errors[i]);
+                _state.Log("WARN", "log não apagado: " + errors[i]);
         }
 
         // Removes the daily files and the old single-file log. A file that
@@ -617,7 +623,7 @@ namespace BRStrap.UI
             }
             catch (Exception ex)
             {
-                _state.Log("WARN", "nao abriu a pasta de logs: " + ex.Message);
+                _state.Log("WARN", "não abriu a pasta de logs: " + ex.Message);
             }
         }
 
@@ -632,12 +638,16 @@ namespace BRStrap.UI
             string levelColour = light ? "#555555" : "#8A8F98";
             string textColour = light ? "#101010" : "#C7CACF";
             string repeatColour = light ? "#555555" : "#6E727A";
+            string hoverColour = light ? "#F2F2F2" : "#141518";
             string okColour = light ? "#1F5FBF" : "#4A8CFF";
             string warnColour = light ? "#8A6100" : "#E0B15C";
             string erroColour = light ? "#B33A3A" : "#E08585";
 
             string triggers =
                 "  <DataTemplate.Triggers>" +
+                "    <Trigger SourceName='row' Property='IsMouseOver' Value='True'>" +
+                "      <Setter TargetName='row' Property='Background' Value='" + hoverColour + "'/>" +
+                "    </Trigger>" +
                 "    <DataTrigger Binding='{Binding Level}' Value='OK'>" +
                 "      <Setter TargetName='lvl' Property='Foreground' Value='" + okColour + "'/>" +
                 "    </DataTrigger>" +
@@ -652,7 +662,8 @@ namespace BRStrap.UI
             string xaml =
                 "<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'" +
                 "              xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>" +
-                "  <Grid Margin='0,2'>" +
+                "  <Border x:Name='row' Background='Transparent' Padding='6,3' Margin='0,1'>" +
+                "    <Grid>" +
                 "    <Grid.ColumnDefinitions>" +
                 "      <ColumnDefinition Width='64'/>" +
                 "      <ColumnDefinition Width='58'/>" +
@@ -660,7 +671,7 @@ namespace BRStrap.UI
                 "      <ColumnDefinition Width='44'/>" +
                 "    </Grid.ColumnDefinitions>" +
                 "    <TextBlock Grid.Column='0' Text='{Binding Time}' Foreground='" + timeColour + "'" +
-                "               FontSize='11' VerticalAlignment='Top'/>" +
+                "               FontFamily='Consolas' FontSize='11' VerticalAlignment='Top'/>" +
                 "    <TextBlock x:Name='lvl' Grid.Column='1' Text='{Binding Level}'" +
                 "               Foreground='" + levelColour + "' FontSize='11'" +
                 "               FontWeight='Bold' VerticalAlignment='Top'/>" +
@@ -668,9 +679,10 @@ namespace BRStrap.UI
                 "               FontSize='12' TextWrapping='Wrap'" +
                 "               VerticalAlignment='Top'/>" +
                 "    <TextBlock Grid.Column='3' Text='{Binding RepeatLabel}' Foreground='" + repeatColour + "'" +
-                "               FontSize='10.5' HorizontalAlignment='Right'" +
+                "               FontFamily='Consolas' FontSize='10.5' HorizontalAlignment='Right'" +
                 "               Margin='0,0,4,0' VerticalAlignment='Top'/>" +
-                "  </Grid>" +
+                "    </Grid>" +
+                "  </Border>" +
                 triggers +
                 "</DataTemplate>";
 

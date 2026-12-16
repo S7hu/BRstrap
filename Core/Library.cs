@@ -254,7 +254,7 @@ namespace BRStrap.Core
                 }
                 catch (FormatException ex)
                 {
-                    errors.Add("JSON invalido: " + ex.Message);
+                    errors.Add("JSON inválido: " + ex.Message);
                 }
                 return list;
             }
@@ -355,7 +355,7 @@ namespace BRStrap.Core
             JObj item = node as JObj;
             if (item == null)
             {
-                errors.Add("item " + (index + 1) + " nao e objeto");
+                errors.Add("item " + (index + 1) + " não é objeto");
                 return;
             }
 
@@ -369,7 +369,7 @@ namespace BRStrap.Core
             object raw = First(item, "value", "val", "valor");
             if (raw is JObj || raw is List<object>)
             {
-                errors.Add("item " + (index + 1) + " com valor invalido");
+                errors.Add("item " + (index + 1) + " com valor inválido");
                 return;
             }
 

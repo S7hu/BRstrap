@@ -386,7 +386,7 @@ namespace BRStrap.Core
 
             string updated = Set(xml, prop, value);
             if (updated == xml && !has && errors != null)
-                errors.Add("GlobalBasicSettings: " + prop.XmlName + " nao encontrado");
+                errors.Add("GlobalBasicSettings: " + prop.XmlName + " não encontrado");
             return updated;
         }
 
@@ -424,7 +424,7 @@ namespace BRStrap.Core
                     if (!File.Exists(path))
                     {
                         if (force && errors != null)
-                            errors.Add("GlobalBasicSettings_13.xml nao encontrado");
+                            errors.Add("GlobalBasicSettings_13.xml não encontrado");
                         return false;
                     }
 

@@ -133,7 +133,7 @@ namespace BRStrap.Core
             catch (Exception ex)
             {
                 mem.Dispose();
-                throw new InvalidOperationException("nao consegui ler o modulo principal: " + ex.Message);
+                throw new InvalidOperationException("não consegui ler o módulo principal: " + ex.Message);
             }
         }
 
@@ -317,7 +317,7 @@ namespace BRStrap.Core
             PeSection data = _pe.Find(".data");
             PeSection rdata = _pe.Find(".rdata");
             if (data == null || rdata == null)
-                throw new InvalidOperationException("secoes .data/.rdata nao encontradas no executavel");
+                throw new InvalidOperationException("seções .data/.rdata não encontradas no executável");
             if (data.VirtualSize > int.MaxValue || rdata.VirtualSize > int.MaxValue)
                 throw new InvalidOperationException("secao grande demais para ler");
 
@@ -348,7 +348,7 @@ namespace BRStrap.Core
             PeSection data = _pe.Find(".data");
             PeSection rdata = _pe.Find(".rdata");
             if (data == null || rdata == null)
-                throw new InvalidOperationException("secoes .data/.rdata nao encontradas no executavel");
+                throw new InvalidOperationException("seções .data/.rdata não encontradas no executável");
 
             byte[] dataBytes = ReadRawSection(data);
             byte[] rdataBytes = ReadRawSection(rdata);
@@ -418,14 +418,14 @@ namespace BRStrap.Core
                 if (flag.Kind == MemKind.Text)
                 {
                     result.Status = "ignorado";
-                    result.Detail = "string nao suportada em memoria";
+                    result.Detail = "string não suportada em memória";
                     results.Add(result);
                     continue;
                 }
 
                 if (flag.Error != null)
                 {
-                    result.Status = "invalido";
+                    result.Status = "inválido";
                     result.Detail = flag.Error;
                     results.Add(result);
                     continue;
@@ -435,7 +435,7 @@ namespace BRStrap.Core
                 if (!resolved.TryGetValue(flag.Bare, out rva))
                 {
                     result.Status = "ausente";
-                    result.Detail = "flag nao existe neste build do cliente";
+                    result.Detail = "flag não existe neste build do cliente";
                     results.Add(result);
                     continue;
                 }
@@ -648,7 +648,7 @@ namespace BRStrap.Core
             if (!report.ClientRunning)
                 report.Error = report.Messages.Count > 0
                     ? report.Messages[0]
-                    : "nenhum cliente acessivel";
+                    : "nenhum cliente acessível";
 
             return report;
         }
@@ -662,21 +662,21 @@ namespace BRStrap.Core
 
             if (entry == null)
             {
-                error = "flag nao informada";
+                error = "flag não informada";
                 return false;
             }
 
             List<MemFlag> flags = Prepare(new FlagEntry[] { entry });
             if (flags.Count == 0)
             {
-                error = "flag invalida";
+                error = "flag inválida";
                 return false;
             }
 
             MemFlag flag = flags[0];
             if (flag.Kind == MemKind.Text)
             {
-                error = "string nao suportada em memoria";
+                error = "string não suportada em memória";
                 return false;
             }
             if (flag.Error != null)
@@ -709,7 +709,7 @@ namespace BRStrap.Core
                     long rva;
                     if (!resolved.TryGetValue(flag.Bare, out rva))
                     {
-                        error = "flag nao existe neste build do cliente";
+                        error = "flag não existe neste build do cliente";
                         return false;
                     }
 
@@ -767,7 +767,7 @@ namespace BRStrap.Core
 
                     cache.Save();
                     MarkScan(version, true);
-                    report.Source = "memoria (pid " + process.Id + ")";
+                    report.Source = "memória (pid " + process.Id + ")";
                     FinishScan(report, wanted, resolved);
                     report.Ok = true;
                     return report;
@@ -776,7 +776,7 @@ namespace BRStrap.Core
                 ClientInstall install = RobloxClient.Newest();
                 if (install == null)
                 {
-                    report.Error = "Roblox nao instalado";
+                    report.Error = "Roblox não instalado";
                     return report;
                 }
 
@@ -983,7 +983,7 @@ namespace BRStrap.Core
                     canonical = "false";
                     return true;
                 }
-                error = "valor booleano invalido: " + raw;
+                error = "valor booleano inválido: " + raw;
                 return false;
             }
 
@@ -993,7 +993,7 @@ namespace BRStrap.Core
                 if (!int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture,
                         out value))
                 {
-                    error = "valor int invalido: " + raw;
+                    error = "valor int inválido: " + raw;
                     return false;
                 }
                 canonical = value.ToString(CultureInfo.InvariantCulture);
@@ -1006,7 +1006,7 @@ namespace BRStrap.Core
                 if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture,
                         out value))
                 {
-                    error = "valor double invalido: " + raw;
+                    error = "valor double inválido: " + raw;
                     return false;
                 }
                 canonical = value.ToString("R", CultureInfo.InvariantCulture);

@@ -74,40 +74,9 @@ namespace BRStrap.UI
 
         private UIElement BuildHeader()
         {
-            Grid header = new Grid();
-            header.Margin = new Thickness(0, 0, 0, 14);
-            header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-            StackPanel left = new StackPanel();
-            left.Children.Add(Palette.Label("SUPORTE", 26, Palette.Text, FontWeights.Bold));
-
-            TextBlock sub = Palette.Label(
+            return Palette.Hero("SUPORTE",
                 "meu Discord e os servidores da comunidade em um só lugar",
-                11.5, Palette.Muted, FontWeights.Normal);
-            sub.Margin = new Thickness(0, 1, 0, 0);
-            left.Children.Add(sub);
-            header.Children.Add(left);
-
-            Border badge = new Border();
-            badge.Background = Palette.AccentDim;
-            badge.BorderBrush = Palette.Accent;
-            badge.BorderThickness = new Thickness(1);
-            badge.CornerRadius = new CornerRadius(20);
-            badge.Padding = new Thickness(11, 5, 13, 5);
-            badge.VerticalAlignment = VerticalAlignment.Center;
-
-            StackPanel badgeLine = new StackPanel();
-            badgeLine.Orientation = Orientation.Horizontal;
-            Border dot = Palette.Dot(Palette.Accent, 6);
-            dot.Margin = new Thickness(0, 0, 7, 0);
-            badgeLine.Children.Add(dot);
-            badgeLine.Children.Add(Palette.Label("DISCORD", 9.5, Palette.Text, FontWeights.SemiBold));
-            badge.Child = badgeLine;
-
-            Grid.SetColumn(badge, 1);
-            header.Children.Add(badge);
-            return header;
+                IconChat, Palette.Pill("DISCORD", Palette.Accent, false), 6);
         }
 
         // ---------- profile ----------
@@ -115,9 +84,9 @@ namespace BRStrap.UI
         private UIElement ProfileCard()
         {
             StackPanel body = new StackPanel();
-            body.Children.Add(CardTitle(IconChat, "MEU DISCORD", "fale comigo no direct"));
+            body.Children.Add(Palette.CardHead(IconChat, "MEU DISCORD", "fale comigo no direct", null));
 
-            TextBlock name = Palette.Label("S7hu", 30, Palette.Accent, FontWeights.Bold);
+            TextBlock name = Palette.Label("S7HU", 30, Palette.Accent, FontWeights.Bold);
             name.FontFamily = Palette.Display;
             name.Margin = new Thickness(0, 10, 0, 0);
             body.Children.Add(name);
@@ -154,7 +123,9 @@ namespace BRStrap.UI
             buttons.Children.Add(copy);
 
             body.Children.Add(buttons);
-            return Palette.Card(body, new Thickness(16, 14, 16, 14));
+
+            Border card = Palette.SurfaceCard(body);
+            return Palette.WithShine(card, 0, 3);
         }
 
         // ---------- servers ----------
@@ -162,8 +133,8 @@ namespace BRStrap.UI
         private UIElement ServersCard()
         {
             StackPanel body = new StackPanel();
-            body.Children.Add(CardTitle(IconServer, "SERVIDORES",
-                "entre na comunidade e abra um ticket"));
+            body.Children.Add(Palette.CardHead(IconServer, "SERVIDORES",
+                "entre na comunidade e abra um ticket", null));
 
             body.Children.Add(ServerRow("BR Rankings | BLR", "discord.gg/blrbr", ServerOne,
                 AppIcon.ServerBlr(), Colors.White));
@@ -174,7 +145,8 @@ namespace BRStrap.UI
             body.Children.Add(ServerRow("SR Rankings | BLR", "discord.gg/9DqaXz3vpQ", ServerThree,
                 AppIcon.ServerSr(), Color.FromRgb(0x5F, 0xD0, 0xE8)));
 
-            return Palette.Card(body, new Thickness(16, 14, 16, 14));
+            Border card = Palette.SurfaceCard(body);
+            return Palette.WithShine(card, 1, 3);
         }
 
         private UIElement ServerRow(string name, string code, string url,
@@ -336,8 +308,8 @@ namespace BRStrap.UI
         private UIElement HelpCard()
         {
             StackPanel body = new StackPanel();
-            body.Children.Add(CardTitle(IconChat, "COMO PEDIR AJUDA",
-                "quanto mais detalhe, mais rápido o suporte"));
+            body.Children.Add(Palette.CardHead(IconChat, "COMO PEDIR AJUDA",
+                "quanto mais detalhe, mais rápido o suporte", null));
 
             body.Children.Add(Step("1", "Entre em um dos servidores ou abra meu perfil no Discord."));
             body.Children.Add(Step("2", "Abra um ticket ou mande uma mensagem no direct."));
@@ -350,9 +322,9 @@ namespace BRStrap.UI
             note.Margin = new Thickness(0, 12, 0, 0);
             body.Children.Add(note);
 
-            Border card = Palette.Card(body, new Thickness(16, 14, 16, 14));
+            Border card = Palette.SurfaceCard(body);
             card.Margin = new Thickness(0, 10, 0, 0);
-            return card;
+            return Palette.WithShine(card, 2, 3);
         }
 
         private static UIElement Step(string number, string text)
@@ -384,32 +356,6 @@ namespace BRStrap.UI
             return row;
         }
 
-        // ---------- shared card heading ----------
-
-        private static UIElement CardTitle(string icon, string title, string hint)
-        {
-            Grid head = new Grid();
-            head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-            StackPanel left = new StackPanel();
-            left.Orientation = Orientation.Horizontal;
-            left.Children.Add(Palette.Icon(icon, 14, Palette.Accent));
-
-            TextBlock titleText = Palette.Label(title, 10.5, Palette.Accent, FontWeights.SemiBold);
-            titleText.Margin = new Thickness(8, 0, 0, 0);
-            left.Children.Add(titleText);
-            head.Children.Add(left);
-
-            TextBlock hintText = Palette.Label(hint, 9.5, Palette.Muted, FontWeights.Normal);
-            hintText.HorizontalAlignment = HorizontalAlignment.Right;
-            hintText.VerticalAlignment = VerticalAlignment.Center;
-            Grid.SetColumn(hintText, 1);
-            head.Children.Add(hintText);
-
-            return head;
-        }
-
         // ---------- actions ----------
 
         private void Open(string url)
@@ -421,7 +367,7 @@ namespace BRStrap.UI
             }
             catch (Exception ex)
             {
-                _state.Log("WARN", "suporte: nao abriu o link: " + ex.Message);
+                _state.Log("WARN", "suporte: não abriu o link: " + ex.Message);
             }
         }
 
@@ -434,7 +380,7 @@ namespace BRStrap.UI
             }
             catch (Exception ex)
             {
-                _state.Log("WARN", "suporte: nao copiei " + label + ": " + ex.Message);
+                _state.Log("WARN", "suporte: não copiei " + label + ": " + ex.Message);
             }
         }
     }

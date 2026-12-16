@@ -71,6 +71,7 @@ namespace BRStrap.UI
         private readonly TextBlock[] _navLabels;
         private DispatcherTimer _timer;
         private int _page;
+        private int _shownPage = -1;
         private bool _closing;
         private bool _loading;
         private int _cleanupDone;
@@ -1504,6 +1505,24 @@ namespace BRStrap.UI
             if (page == 5) _settings.Refresh();
             if (page == 7) _update.Refresh();
             if (page == 8) _assistant.Refresh();
+
+            // Fade and slide the freshly opened page. The first paint (before
+            // the window is loaded) is left alone so startup stays instant.
+            if (_shownPage == page) return;
+            _shownPage = page;
+            if (!IsLoaded) return;
+
+            FrameworkElement active = null;
+            if (page == 0) active = _dashboard;
+            else if (page == 1) active = _flags;
+            else if (page == 2) active = _presets;
+            else if (page == 3) active = _customization;
+            else if (page == 4) active = _logs;
+            else if (page == 5) active = _settings;
+            else if (page == 6) active = _support;
+            else if (page == 7) active = _update;
+            else active = _assistant;
+            Palette.PlayEntrance(active, 10, 210);
         }
 
         private void ApplyNavSelection()

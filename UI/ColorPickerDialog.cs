@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Effects;
 using System.Windows.Shapes;
 
 namespace BRStrap.UI
@@ -184,6 +185,14 @@ namespace BRStrap.UI
             _svMarker.Stroke = Brushes.White;
             _svMarker.StrokeThickness = 2;
             _svMarker.IsHitTestVisible = false;
+
+            // A dark halo keeps the white ring readable over pale colours.
+            DropShadowEffect halo = new DropShadowEffect();
+            halo.Color = Colors.Black;
+            halo.BlurRadius = 3;
+            halo.ShadowDepth = 0;
+            halo.Opacity = 0.85;
+            _svMarker.Effect = halo;
             _sv.Children.Add(_svMarker);
 
             _sv.MouseLeftButtonDown += delegate (object sender, MouseButtonEventArgs e)

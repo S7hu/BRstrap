@@ -216,7 +216,7 @@ namespace BRStrap.Core
             ClientInstall install = Newest();
             if (install == null)
             {
-                error = "nenhuma instalacao do Roblox encontrada";
+                error = "nenhuma instalação do Roblox encontrada";
                 return 0;
             }
 
@@ -229,7 +229,7 @@ namespace BRStrap.Core
                 Process process = Process.Start(info);
                 if (process == null)
                 {
-                    error = "o processo nao subiu";
+                    error = "o processo não subiu";
                     return 0;
                 }
 

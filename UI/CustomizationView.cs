@@ -29,6 +29,12 @@ namespace BRStrap.UI
             "M17.5 12.5 C16.7 12.5 16 11.8 16 11 C16 10.2 16.7 9.5 17.5 9.5 " +
             "C18.3 9.5 19 10.2 19 11 C19 11.8 18.3 12.5 17.5 12.5 Z";
 
+        private const string IconGlass =
+            "M12 3 L20 8 V16 L12 21 L4 16 V8 Z M12 5.7 L6 9.3 V14.7 L12 18.3 L18 14.7 V9.3 Z";
+        private const string IconWindow = "M3 5 H21 V19 H3 Z M3 9 H21";
+        private const string IconImage =
+            "M3 4 H21 V20 H3 Z M5 18 L9.5 12 L13 16 L16 13 L19 18 Z M8 9.5 A2 2 0 1 1 8 9.4 Z";
+
         private static readonly string[] AccentPresets =
         {
             "#2F72E8", "#1FA7C9", "#2FA866", "#7C5CFF",
@@ -193,15 +199,10 @@ namespace BRStrap.UI
 
         private UIElement BuildHeader()
         {
-            StackPanel head = new StackPanel();
-            head.Margin = new Thickness(0, 0, 0, 14);
-            head.Children.Add(Palette.Label("CUSTOMIZAÇÃO", 26, Palette.Text, FontWeights.Bold));
-
-            TextBlock sub = Palette.Label("cores, efeito vidro, formato da janela e fundo do BRstrap",
-                11.5, Palette.Muted, FontWeights.Normal);
-            sub.Margin = new Thickness(0, 1, 0, 0);
-            head.Children.Add(sub);
-            return head;
+            Border pill = Palette.Pill("personalização ao vivo", Palette.Accent, true);
+            return Palette.Hero("CUSTOMIZAÇÃO",
+                "cores, efeito vidro, formato da janela e fundo do BRstrap",
+                IconPalette, pill, 3);
         }
 
         // ---------- colours ----------
@@ -210,27 +211,8 @@ namespace BRStrap.UI
         {
             StackPanel body = new StackPanel();
 
-            Grid head = new Grid();
-            head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-            StackPanel title = new StackPanel();
-            title.Orientation = Orientation.Horizontal;
-            title.Children.Add(Palette.Icon(IconPalette, 14, Palette.Accent));
-
-            TextBlock titleText = Palette.Label("COR DOS BOTÕES", 10.5, Palette.Accent,
-                FontWeights.SemiBold);
-            titleText.Margin = new Thickness(8, 0, 0, 0);
-            title.Children.Add(titleText);
-            head.Children.Add(title);
-
-            TextBlock hint = Palette.Label("muda na hora · salvo automaticamente", 9.5,
-                Palette.Muted, FontWeights.Normal);
-            hint.HorizontalAlignment = HorizontalAlignment.Right;
-            hint.VerticalAlignment = VerticalAlignment.Center;
-            Grid.SetColumn(hint, 1);
-            head.Children.Add(hint);
-            body.Children.Add(head);
+            body.Children.Add(Palette.CardHead(IconPalette, "COR DOS BOTÕES",
+                "muda na hora · salvo automaticamente", null));
 
             body.Children.Add(ColorSection("COR DE DESTAQUE",
                 "botões principais, navegação ativa, toggles e detalhes.",
@@ -272,9 +254,9 @@ namespace BRStrap.UI
             preview.Child = previewBody;
             body.Children.Add(preview);
 
-            Border card = Palette.Card(body);
+            Border card = Palette.SurfaceCard(body);
             card.Margin = new Thickness(0, 0, 0, 10);
-            return card;
+            return Palette.WithShine(card, 0, 4);
         }
 
         // ---------- glass ----------
@@ -283,24 +265,11 @@ namespace BRStrap.UI
         {
             StackPanel body = new StackPanel();
 
-            StackPanel title = new StackPanel();
-            title.Orientation = Orientation.Horizontal;
-            title.Children.Add(Palette.Icon(
-                "M12 3 L20 8 V16 L12 21 L4 16 V8 Z M12 5.7 L6 9.3 V14.7 L12 18.3 L18 14.7 V9.3 Z",
-                14, Palette.Accent));
-
-            TextBlock titleText = Palette.Label("EFEITO VIDRO", 10.5, Palette.Accent,
-                FontWeights.SemiBold);
-            titleText.Margin = new Thickness(8, 0, 0, 0);
-            title.Children.Add(titleText);
-            body.Children.Add(title);
-
             TextBlock desc = Palette.Label(
                 "deixa o app aberto atrás do Strap aparecer através da janela, com desfoque.",
                 10, Palette.Muted, FontWeights.Normal);
-            desc.Margin = new Thickness(0, 4, 0, 0);
             desc.TextWrapping = TextWrapping.Wrap;
-            body.Children.Add(desc);
+            body.Children.Add(Palette.CardHead(IconGlass, "EFEITO VIDRO", desc, null));
 
             Grid row = new Grid();
             row.Margin = new Thickness(0, 12, 0, 0);
@@ -328,9 +297,9 @@ namespace BRStrap.UI
             note.TextWrapping = TextWrapping.Wrap;
             body.Children.Add(note);
 
-            Border card = Palette.Card(body);
+            Border card = Palette.SurfaceCard(body);
             card.Margin = new Thickness(0, 0, 0, 10);
-            return card;
+            return Palette.WithShine(card, 1, 4);
         }
 
         private void ApplyGlass()
@@ -359,22 +328,11 @@ namespace BRStrap.UI
         {
             StackPanel body = new StackPanel();
 
-            StackPanel title = new StackPanel();
-            title.Orientation = Orientation.Horizontal;
-            title.Children.Add(Palette.Icon("M3 5 H21 V19 H3 Z M3 9 H21", 14, Palette.Accent));
-
-            TextBlock titleText = Palette.Label("FORMATO DA JANELA", 10.5, Palette.Accent,
-                FontWeights.SemiBold);
-            titleText.Margin = new Thickness(8, 0, 0, 0);
-            title.Children.Add(titleText);
-            body.Children.Add(title);
-
             TextBlock desc = Palette.Label(
                 "escolha a janela larga, com a navegação no topo, ou a alta, com a navegação na lateral.",
                 10, Palette.Muted, FontWeights.Normal);
-            desc.Margin = new Thickness(0, 4, 0, 0);
             desc.TextWrapping = TextWrapping.Wrap;
-            body.Children.Add(desc);
+            body.Children.Add(Palette.CardHead(IconWindow, "FORMATO DA JANELA", desc, null));
 
             StackPanel buttons = new StackPanel();
             buttons.Orientation = Orientation.Horizontal;
@@ -390,9 +348,9 @@ namespace BRStrap.UI
             note.TextWrapping = TextWrapping.Wrap;
             body.Children.Add(note);
 
-            Border card = Palette.Card(body);
+            Border card = Palette.SurfaceCard(body);
             card.Margin = new Thickness(0, 0, 0, 10);
-            return card;
+            return Palette.WithShine(card, 2, 4);
         }
 
         private void SetLayout(string layout)
@@ -460,6 +418,7 @@ namespace BRStrap.UI
                     if (accent) ApplyAccent(hex);
                     else ApplySecondary(hex);
                 };
+                Palette.AttachScaleHover(chip, 1.12);
 
                 swatches.Children.Add(chip);
                 chips.Add(chip);
@@ -629,36 +588,16 @@ namespace BRStrap.UI
         {
             StackPanel body = new StackPanel();
 
-            Grid head = new Grid();
-            head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-            StackPanel title = new StackPanel();
-            title.Orientation = Orientation.Horizontal;
-            title.Children.Add(Palette.Icon(
-                "M3 4 H21 V20 H3 Z M5 18 L9.5 12 L13 16 L16 13 L19 18 Z M8 9.5 A2 2 0 1 1 8 9.4 Z",
-                14, Palette.Accent));
-
-            TextBlock titleText = Palette.Label("FUNDO DO STRAP", 10.5, Palette.Accent,
-                FontWeights.SemiBold);
-            titleText.Margin = new Thickness(8, 0, 0, 0);
-            title.Children.Add(titleText);
-            head.Children.Add(title);
-
-            TextBlock hint = Palette.Label("png, jpg, bmp ou gif animado", 9.5, Palette.Muted,
-                FontWeights.Normal);
-            hint.HorizontalAlignment = HorizontalAlignment.Right;
-            hint.VerticalAlignment = VerticalAlignment.Center;
-            Grid.SetColumn(hint, 1);
-            head.Children.Add(hint);
-            body.Children.Add(head);
-
             TextBlock desc = Palette.Label(
                 "a imagem ou o GIF aparece atrás dos cards do Strap. GIFs são ajustados na importação para tocar sem falhas.",
                 10, Palette.Muted, FontWeights.Normal);
-            desc.Margin = new Thickness(0, 4, 0, 0);
             desc.TextWrapping = TextWrapping.Wrap;
-            body.Children.Add(desc);
+
+            TextBlock hint = Palette.Label("PNG, JPG, BMP ou GIF animado", 9.5, Palette.Muted,
+                FontWeights.Normal);
+            hint.HorizontalAlignment = HorizontalAlignment.Right;
+            hint.VerticalAlignment = VerticalAlignment.Center;
+            body.Children.Add(Palette.CardHead(IconImage, "FUNDO DO STRAP", desc, hint));
 
             Border frame = new Border();
             frame.Height = 150;
@@ -722,9 +661,9 @@ namespace BRStrap.UI
             dimHint.Margin = new Thickness(0, 6, 0, 0);
             body.Children.Add(dimHint);
 
-            Border card = Palette.Card(body);
+            Border card = Palette.SurfaceCard(body);
             card.Margin = new Thickness(0, 0, 0, 10);
-            return card;
+            return Palette.WithShine(card, 3, 4);
         }
 
         private void ChooseImage()
