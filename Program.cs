@@ -1054,7 +1054,7 @@ namespace BRStrap
 
                 string settingsPath = Path.Combine(tempDir, "settings.json");
                 File.WriteAllText(settingsPath,
-                    "{\"optimize\":false,\"textureQuality\":2,\"textureNoGrass\":true,\"textureGraySky\":true}");
+                    "{\"optimize\":true,\"textureQuality\":2,\"textureNoGrass\":true,\"textureGraySky\":true}");
                 Settings legacySettings = Settings.Load(settingsPath);
                 legacySettings.Save(settingsPath);
                 string legacySaved = File.ReadAllText(settingsPath);
@@ -1158,10 +1158,10 @@ namespace BRStrap
                   texAnswer.IndexOf("cor do terreno", StringComparison.Ordinal) >= 0,
                 "ia: informa que a aba Texturas foi removida");
             string upscaleAnswer = assistant.AnswerLocal("upscale aumenta o fps?");
-            check(upscaleAnswer.IndexOf("Upscale", StringComparison.Ordinal) >= 0 &&
-                  upscaleAnswer.IndexOf("allowlist", StringComparison.Ordinal) >= 0 &&
-                  upscaleAnswer.IndexOf("DFFlagDebugPauseVoxelizer", StringComparison.Ordinal) >= 0,
-                "ia: explica o Modo Desempenho e a falta de flag de upscale");
+            check(upscaleAnswer.IndexOf("indisponível por enquanto", StringComparison.Ordinal) >= 0 &&
+                  upscaleAnswer.IndexOf("Upscale", StringComparison.Ordinal) >= 0 &&
+                  upscaleAnswer.IndexOf("allowlist", StringComparison.Ordinal) >= 0,
+                "ia: informa que o Modo Desempenho está indisponível e não há flag de upscale");
             // Regression: applying a colour after every page template has been
             // sealed used to freeze shared brushes and crash with
             // InvalidOperationException. Build the real window, visit every

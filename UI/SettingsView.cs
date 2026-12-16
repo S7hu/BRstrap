@@ -151,7 +151,6 @@ namespace BRStrap.UI
             _paths = new StackPanel();
             stack.Children.Add(VersionCard());
             stack.Children.Add(ApplyCard());
-            stack.Children.Add(OptimizationCard());
             stack.Children.Add(DiscordCard());
             stack.Children.Add(Section(IconFolder, "ONDE GRAVA",
                 "merge em cada ClientAppSettings; o arquivo antigo vai para o backup", _paths));
@@ -1362,68 +1361,6 @@ namespace BRStrap.UI
             body.Children.Add(row);
             return Section(IconSliders, "APLICAÇÃO",
                 "controle o que entra no Roblox e no ClientAppSettings", body);
-        }
-
-        // One toggle that applies the fixed performance set from Optimizer:
-        // minimal quality/textures, simpler meshes, no grass and a flat sky,
-        // plus the lowest quality levels in GlobalBasicSettings. The card shows
-        // the option name, a short summary and the allowlist limitation for
-        // terrain textures.
-        private UIElement OptimizationCard()
-        {
-            StackPanel body = new StackPanel();
-
-            Grid row = new Grid();
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-            StackPanel text = new StackPanel();
-            text.Children.Add(Palette.Label("Modo Desempenho", 12,
-                Palette.Text, FontWeights.SemiBold));
-
-            TextBlock hint = Palette.Label(
-                "conjunto fixo: qualidade e texturas no mínimo, sem grama, malhas simplificadas, voxelizer pausado e céu cinza",
-                10.5, Palette.Muted, FontWeights.Normal);
-            hint.Margin = new Thickness(0, 3, 14, 0);
-            hint.TextWrapping = TextWrapping.Wrap;
-            text.Children.Add(hint);
-            row.Children.Add(text);
-
-            ToggleSwitch toggle = new ToggleSwitch(_state.Settings.Optimize);
-            toggle.HorizontalAlignment = HorizontalAlignment.Right;
-            toggle.VerticalAlignment = VerticalAlignment.Center;
-            toggle.Changed += delegate
-            {
-                _state.SetOptimize(toggle.IsOn);
-                if (toggle.IsOn)
-                    _state.Log("OK", "Modo Desempenho ATIVADO: " + Optimizer.KeyCount +
-                        " flags de desempenho + qualidade/texturas no mínimo");
-            };
-            Grid.SetColumn(toggle, 1);
-            row.Children.Add(toggle);
-
-            body.Children.Add(row);
-
-            TextBlock note = Palette.Label(
-                "o chão fica com a textura no mínimo (liso) e a grama some; as flags de " +
-                "terreno que removem 100% da textura saíram da allowlist oficial do Roblox " +
-                "e são ignoradas pelo cliente atual",
-                10, Palette.Muted, FontWeights.Normal);
-            note.Margin = new Thickness(0, 8, 0, 0);
-            note.TextWrapping = TextWrapping.Wrap;
-            body.Children.Add(note);
-
-            TextBlock upscaleNote = Palette.Label(
-                "upscale (FSR/DLSS/resolução interna) não tem flag na allowlist oficial do Roblox Player; " +
-                "o BRstrap não injeta flags bloqueadas para simular isso. O modo ganha FPS com as flags " +
-                "permitidas; para upscale real, use uma ferramenta externa (Lossless Scaling, Magpie) ou " +
-                "o upscaler do driver/monitor.",
-                10, Palette.Muted, FontWeights.Normal);
-            upscaleNote.Margin = new Thickness(0, 6, 0, 0);
-            upscaleNote.TextWrapping = TextWrapping.Wrap;
-            body.Children.Add(upscaleNote);
-
-            return Section(IconBolt, "OTIMIZAÇÃO", string.Empty, body);
         }
 
         private UIElement DiscordCard()

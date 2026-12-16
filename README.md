@@ -204,12 +204,15 @@ acima vence.
 ## Modo desempenho
 
 A antiga aba **Texturas** foi removida; as opções separadas de textura, grama e
-ceu não existem mais. O **Modo Desempenho** continua disponível em
-**Configurações**, vem desligado por padrão e reúne as flags de render abaixo.
+ceu não existem mais.
 
-Em **Configurações**, o toggle **Modo Desempenho** aplica um conjunto fixo de
-flags de render voltado a desempenho (os mesmos nomes entram no
-`ClientAppSettings`, na memória e no Modo Rankeada) e baixa a qualidade no
+O **Modo Desempenho** está **inacessível por enquanto**: o toggle e a descrição
+foram removidos de **Configurações** e o valor `optimize` salvo em
+`settings.json` é ignorado ao carregar. O código do conjunto fixo fica reservado
+para uma configuração futura; as flags manuais na aba FastFlags continuam
+funcionando. Quando for reativado, o conjunto aplica as flags abaixo (os mesmos
+nomes entram no `ClientAppSettings`, na memória e no Modo Rankeada) e baixa a
+qualidade no
 `GlobalBasicSettings_13.xml` para o mínimo e para o modo Performance
 (`GraphicsQualityLevel=1`, `SavedQualityLevel=1`, `GraphicsOptimizationMode=0`;
 os valores originais ficam no backup e voltam ao desligar ou ao fechar o app):

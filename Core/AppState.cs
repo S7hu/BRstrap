@@ -652,26 +652,6 @@ namespace BRStrap.Core
             return changed;
         }
 
-        // Applies or removes the "modo desempenho" set. Turning it off must
-        // rewrite the files even when nothing is left in the payload,
-        // otherwise the old keys would stay in ClientAppSettings forever.
-        public ApplyResult SetOptimize(bool on)
-        {
-            Settings.Optimize = on;
-            Settings.Save();
-
-            if (on) return Apply(true);
-
-            // Rewrite the full active set, not an empty payload: an empty
-            // payload becomes _lastPayload, and the watchdog would later run
-            // ReleaseUnused against it and drop every other flag.
-            ApplyResult result = ClientSettings.Apply(Payload(), true);
-            SyncGlobalCap(true, true);
-            Log("INFO", "Modo Desempenho desligado: flags removidas do ClientAppSettings" +
-                " (na memória valem até o Roblox reiniciar)");
-            return result;
-        }
-
         public ApplyResult Apply(bool quiet)
         {
             SyncGlobalCap(true, true);

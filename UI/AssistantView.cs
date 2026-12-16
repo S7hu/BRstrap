@@ -296,7 +296,6 @@ namespace BRStrap.UI
             AddQuick(prompts, "Diagnóstico completo");
             AddQuick(prompts, "Flags não aplicam");
             AddQuick(prompts, "Framecap não mudou");
-            AddQuick(prompts, "Modo Desempenho");
             AddQuick(prompts, "Avisos do log");
             Grid.SetRow(prompts, 2);
             root.Children.Add(prompts);

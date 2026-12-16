@@ -677,48 +677,14 @@ namespace BRStrap.Core
         private string OptimizeAnswer(AssistantSnapshot s)
         {
             StringBuilder sb = new StringBuilder();
-            sb.AppendLine("Modo Desempenho (Configurações)");
+            sb.AppendLine("Modo Desempenho");
             sb.AppendLine();
-            sb.AppendLine("Agora: " + (s.Optimize ? "ligado" : "desligado") +
-                " · framecap " + (s.FrameCap > 0 ? s.FrameCap.ToString(CultureInfo.InvariantCulture) : "desligado") +
-                " · Roblox " + (s.RobloxRunning > 0 ? "rodando" : "fechado") + ".");
-            sb.AppendLine();
-            sb.AppendLine("O Modo Desempenho aplica um conjunto fixo de flags de render (todas na allowlist oficial) " +
-                "e baixa a qualidade no GlobalBasicSettings_13.xml para o mínimo e para o modo Performance " +
-                "(GraphicsQualityLevel=1, SavedQualityLevel=1, GraphicsOptimizationMode=0). Os valores originais " +
-                "ficam no backup e voltam ao desligar ou ao fechar o BRstrap:");
-            sb.AppendLine("• DFIntDebugFRMQualityLevelOverride = 1 (qualidade mínima; também limita a distância de renderização)");
-            sb.AppendLine("• DFIntCSGLevelOfDetailSwitchingDistance = 100");
-            sb.AppendLine("• DFIntCSGLevelOfDetailSwitchingDistanceL12 = 75");
-            sb.AppendLine("• DFIntCSGLevelOfDetailSwitchingDistanceL23 = 100");
-            sb.AppendLine("• DFIntCSGLevelOfDetailSwitchingDistanceL34 = 150");
-            sb.AppendLine("• DFFlagTextureQualityOverrideEnabled = true");
-            sb.AppendLine("• DFIntTextureQualityOverride = 0 (textura no mínimo; o chão fica liso)");
-            sb.AppendLine("• FIntDebugForceMSAASamples = 1 (sem MSAA)");
-            sb.AppendLine("• FIntFRMMinGrassDistance = 0 e FIntFRMMaxGrassDistance = 0 (sem grama)");
-            sb.AppendLine("• FIntGrassMovementReducedMotionFactor = 0 (grama sem balanço)");
-            sb.AppendLine("• FFlagDebugSkyGray = true (céu cinza plano)");
-            sb.AppendLine("• DFFlagDebugPauseVoxelizer = true (pausa a atualização do voxelizer de iluminação)");
-            sb.AppendLine();
-            sb.AppendLine("Chão 100% sem textura: as flags de textura do terreno/chão (FIntTerrainArraySliceSize e " +
-                "FStringTerrainMaterialTable*/FStringPartTexturePackTable*) saíram da allowlist oficial do Roblox " +
-                "em set/2025 e o cliente atual ignora; o BRstrap não usa injeção para contornar isso. O modo deixa " +
-                "a textura no mínimo e remove a grama, que é o mais perto possível dentro da allowlist.");
-            sb.AppendLine("Upscale (FSR/DLSS/NIS/resolução interna): não existe flag de resolução ou upscale na " +
-                "allowlist oficial do Roblox Player; DFIntDebugDynamicRenderKiloPixels saiu da allowlist e é " +
-                "ignorado pelo cliente atual. O BRstrap não injeta flags bloqueadas para simular upscale; para " +
-                "isso é preciso usar uma ferramenta externa (como Lossless Scaling ou Magpie) ou o upscaler do " +
-                "driver/monitor. O Modo Desempenho ganha FPS só com o que a allowlist permite.");
-            sb.AppendLine("Enquanto o modo está ligado, ele tem prioridade sobre flags suas com o mesmo nome " +
-                "(inclusive outro prefixo/caixa). Desligar remove essas flags do ClientAppSettings e devolve " +
-                "seus valores manuais; os valores em memória saem no próximo reinício do Roblox.");
-            if (s.RobloxRunning > 0)
-                sb.Append("Reinicie o Roblox para a mudança de qualidade e o que está em memória valerem.");
-            else if (!s.Optimize)
-                sb.Append("Para ligar, use o toggle Modo Desempenho em Configurações e abra o Roblox depois.");
-            sb.AppendLine();
-            sb.AppendLine();
-            sb.Append("A antiga aba Texturas foi removida; textura, grama e céu agora só mudam por flags manuais ou pelo Modo Desempenho.");
+            sb.AppendLine("O Modo Desempenho está indisponível por enquanto: o toggle e a descrição foram " +
+                "removidos de Configurações e o valor salvo é ignorado.");
+            sb.AppendLine("As flags manuais continuam funcionando na aba FastFlags, e o framecap continua em Início.");
+            sb.AppendLine("Upscale (FSR/DLSS/NIS/resolução interna) não tem flag na allowlist oficial do Roblox " +
+                "Player; o BRstrap não injeta flags bloqueadas para simular isso. Para FPS, ajuste flags " +
+                "allowlistadas manualmente na aba FastFlags e teste uma por vez.");
             return sb.ToString();
         }
 
@@ -729,11 +695,9 @@ namespace BRStrap.Core
             sb.AppendLine();
             sb.AppendLine("A aba Texturas foi removida do BRstrap. Qualidade de textura, sem grama e céu cinza " +
                 "não têm mais controles separados.");
-            sb.AppendLine("O Modo Desempenho em Configurações continua disponível (desligado por padrão) e aplica " +
-                "textura mínima, sem grama, céu cinza e as demais flags allowlistadas.");
-            sb.AppendLine("Para ajustar uma flag isolada, use a aba FastFlags. Chão 100% sem textura continua " +
-                "indisponível: as flags de terreno/textura saíram da allowlist oficial e o BRstrap não usa " +
-                "injeção para forçá-las.");
+            sb.AppendLine("O Modo Desempenho está indisponível por enquanto. Para ajustar uma flag isolada, use a " +
+                "aba FastFlags. Chão 100% sem textura continua indisponível: as flags de terreno/textura " +
+                "saíram da allowlist oficial e o BRstrap não usa injeção para forçá-las.");
             sb.AppendLine("Também não existe flag allowlistada para mudar a cor do terreno: para deixar o chão " +
                 "mais verde, use Terrain.MaterialColors, MaterialVariant ou ColorCorrection no seu jogo " +
                 "(Studio), ou aumente a saturação no driver de vídeo (afeta a tela toda).");
@@ -1064,7 +1028,7 @@ namespace BRStrap.Core
             sb.AppendLine("• FastFlags: adicionar/editar/importar flags, aplicar no Roblox, salvar o conjunto.");
             sb.AppendLine("• Presets: conjuntos nomeados; com o modo presets, só o que está em preset é aplicado.");
             sb.AppendLine("• Início: status, atalhos, auto-reapply, framerate cap, console de logs.");
-            sb.AppendLine("• Configurações: versão do Roblox/offsets, modo presets, Modo Desempenho, Discord, onde grava, backups, catálogo.");
+            sb.AppendLine("• Configurações: versão do Roblox/offsets, modo presets, Discord, onde grava, backups, catálogo.");
             sb.AppendLine("• Logs: eventos da sessão e arquivos diários; WARN indica problemas.");
             sb.AppendLine("• Suporte: Discord e servidores da comunidade; Atualizar: releases no GitHub.");
             sb.AppendLine();

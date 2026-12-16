@@ -72,7 +72,8 @@ namespace BRStrap.Core
                 if (root["autoApplyOnLaunch"] is bool)
                     settings.AutoApplyOnLaunch = (bool)root["autoApplyOnLaunch"];
                 if (root["presetOnly"] is bool) settings.PresetOnly = (bool)root["presetOnly"];
-                if (root["optimize"] is bool) settings.Optimize = (bool)root["optimize"];
+                // Modo Desempenho fica inacessivel por enquanto: o valor salvo e ignorado.
+                settings.Optimize = false;
 
                 if (root["autoUpdateCheck"] is bool)
                     settings.AutoUpdateCheck =
