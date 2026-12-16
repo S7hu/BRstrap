@@ -1072,13 +1072,17 @@ namespace BRStrap.UI
                     new string[] { "FastFlags", "Presets", "Customização" },
                     new int[] { 1, 2, 3 }, true));
                 groups.Children.Add(NavGroup("FERRAMENTAS",
-                    new string[] { IconLogs, IconSettings, IconUpdate },
-                    new string[] { "Logs", "Configurações", "Atualizar" },
-                    new int[] { 4, 5, 7 }, true));
+                    new string[] { IconLogs, IconAssistant, IconUpdate },
+                    new string[] { "Logs", "IA", "Atualizar" },
+                    new int[] { 4, 8, 7 }, true));
                 groups.Children.Add(NavGroup("AJUDA",
-                    new string[] { IconSupport, IconAssistant },
-                    new string[] { "Suporte", "IA" },
-                    new int[] { 6, 8 }, true));
+                    new string[] { IconSupport },
+                    new string[] { "Suporte" },
+                    new int[] { 6 }, true));
+                groups.Children.Add(NavGroup("SISTEMA",
+                    new string[] { IconSettings },
+                    new string[] { "Configurações" },
+                    new int[] { 5 }, true));
                 line.Children.Add(groups);
 
                 StackPanel status = BuildStatus();
@@ -1108,13 +1112,17 @@ namespace BRStrap.UI
                 new string[] { "FastFlags", "Presets", "Customização" },
                 new int[] { 1, 2, 3 }, false));
             groupsH.Children.Add(NavGroup("FERRAMENTAS",
-                new string[] { IconLogs, IconSettings, IconUpdate },
-                new string[] { "Logs", "Configurações", "Atualizar" },
-                new int[] { 4, 5, 7 }, false));
+                new string[] { IconLogs, IconAssistant, IconUpdate },
+                new string[] { "Logs", "IA", "Atualizar" },
+                new int[] { 4, 8, 7 }, false));
             groupsH.Children.Add(NavGroup("AJUDA",
-                new string[] { IconSupport, IconAssistant },
-                new string[] { "Suporte", "IA" },
-                new int[] { 6, 8 }, false));
+                new string[] { IconSupport },
+                new string[] { "Suporte" },
+                new int[] { 6 }, false));
+            groupsH.Children.Add(NavGroup("SISTEMA",
+                new string[] { IconSettings },
+                new string[] { "Configurações" },
+                new int[] { 5 }, false));
             horizontal.Children.Add(groupsH);
 
             StackPanel statusH = BuildStatus();
