@@ -184,6 +184,9 @@ namespace BRStrap.Core
             AddKnown("DebugSkyGray",
                 "Troca o céu por um cinza plano e remove as estrelas. O Modo Desempenho usa true; alivia o custo " +
                 "do céu em GPUs fracas. Está na allowlist oficial.");
+            AddKnown("DebugPauseVoxelizer",
+                "Pausa a atualização do voxelizer de iluminação; alivia o custo de luz em troca de luzes mais " +
+                "simples. O Modo Desempenho usa true. Está na allowlist oficial.");
             AddKnown("TerrainArraySliceSize",
                 "Tamanho das fatias de dados do terreno; 0 desligava o detalhe/textura do terreno. Ficou fora da " +
                 "allowlist oficial do Roblox (set/2025), então o cliente atual ignora essa flag.");
@@ -393,7 +396,7 @@ namespace BRStrap.Core
                     AssistantTone.Info));
             else if (s.Optimize)
                 s.Checks.Add(new AssistantCheck("MODOS", modes,
-                    "O Modo Desempenho reduz qualidade e texturas ao mínimo, tira a grama e simplifica as malhas.", AssistantTone.Info));
+                    "O Modo Desempenho reduz qualidade e texturas ao mínimo, tira a grama, simplifica as malhas e pausa o voxelizer.", AssistantTone.Info));
             else
                 s.Checks.Add(new AssistantCheck("MODOS", modes, string.Empty, AssistantTone.Info));
 
@@ -482,7 +485,8 @@ namespace BRStrap.Core
                 return TexturesAnswer(s);
 
             if (ContainsAny(norm, "modo desempenho", "desempenho", "otimiza", "qualidade grafica",
-                    "melhorar fps", "fps baixo", "travando", "sem textura", "chao", "grama") ||
+                    "melhorar fps", "fps baixo", "travando", "sem textura", "chao", "grama",
+                    "upscale", "fsr", "dlss", "nis", "super resolution", "resolucao interna") ||
                 ContainsWord(norm, "lag"))
                 return OptimizeAnswer(s);
 
@@ -700,11 +704,17 @@ namespace BRStrap.Core
             sb.AppendLine("• FIntFRMMinGrassDistance = 0 e FIntFRMMaxGrassDistance = 0 (sem grama)");
             sb.AppendLine("• FIntGrassMovementReducedMotionFactor = 0 (grama sem balanço)");
             sb.AppendLine("• FFlagDebugSkyGray = true (céu cinza plano)");
+            sb.AppendLine("• DFFlagDebugPauseVoxelizer = true (pausa a atualização do voxelizer de iluminação)");
             sb.AppendLine();
             sb.AppendLine("Chão 100% sem textura: as flags de textura do terreno/chão (FIntTerrainArraySliceSize e " +
                 "FStringTerrainMaterialTable*/FStringPartTexturePackTable*) saíram da allowlist oficial do Roblox " +
                 "em set/2025 e o cliente atual ignora; o BRstrap não usa injeção para contornar isso. O modo deixa " +
                 "a textura no mínimo e remove a grama, que é o mais perto possível dentro da allowlist.");
+            sb.AppendLine("Upscale (FSR/DLSS/NIS/resolução interna): não existe flag de resolução ou upscale na " +
+                "allowlist oficial do Roblox Player; DFIntDebugDynamicRenderKiloPixels saiu da allowlist e é " +
+                "ignorado pelo cliente atual. O BRstrap não injeta flags bloqueadas para simular upscale; para " +
+                "isso é preciso usar uma ferramenta externa (como Lossless Scaling ou Magpie) ou o upscaler do " +
+                "driver/monitor. O Modo Desempenho ganha FPS só com o que a allowlist permite.");
             sb.AppendLine("Enquanto o modo está ligado, ele tem prioridade sobre flags suas com o mesmo nome " +
                 "(inclusive outro prefixo/caixa). Desligar remove essas flags do ClientAppSettings e devolve " +
                 "seus valores manuais; os valores em memória saem no próximo reinício do Roblox.");

@@ -32,7 +32,8 @@ namespace BRStrap.Core
             new[] { "FIntFRMMinGrassDistance", "0", "int" },
             new[] { "FIntFRMMaxGrassDistance", "0", "int" },
             new[] { "FIntGrassMovementReducedMotionFactor", "0", "int" },
-            new[] { "FFlagDebugSkyGray", "true", "bool" }
+            new[] { "FFlagDebugSkyGray", "true", "bool" },
+            new[] { "DFFlagDebugPauseVoxelizer", "true", "bool" }
         };
 
         // Keys written by older builds of the performance mode. They are not

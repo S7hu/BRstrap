@@ -1382,7 +1382,7 @@ namespace BRStrap.UI
                 Palette.Text, FontWeights.SemiBold));
 
             TextBlock hint = Palette.Label(
-                "conjunto fixo: qualidade e texturas no mínimo, sem grama, malhas simplificadas e céu cinza",
+                "conjunto fixo: qualidade e texturas no mínimo, sem grama, malhas simplificadas, voxelizer pausado e céu cinza",
                 10.5, Palette.Muted, FontWeights.Normal);
             hint.Margin = new Thickness(0, 3, 14, 0);
             hint.TextWrapping = TextWrapping.Wrap;
@@ -1412,6 +1412,16 @@ namespace BRStrap.UI
             note.Margin = new Thickness(0, 8, 0, 0);
             note.TextWrapping = TextWrapping.Wrap;
             body.Children.Add(note);
+
+            TextBlock upscaleNote = Palette.Label(
+                "upscale (FSR/DLSS/resolução interna) não tem flag na allowlist oficial do Roblox Player; " +
+                "o BRstrap não injeta flags bloqueadas para simular isso. O modo ganha FPS com as flags " +
+                "permitidas; para upscale real, use uma ferramenta externa (Lossless Scaling, Magpie) ou " +
+                "o upscaler do driver/monitor.",
+                10, Palette.Muted, FontWeights.Normal);
+            upscaleNote.Margin = new Thickness(0, 6, 0, 0);
+            upscaleNote.TextWrapping = TextWrapping.Wrap;
+            body.Children.Add(upscaleNote);
 
             return Section(IconBolt, "OTIMIZAÇÃO", string.Empty, body);
         }

@@ -856,6 +856,9 @@ namespace BRStrap
                   optPayload.Has("FFlagDebugSkyGray") &&
                   optPayload["FFlagDebugSkyGray"] is bool &&
                   (bool)optPayload["FFlagDebugSkyGray"] &&
+                  optPayload.Has("DFFlagDebugPauseVoxelizer") &&
+                  optPayload["DFFlagDebugPauseVoxelizer"] is bool &&
+                  (bool)optPayload["DFFlagDebugPauseVoxelizer"] &&
                   !optPayload.Has("FFlagDisablePostFx") &&
                   !optPayload.Has("DFIntDebugDynamicRenderKiloPixels"),
                 "otimização: payload recebe as flags de desempenho atuais");
@@ -896,11 +899,12 @@ namespace BRStrap
 
             check(Optimizer.IsOptimizationKey("DFIntDebugFRMQualityLevelOverride") &&
                   Optimizer.IsOptimizationKey("FIntFRMMaxGrassDistance") &&
+                  Optimizer.IsOptimizationKey("DFFlagDebugPauseVoxelizer") &&
                   Optimizer.IsOptimizationKey("FFlagDisablePostFx") &&
                   !Optimizer.IsOptimizationKey("DFIntDebugSomething"),
                 "otimização: reconhece as chaves atuais e antigas");
-            check(Optimizer.KeyCount == 12,
-                "otimização: conjunto atual tem 12 flags");
+            check(Optimizer.KeyCount == 13,
+                "otimização: conjunto atual tem 13 flags");
 
             // Aba Texturas: allowlisted texture/grass/sky options join the
             // payload and memory pass, override manual equivalents, and lose
@@ -1235,6 +1239,11 @@ namespace BRStrap
                   texAnswer.IndexOf("allowlist", StringComparison.Ordinal) >= 0 &&
                   texAnswer.IndexOf("cor do terreno", StringComparison.Ordinal) >= 0,
                 "ia: explica a aba Texturas e a falta de flag de cor do terreno");
+            string upscaleAnswer = assistant.AnswerLocal("upscale aumenta o fps?");
+            check(upscaleAnswer.IndexOf("Upscale", StringComparison.Ordinal) >= 0 &&
+                  upscaleAnswer.IndexOf("allowlist", StringComparison.Ordinal) >= 0 &&
+                  upscaleAnswer.IndexOf("DFFlagDebugPauseVoxelizer", StringComparison.Ordinal) >= 0,
+                "ia: explica o Modo Desempenho e a falta de flag de upscale");
             // Regression: applying a colour after every page template has been
             // sealed used to freeze shared brushes and crash with
             // InvalidOperationException. Build the real window, visit every

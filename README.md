@@ -248,12 +248,28 @@ os valores originais ficam no backup e voltam ao desligar ou ao fechar o app):
 - `FIntFRMMinGrassDistance = 0`, `FIntFRMMaxGrassDistance = 0` e
   `FIntGrassMovementReducedMotionFactor = 0` (sem grama e sem balanço)
 - `FFlagDebugSkyGray = true` (céu cinza plano, sem estrelas)
+- `DFFlagDebugPauseVoxelizer = true` (pausa a atualização do voxelizer de
+  iluminação; alivia o custo de luz em troca de luzes mais simples)
 
-Todas as flags ativas do conjunto estão na allowlist oficial do Roblox Player.
-As flags antigas (`DFIntDebugDynamicRenderKiloPixels`,
-`DFIntRenderPostFxBasePixelCount`, `FIntRenderShadowIntensity` e
-`FFlagDisablePostFx`) saíram da allowlist e são ignoradas pelo cliente atual;
-mesmo assim, desligar o modo continua removendo-as do arquivo.
+As 13 flags ativas do conjunto estão na allowlist oficial do Roblox Player.
+As outras 5 chaves da allowlist não entram no conjunto fixo: as três
+preferências de API gráfica (`FFlagDebugGraphicsPreferD3D11`,
+`FFlagDebugGraphicsPreferVulkan` e `FFlagDebugGraphicsPreferOpenGL`), o
+`DFFlagDisableDPIScale` e o `FFlagHandleAltEnterFullscreenManually` dependem do
+PC ou não trazem ganho de FPS. As flags antigas
+(`DFIntDebugDynamicRenderKiloPixels`, `DFIntRenderPostFxBasePixelCount`,
+`FIntRenderShadowIntensity` e `FFlagDisablePostFx`) saíram da allowlist e são
+ignoradas pelo cliente atual; mesmo assim, desligar o modo continua removendo-as
+do arquivo.
+
+**Upscale e resolução interna:** não existe flag de upscale ou de resolução
+interna na allowlist oficial do Roblox Player (FSR/DLSS/NIS e
+`DFIntDebugDynamicRenderKiloPixels` ficaram de fora e são ignorados pelo
+cliente). O BRstrap não injeta flags bloqueadas para simular upscale; para
+upscale real é preciso usar uma ferramenta externa (como Lossless Scaling ou
+Magpie) ou o upscaler do driver/monitor. O Modo Desempenho ganha FPS apenas com
+o que a allowlist permite: qualidade mínima, textura mínima, LOD agressivo, sem
+grama, sem MSAA, céu cinza e voxelizer pausado.
 
 **Chão 100% sem textura:** as flags que zeravam a textura do terreno/peças
 (`FIntTerrainArraySliceSize`, `FStringTerrainMaterialTable2022`,
