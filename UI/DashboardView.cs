@@ -341,11 +341,10 @@ namespace BRStrap.UI
             _cards.Margin = new Thickness(0, 0, 0, 12);
 
             _cardItems[0] = StatCard(IconFlag, "flags carregadas", _flagsValue,
-                Palette.Label("no conjunto atual", 11, Palette.Muted, FontWeights.Normal));
-            _robloxCard = StatCard(IconChip, "roblox", _robloxValue, _robloxSub);
-            _cardItems[1] = _robloxCard;
-            _cardItems[2] = StatCard(IconBolt, "offsets", _offsetsValue, _offsetsSub);
-            _cardItems[3] = StatCard(IconPlay, "injetadas", _injectedValue, _injectedSub);
+                Palette.Label("no conjunto atual", 11, Palette.Muted, FontWeights.Normal), 0);
+            _cardItems[1] = StatCard(IconChip, "roblox", _robloxValue, _robloxSub, 1, true);
+            _cardItems[2] = StatCard(IconBolt, "offsets", _offsetsValue, _offsetsSub, 2);
+            _cardItems[3] = StatCard(IconPlay, "injetadas", _injectedValue, _injectedSub, 3);
 
             for (int i = 0; i < _cardItems.Length; i++) _cards.Children.Add(_cardItems[i]);
             LayoutCards(false);
@@ -384,7 +383,8 @@ namespace BRStrap.UI
             }
         }
 
-        private static Border StatCard(string icon, string title, TextBlock value, TextBlock sub)
+        private UIElement StatCard(string icon, string title, TextBlock value, TextBlock sub,
+            int index, bool roblox = false)
         {
             StackPanel body = new StackPanel();
 
@@ -418,7 +418,69 @@ namespace BRStrap.UI
 
             Border card = Palette.Card(body, new Thickness(14, 12, 14, 12));
             card.CornerRadius = new CornerRadius(10);
-            return card;
+            if (roblox) _robloxCard = card;
+
+            // The shine sits above the card and must never eat clicks.
+            Grid wrapper = new Grid();
+            wrapper.Children.Add(card);
+            wrapper.Children.Add(Shine(index, 4));
+            return wrapper;
+        }
+
+        // A soft band of light crosses one card at a time, then the next one.
+        // The band is a gradient inside the card, so it adapts to any width.
+        private static Grid Shine(int index, int total)
+        {
+            const int sweepMs = 850;
+            const int gapMs = 320;
+            int cycle = total * (sweepMs + gapMs);
+
+            GradientStop lead = new GradientStop(Color.FromArgb(0, 255, 255, 255), -0.25);
+            GradientStop core = new GradientStop(Color.FromArgb(40, 255, 255, 255), -0.08);
+            GradientStop tail = new GradientStop(Color.FromArgb(0, 255, 255, 255), 0.09);
+
+            LinearGradientBrush brush = new LinearGradientBrush();
+            brush.StartPoint = new Point(0, 0);
+            brush.EndPoint = new Point(1, 1);
+            brush.GradientStops.Add(lead);
+            brush.GradientStops.Add(core);
+            brush.GradientStops.Add(tail);
+
+            Border band = new Border();
+            band.Background = brush;
+            band.IsHitTestVisible = false;
+
+            Grid overlay = new Grid();
+            overlay.IsHitTestVisible = false;
+            overlay.Children.Add(band);
+            overlay.SizeChanged += delegate
+            {
+                overlay.Clip = new RectangleGeometry(
+                    new Rect(0, 0, overlay.ActualWidth, overlay.ActualHeight), 10, 10);
+            };
+
+            int begin = index * (sweepMs + gapMs);
+            Sweep(lead, begin, cycle, sweepMs, -0.25, 1.25);
+            Sweep(core, begin, cycle, sweepMs, -0.08, 1.42);
+            Sweep(tail, begin, cycle, sweepMs, 0.09, 1.59);
+            return overlay;
+        }
+
+        private static void Sweep(GradientStop stop, int begin, int cycle, int sweepMs,
+            double from, double to)
+        {
+            DoubleAnimationUsingKeyFrames animation = new DoubleAnimationUsingKeyFrames();
+            animation.BeginTime = TimeSpan.FromMilliseconds(begin);
+            animation.Duration = new Duration(TimeSpan.FromMilliseconds(cycle));
+            animation.RepeatBehavior = RepeatBehavior.Forever;
+            animation.KeyFrames.Add(new LinearDoubleKeyFrame(from,
+                KeyTime.FromTimeSpan(TimeSpan.Zero)));
+            animation.KeyFrames.Add(new EasingDoubleKeyFrame(to,
+                KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(sweepMs)),
+                new QuadraticEase { EasingMode = EasingMode.EaseInOut }));
+            animation.KeyFrames.Add(new LinearDoubleKeyFrame(to,
+                KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(cycle))));
+            stop.BeginAnimation(GradientStop.OffsetProperty, animation);
         }
 
         // ---------- hub ----------
