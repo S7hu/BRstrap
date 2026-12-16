@@ -27,7 +27,7 @@ if not exist app.ico (
 
 if not exist dist mkdir dist
 
-set SOURCES=AssemblyInfo.cs AppIcon.cs Program.cs Core\Json.cs Core\Catalog.cs Core\Library.cs Core\ClientSettings.cs Core\RobloxClient.cs Core\VersionCatalog.cs Core\MemoryInjection.cs Core\GlobalSettings.cs Core\Optimizer.cs Core\ExecutorWatch.cs Core\AppState.cs Core\AppUpdater.cs Core\DiscordPresence.cs Core\AiSettings.cs Core\Assistant.cs UI\Palette.cs UI\GifPlayer.cs UI\Backdrop.cs UI\Dialogs.cs UI\ImportWindow.cs UI\DashboardView.cs UI\FlagsView.cs UI\PresetsView.cs UI\CustomizationView.cs UI\ColorPickerDialog.cs UI\SettingsView.cs UI\LogsView.cs UI\SupportView.cs UI\UpdateView.cs UI\AssistantView.cs UI\MainWindow.cs
+set SOURCES=AssemblyInfo.cs AppIcon.cs Program.cs Core\Json.cs Core\Catalog.cs Core\Library.cs Core\ClientSettings.cs Core\RobloxClient.cs Core\VersionCatalog.cs Core\MemoryInjection.cs Core\GlobalSettings.cs Core\Optimizer.cs Core\ExecutorWatch.cs Core\AppState.cs Core\AppUpdater.cs Core\DiscordPresence.cs Core\Assistant.cs UI\Palette.cs UI\GifPlayer.cs UI\Backdrop.cs UI\Dialogs.cs UI\ImportWindow.cs UI\DashboardView.cs UI\FlagsView.cs UI\PresetsView.cs UI\CustomizationView.cs UI\ColorPickerDialog.cs UI\SettingsView.cs UI\LogsView.cs UI\SupportView.cs UI\UpdateView.cs UI\AssistantView.cs UI\MainWindow.cs
 
 echo [*] building BRStrap.exe
 "%CSC%" /nologo /target:winexe /platform:x64 /optimize+ /warn:4 ^
@@ -45,7 +45,7 @@ echo [*] building BRStrap.exe
   /r:"%WPF%\PresentationCore.dll" ^
   /r:"%WPF%\WindowsBase.dll" ^
   /r:"%SYS%\System.Xaml.dll" ^
-  /r:System.dll /r:System.Core.dll /r:"%SYS%\System.Security.dll" ^
+  /r:System.dll /r:System.Core.dll ^
   %SOURCES%
 
 if errorlevel 1 (

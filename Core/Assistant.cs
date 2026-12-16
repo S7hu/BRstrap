@@ -1,12 +1,10 @@
 // Local assistant: explains flags (curated knowledge + name heuristics),
-// reads the live BRstrap state for diagnostics and troubleshooting, and
-// offers an optional OpenAI-compatible online mode.
+// reads the live BRstrap state for diagnostics and troubleshooting.
+// Everything runs offline on this PC.
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using System.Net;
 using System.Text;
 
 namespace BRStrap.Core
@@ -180,8 +178,7 @@ namespace BRStrap.Core
                     "• envie o nome de uma flag, ex.: DFIntDebugFRMQualityLevelOverride\n" +
                     "• pergunte \"diagnóstico completo\" para eu ler o estado atual do BRstrap\n" +
                     "• descreva o problema, ex.: \"minhas flags não estão aplicando\" ou \"o framecap não mudou\"\n\n" +
-                    "Funciono offline com a base local e com o estado do app. A IA online é opcional e " +
-                    "fica no painel ao lado.";
+                    "Funciono offline com a base local e com o estado do app; nada sai do seu PC.";
             }
         }
 
@@ -937,7 +934,6 @@ namespace BRStrap.Core
             sb.AppendLine("• flags.json — conjunto salvo");
             sb.AppendLine("• applied.json — journal da sessão ativa");
             sb.AppendLine("• settings.json — preferências do app");
-            sb.AppendLine("• ai-settings.json — configuração da IA online (chave protegida pelo Windows)");
             sb.AppendLine("• global-settings.json — backup de FramerateCap e qualidade originais");
             sb.AppendLine("• presets\\ — presets nomeados");
             sb.AppendLine("• backups\\ — cópias antes de cada gravação, com manifesto");
@@ -1313,71 +1309,6 @@ namespace BRStrap.Core
 
         // ---------- request helpers ----------
 
-        public string BuildOnlineSystemPrompt(string question)
-        {
-            AssistantSnapshot s = Snapshot();
-            StringBuilder sb = new StringBuilder();
-            sb.AppendLine("Você é a IA integrada do BRstrap 2.0, um app Windows (WPF) para FastFlags do Roblox criado por S7HU.");
-            sb.AppendLine("Responda em português do Brasil, direto e prático, com no máximo 220 palavras. Não invente recursos que o BRstrap não tem.");
-            sb.AppendLine("Se a pergunta for sobre uma flag desconhecida, diga que o offsets.json só guarda nome e RVA e explique pelo prefixo/nome sem inventar.");
-            sb.AppendLine("Não ajude a burlar Byfron/Hyperion, anti-cheat ou ban; o BRstrap não altera o executável do Roblox.");
-            sb.AppendLine();
-            sb.AppendLine("Como o BRstrap funciona:");
-            sb.AppendLine("- Páginas: Início (status, acesso rápido, auto-reapply, framecap, console), FastFlags, Presets, Customização, Logs, Configurações, Suporte, Atualizar, IA.");
-            sb.AppendLine("- O catálogo offsets.json tem " + _state.Catalog.Flags.Count.ToString("N0", CultureInfo.InvariantCulture) + " nomes e RVAs. flags.json guarda a lista salva; aplicar grava ClientAppSettings.json/.txt nos alvos e injeta na memória do Roblox quando aberto.");
-            sb.AppendLine("- Ao fechar o BRstrap normalmente, ele limpa todas as flags dos alvos e restaura FramerateCap/qualidade originais. Kill forçado pode deixar flags até o próximo abrir/fechar.");
-            sb.AppendLine("- Auto-reapply (padrão ligado) reaplica arquivos se o cliente reescrever. Framecap acima de 240 usa GlobalBasicSettings_13.xml (FramerateCap) + overlay DFIntTaskSchedulerTargetFps=0, FFlagApplicationFrameRatePolicy=true, FFlagApplicationFrameRateClampToDisplay=false; o Roblox precisa reiniciar para ler o XML.");
-            sb.AppendLine("- Modo presets (Configurações): só flags presentes em algum preset salvo entram; editar/adicionar e framecap ficam bloqueados.");
-            sb.AppendLine("- Modo Desempenho (Configurações): conjunto fixo DFIntDebugFRMQualityLevelOverride=1, DFIntDebugDynamicRenderKiloPixels=720, DFIntRenderPostFxBasePixelCount=0, FFlagDisablePostFx=true, FIntDebugForceMSAASamples=1, FIntRenderShadowIntensity=0, DFFlagTextureQualityOverrideEnabled=true, DFIntTextureQualityOverride=0; baixa a qualidade gráfica no XML; desligar remove do ClientAppSettings e os valores em memória saem no próximo reinício do Roblox.");
-            sb.AppendLine("- Backups: antes de cada gravação em backups com manifesto; Configurações > Restaurar último backup sobrescreve os ClientAppSettings atuais.");
-            sb.AppendLine("- Offsets: %LOCALAPPDATA%\\BRStrap\\offsets.json é o cache de RVAs; se ausente/ilegível/desatualizado use Configurações > Corrigir offsets (apaga; a próxima injeção recria pelo build instalado).");
-            sb.AppendLine("- Logs em %LOCALAPPDATA%\\BRStrap\\logs; monitor local de executores gera WARN; Discord presence mostra a contagem de flags, nomes ficam locais.");
-            sb.AppendLine();
-            sb.AppendLine("Estado atual (resumo, sem caminhos pessoais):");
-            sb.Append(s.Compact());
-            if (s.RecentWarnings.Count > 0)
-            {
-                sb.AppendLine("Avisos recentes (sanitizados):");
-                for (int i = 0; i < s.RecentWarnings.Count && i < 2; i++)
-                    sb.AppendLine("- " + Sanitize(Truncate(s.RecentWarnings[i], 140)));
-            }
-
-            string metadata = FlagContext(question);
-            if (metadata.Length > 0)
-            {
-                sb.AppendLine();
-                sb.AppendLine("Metadados das flags citadas:");
-                sb.Append(metadata);
-            }
-            return sb.ToString();
-        }
-
-        private string FlagContext(string question)
-        {
-            List<string> flags = ExtractFlags(question);
-            if (flags.Count == 0) return string.Empty;
-
-            StringBuilder sb = new StringBuilder();
-            for (int i = 0; i < flags.Count; i++)
-            {
-                string full = flags[i];
-                string bare = StripAnyPrefix(full);
-                FlagInfo info = FindCatalog(bare);
-                if (info == null) info = FindCatalog(full);
-                FlagEntry entry = FindLoaded(full);
-                if (entry == null) entry = FindLoaded(bare);
-                string known;
-                _known.TryGetValue(bare, out known);
-
-                sb.AppendLine("- " + full + ": prefixo " + (PrefixOf(full).Length > 0 ? PrefixOf(full) : "nenhum") +
-                    ", tipo " + TypeTextFor(full, info, entry) +
-                    ", no catálogo: " + (info != null ? "sim (RVA 0x" + info.Offset.ToString("X", CultureInfo.InvariantCulture) + ")" : "não") +
-                    ", na lista: " + (entry != null ? (entry.Include ? "ativa" : "desmarcada") + " valor \"" + entry.Value + "\"" : "não"));
-                if (!string.IsNullOrEmpty(known)) sb.AppendLine("  descrição local: " + known);
-            }
-            return sb.ToString();
-        }
-
         // ---------- text utilities ----------
 
         internal static string Fold(string text)
@@ -1446,43 +1377,6 @@ namespace BRStrap.Core
             return text.Substring(0, max - 1).TrimEnd() + "…";
         }
 
-        internal static string Sanitize(string text)
-        {
-            if (string.IsNullOrEmpty(text)) return string.Empty;
-            string result = text;
-            try
-            {
-                string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-                if (!string.IsNullOrEmpty(local))
-                    result = ReplaceIgnoreCase(result, local, "%LOCALAPPDATA%");
-                string profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-                if (!string.IsNullOrEmpty(profile))
-                    result = ReplaceIgnoreCase(result, profile, "%USERPROFILE%");
-            }
-            catch (Exception)
-            {
-            }
-            return result;
-        }
-
-        private static string ReplaceIgnoreCase(string text, string search, string replacement)
-        {
-            if (string.IsNullOrEmpty(search)) return text;
-            int index = text.IndexOf(search, StringComparison.OrdinalIgnoreCase);
-            if (index < 0) return text;
-            StringBuilder sb = new StringBuilder();
-            int start = 0;
-            while (index >= 0)
-            {
-                sb.Append(text, start, index - start);
-                sb.Append(replacement);
-                start = index + search.Length;
-                index = text.IndexOf(search, start, StringComparison.OrdinalIgnoreCase);
-            }
-            sb.Append(text, start, text.Length - start);
-            return sb.ToString();
-        }
-
         private static List<string> Tokens(string text)
         {
             List<string> list = new List<string>();
@@ -1539,186 +1433,6 @@ namespace BRStrap.Core
             // Avoid a UI reference from Core; the assembly version matches the app.
             Version version = typeof(AssistantEngine).Assembly.GetName().Version;
             return version == null ? "2.0" : version.Major + "." + version.Minor;
-        }
-    }
-
-    // OpenAI-compatible chat/completions client. Only called from a worker
-    // thread when the user turns online mode on and sends a question.
-    public static class AssistantOnline
-    {
-        public static string Validate(string endpoint, string model, string apiKey)
-        {
-            if (string.IsNullOrWhiteSpace(endpoint)) return "falta o endpoint";
-            Uri uri;
-            if (!Uri.TryCreate(endpoint.Trim(), UriKind.Absolute, out uri) ||
-                (uri.Scheme != Uri.UriSchemeHttps &&
-                 !(uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback)))
-                return "o endpoint precisa ser uma URL https (ou http em localhost)";
-            if (string.IsNullOrWhiteSpace(model)) return "falta o modelo";
-            if (string.IsNullOrWhiteSpace(apiKey) && !uri.IsLoopback) return "falta a chave da API";
-            return string.Empty;
-        }
-
-        public static string Ask(string endpoint, string model, string apiKey,
-            string systemPrompt, string userPrompt, out string error, int timeoutMs)
-        {
-            error = string.Empty;
-            string problem = Validate(endpoint, model, apiKey);
-            if (problem.Length > 0)
-            {
-                error = problem;
-                return null;
-            }
-
-            try
-            {
-                ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
-
-                JObj body = new JObj();
-                body["model"] = model.Trim();
-                List<object> messages = new List<object>();
-                JObj system = new JObj();
-                system["role"] = "system";
-                system["content"] = systemPrompt ?? string.Empty;
-                messages.Add(system);
-                JObj user = new JObj();
-                user["role"] = "user";
-                user["content"] = userPrompt ?? string.Empty;
-                messages.Add(user);
-                body["messages"] = messages;
-                body["temperature"] = 0.3;
-                body["max_tokens"] = 800L;
-
-                byte[] bytes = Encoding.UTF8.GetBytes(Json.Write(body, false));
-                HttpWebRequest request = (HttpWebRequest)WebRequest.Create(endpoint.Trim());
-                request.Method = "POST";
-                request.ContentType = "application/json";
-                request.Accept = "application/json";
-                request.UserAgent = "BRstrap/2.0";
-                request.Timeout = timeoutMs;
-                request.ReadWriteTimeout = timeoutMs;
-                request.ContentLength = bytes.Length;
-                if (!string.IsNullOrWhiteSpace(apiKey))
-                    request.Headers["Authorization"] = "Bearer " + apiKey.Trim();
-
-                using (Stream stream = request.GetRequestStream())
-                    stream.Write(bytes, 0, bytes.Length);
-
-                string text;
-                using (WebResponse response = request.GetResponse())
-                using (Stream stream = response.GetResponseStream())
-                using (StreamReader reader = new StreamReader(stream, Encoding.UTF8))
-                    text = reader.ReadToEnd();
-
-                return ParseAnswer(text, out error);
-            }
-            catch (WebException ex)
-            {
-                error = ReadWebError(ex);
-                return null;
-            }
-            catch (Exception ex)
-            {
-                error = ex.Message;
-                return null;
-            }
-        }
-
-        internal static string ParseAnswer(string text, out string error)
-        {
-            error = string.Empty;
-            try
-            {
-                JObj root = Json.ParseObject(text);
-                JObj err = root["error"] as JObj;
-                if (err != null)
-                {
-                    string providerError = err["message"] as string;
-                    error = string.IsNullOrEmpty(providerError) ? "erro retornado pelo provedor" : providerError;
-                    return null;
-                }
-
-                List<object> choices = root["choices"] as List<object>;
-                if (choices == null || choices.Count == 0)
-                {
-                    error = "resposta sem choices";
-                    return null;
-                }
-                JObj first = choices[0] as JObj;
-                if (first == null)
-                {
-                    error = "resposta inválida do provedor";
-                    return null;
-                }
-                JObj message = first["message"] as JObj;
-                if (message == null)
-                {
-                    error = "resposta sem message";
-                    return null;
-                }
-
-                object content = message["content"];
-                string answer = content as string;
-                if (answer == null)
-                {
-                    IEnumerable parts = content as IEnumerable;
-                    if (parts != null)
-                    {
-                        StringBuilder joined = new StringBuilder();
-                        foreach (object part in parts)
-                        {
-                            JObj partObj = part as JObj;
-                            if (partObj == null) continue;
-                            string piece = partObj["text"] as string;
-                            if (!string.IsNullOrEmpty(piece)) joined.Append(piece);
-                        }
-                        answer = joined.ToString();
-                    }
-                }
-
-                answer = (answer ?? string.Empty).Trim();
-                if (answer.Length == 0)
-                {
-                    error = "o provedor retornou uma resposta vazia";
-                    return null;
-                }
-                return answer;
-            }
-            catch (FormatException ex)
-            {
-                error = "resposta inválida: " + ex.Message;
-                return null;
-            }
-        }
-
-        private static string ReadWebError(WebException ex)
-        {
-            string message = ex.Message;
-            try
-            {
-                if (ex.Response == null) return message;
-                using (WebResponse response = ex.Response)
-                using (Stream stream = response.GetResponseStream())
-                using (StreamReader reader = new StreamReader(stream, Encoding.UTF8))
-                {
-                    string body = reader.ReadToEnd();
-                    try
-                    {
-                        JObj root = Json.ParseObject(body);
-                        JObj err = root["error"] as JObj;
-                        string detail = err != null ? err["message"] as string : null;
-                        if (!string.IsNullOrEmpty(detail)) return detail;
-                    }
-                    catch (FormatException)
-                    {
-                    }
-                    if (!string.IsNullOrEmpty(body) && body.Length < 300) return body.Trim();
-                }
-            }
-            catch (Exception)
-            {
-            }
-            return message;
         }
     }
 }

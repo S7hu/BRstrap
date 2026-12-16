@@ -71,7 +71,7 @@ salvo continua em `flags.json` e volta a ser gravado na proxima abertura.
 | Configuracoes | aplicacao (so flags preset), caminhos dos alvos, backups, catalogo, versao |
 | Atualizar | verifica no GitHub a ultima release, baixa e instala a atualizacao do BRstrap |
 | Suporte | meu Discord, os dois servidores da comunidade e o passo a passo para pedir ajuda |
-| IA | assistente local que explica flags, busca no catalogo, le o estado do BRstrap e ajuda a resolver problemas; IA online opcional |
+| IA | assistente local que explica flags, busca no catalogo, le o estado do BRstrap e ajuda a resolver problemas |
 
 ## Auto-reapply
 
@@ -129,21 +129,15 @@ explica onde abrir um ticket e o que enviar junto com o problema.
 
 ## IA
 
-A pagina **IA** funciona offline por padrao. A base local explica o que uma flag
-faz (prefixos e tipo, flags conhecidas do BRstrap e heuristica pelo nome, avisando
-quando o `offsets.json` so tem nome e RVA), procura flags no catalogo por assunto,
-le o estado ao vivo do app (Roblox, offsets, flags, modos, memoria, backups, log)
-e responde fluxos de problema: injecao, framecap, versao/offsets, modo presets,
-modo desempenho, backup, Discord, logs, atualizacao, limpeza ao sair, monitor,
-customizacao e caminhos. O painel **Estado agora** mostra as checagens ao vivo.
-
-A **IA online** e opcional: aceita um endpoint compativel com OpenAI
-(`/chat/completions`), modelo e chave. A chave fica protegida pelo Windows (DPAPI)
-em `ai-settings.json` e nunca entra nos logs. No modo online, a pergunta e um
-resumo tecnico do estado (sem caminhos pessoais e sem a lista completa de flags)
-sao enviados ao provedor configurado; se faltar configuracao ou a chamada falhar,
-a IA local responde. O assistente nao ajuda a burlar Byfron/Hyperion, anti-cheat
-ou sistemas de banimento.
+A pagina **IA** funciona offline, direto no seu PC. A base local explica o que uma
+flag faz (prefixos e tipo, flags conhecidas do BRstrap e heuristica pelo nome,
+avisando quando o `offsets.json` so tem nome e RVA), procura flags no catalogo por
+assunto, le o estado ao vivo do app (Roblox, offsets, flags, modos, memoria,
+backups, log) e responde fluxos de problema: injecao, framecap, versao/offsets,
+modo presets, modo desempenho, backup, Discord, logs, atualizacao, limpeza ao
+sair, monitor, customizacao e caminhos. O painel **Estado agora** mostra as
+checagens ao vivo. Nada e enviado pela internet. O assistente nao ajuda a burlar
+Byfron/Hyperion, anti-cheat ou sistemas de banimento.
 
 ## Atualizacoes
 
@@ -245,7 +239,6 @@ despercebidos depois que o processo pai termina.
   flags.json        conjunto carregado
   applied.json      estado do conjunto durante a sessao
   settings.json     auto-reapply, framerate cap, tema, formato e fundo
-  ai-settings.json  IA online (endpoint, modelo e chave protegida por DPAPI)
   global-settings.json  backup do FramerateCap e da qualidade gráfica originais
                         (restaurados e apagados ao fechar)
   backdrop.*        imagem ou GIF de fundo escolhido

@@ -1,10 +1,7 @@
-// AI page: local assistant chat, live BRstrap diagnostics and the optional
-// online provider configuration. The local engine always answers; the online
-// path is only used when configured and falls back to local on any error.
+// AI page: local assistant chat and live BRstrap diagnostics. Everything runs
+// offline on this PC; no provider or network call is involved.
 using System;
 using System.Collections.Generic;
-using System.Globalization;
-using System.Threading;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -21,8 +18,6 @@ namespace BRStrap.UI
             "M12 2 L14.3 9.7 L22 12 L14.3 14.3 L12 22 L9.7 14.3 L2 12 L9.7 9.7 Z";
         private const string IconShield =
             "M12 2 L20 5 V11 C20 16 16.5 20 12 22 C7.5 20 4 16 4 11 V5 Z";
-        private const string IconCloud =
-            "M7 18 H18 A4 4 0 0 0 18 10 A6 6 0 0 0 6.5 9 A4.5 4.5 0 0 0 7 18 Z";
         private const string IconChat = "M4 5 H20 V16 H12 L7 20 V16 H4 Z";
 
         private static readonly Brush UserBubbleBorder =
@@ -30,7 +25,6 @@ namespace BRStrap.UI
 
         private readonly AppState _state;
         private readonly AssistantEngine _engine;
-        private AiSettings _ai;
 
         private readonly StackPanel _messages;
         private readonly ScrollViewer _messagesScroll;
@@ -42,32 +36,18 @@ namespace BRStrap.UI
         private readonly StackPanel _checks;
         private readonly TextBlock _updated;
         private readonly Border _modeChip;
-        private readonly Border _modeDot;
-        private readonly TextBlock _modeText;
-
-        private readonly ToggleSwitch _onlineSwitch;
-        private readonly TextBox _endpoint;
-        private readonly TextBox _model;
-        private readonly PasswordBox _key;
-        private readonly Button _save;
-        private readonly Button _test;
-        private readonly TextBlock _onlineStatus;
 
         private Border _chatCard;
         private ScrollViewer _sideScroll;
 
-        private bool _busy;
-        private bool _testing;
         private bool _closed;
         private bool _closedHooked;
         private string _lastStateKey = string.Empty;
-        private Border _typing;
 
         public AssistantView(AppState state)
         {
             _state = state;
             _engine = new AssistantEngine(state);
-            _ai = AiSettings.Load();
 
             // ---------- message area ----------
             _messages = new StackPanel();
@@ -101,7 +81,6 @@ namespace BRStrap.UI
             AutomationProperties.SetName(_clear, "Limpar conversa");
             _clear.Click += delegate
             {
-                if (_busy) return;
                 ResetConversation();
             };
 
@@ -109,61 +88,6 @@ namespace BRStrap.UI
             _checks = new StackPanel();
             _updated = Palette.Label("verificando…", 9.5, Palette.Muted, FontWeights.Normal);
             _updated.Margin = new Thickness(0, 7, 0, 0);
-
-            // ---------- online card ----------
-            _onlineSwitch = new ToggleSwitch(_ai.Online);
-            _onlineSwitch.Changed += delegate
-            {
-                _ai.Online = _onlineSwitch.IsOn;
-                SaveAiSettings();
-                UpdateOnlineStatus();
-                RefreshModeChip();
-            };
-
-            _endpoint = Palette.MakeField("https://api.openai.com/v1/chat/completions");
-            _endpoint.FontFamily = Palette.Mono;
-            _endpoint.FontSize = 9.5;
-            _endpoint.Padding = new Thickness(9, 8, 9, 8);
-            _endpoint.Text = _ai.Endpoint ?? string.Empty;
-
-            _model = Palette.MakeField("gpt-4o-mini");
-            _model.FontFamily = Palette.Mono;
-            _model.FontSize = 11;
-            _model.Text = _ai.Model ?? string.Empty;
-
-            _key = new PasswordBox();
-            _key.FontFamily = Palette.Mono;
-            _key.FontSize = 11;
-            _key.Foreground = Palette.Text;
-            _key.Background = Palette.PanelAlt;
-            _key.BorderBrush = Palette.Line;
-            _key.BorderThickness = new Thickness(1);
-            _key.Padding = new Thickness(9, 6, 9, 6);
-            _key.MinHeight = 30;
-            _key.VerticalContentAlignment = VerticalAlignment.Center;
-            _key.Password = _ai.ApiKey ?? string.Empty;
-            _key.ToolTip = "chave enviada como Authorization: Bearer; fica protegida pelo Windows";
-
-            _save = Palette.MakeButton("Salvar", false);
-            _save.Padding = new Thickness(11, 5, 11, 5);
-            _save.Click += delegate
-            {
-                _ai.Endpoint = _endpoint.Text.Trim();
-                _ai.Model = _model.Text.Trim();
-                _ai.ApiKey = _key.Password;
-                _ai.Online = _onlineSwitch.IsOn;
-                SaveAiSettings();
-                UpdateOnlineStatus();
-                RefreshModeChip();
-            };
-
-            _test = Palette.MakeButton("Testar", false);
-            _test.Padding = new Thickness(11, 5, 11, 5);
-            _test.Click += delegate { TestConnection(); };
-
-            _onlineStatus = Palette.Label(string.Empty, 10, Palette.Muted, FontWeights.Normal);
-            _onlineStatus.TextWrapping = TextWrapping.Wrap;
-            _onlineStatus.Margin = new Thickness(0, 9, 0, 0);
 
             // ---------- mode chip ----------
             _modeChip = new Border();
@@ -174,14 +98,14 @@ namespace BRStrap.UI
             _modeChip.Padding = new Thickness(9, 3, 11, 3);
             _modeChip.VerticalAlignment = VerticalAlignment.Center;
             _modeChip.Margin = new Thickness(0, 0, 8, 0);
+            _modeChip.ToolTip = "A IA responde sem internet usando a base do BRstrap e o estado do app.";
 
             StackPanel chipLine = new StackPanel();
             chipLine.Orientation = Orientation.Horizontal;
-            _modeDot = Palette.Dot(Palette.Accent, 6);
-            _modeDot.Margin = new Thickness(0, 0, 6, 0);
-            chipLine.Children.Add(_modeDot);
-            _modeText = Palette.Label("local · offline", 10, Palette.Text, FontWeights.Normal);
-            chipLine.Children.Add(_modeText);
+            Border modeDot = Palette.Dot(Palette.Accent, 6);
+            modeDot.Margin = new Thickness(0, 0, 6, 0);
+            chipLine.Children.Add(modeDot);
+            chipLine.Children.Add(Palette.Label("local · offline", 10, Palette.Text, FontWeights.Normal));
             _modeChip.Child = chipLine;
 
             // ---------- layout ----------
@@ -201,7 +125,6 @@ namespace BRStrap.UI
 
             StackPanel side = new StackPanel();
             side.Children.Add(BuildStateCard());
-            side.Children.Add(BuildOnlineCard());
 
             _sideScroll = new ScrollViewer();
             _sideScroll.Width = 312;
@@ -211,8 +134,8 @@ namespace BRStrap.UI
             Grid.SetColumn(_sideScroll, 1);
             body.Children.Add(_sideScroll);
 
-            // The view follows the window lifetime: a late online reply after
-            // the window closed is dropped on the floor.
+            // The view follows the window lifetime: late UI callbacks after the
+            // window closed are dropped on the floor.
             Loaded += delegate
             {
                 Window owner = Window.GetWindow(this);
@@ -222,8 +145,6 @@ namespace BRStrap.UI
             };
 
             ResetConversation();
-            UpdateOnlineStatus();
-            RefreshModeChip();
             Refresh();
         }
 
@@ -257,7 +178,6 @@ namespace BRStrap.UI
             }
 
             _updated.Text = "atualizado às " + snapshot.CapturedAt;
-            RefreshModeChip();
         }
 
         public void SetVertical(bool vertical)
@@ -334,7 +254,7 @@ namespace BRStrap.UI
             Border dot = Palette.Dot(Palette.Accent, 6);
             dot.Margin = new Thickness(0, 0, 7, 0);
             pillLine.Children.Add(dot);
-            pillLine.Children.Add(Palette.Label("offline primeiro · online opcional", 10.5,
+            pillLine.Children.Add(Palette.Label("local · offline", 10.5,
                 Palette.Text, FontWeights.Normal));
             pill.Child = pillLine;
 
@@ -390,9 +310,8 @@ namespace BRStrap.UI
             root.Children.Add(inputRow);
 
             TextBlock note = Palette.Label(
-                "A IA local funciona offline com a base do BRstrap e o estado do app. " +
-                "No modo online, a sua pergunta e um resumo técnico sem caminhos pessoais são enviados " +
-                "ao provedor configurado; a chave nunca entra nos logs.",
+                "A IA funciona offline, direto no seu PC, com a base do BRstrap e o estado do app. " +
+                "Nada é enviado pela internet.",
                 9.5, Palette.Muted, FontWeights.Normal);
             note.TextWrapping = TextWrapping.Wrap;
             note.Margin = new Thickness(0, 8, 0, 0);
@@ -414,7 +333,6 @@ namespace BRStrap.UI
             button.Margin = new Thickness(0, 0, 6, 6);
             button.Click += delegate
             {
-                if (_busy) return;
                 Submit(question);
             };
             _quickButtons.Add(button);
@@ -516,208 +434,16 @@ namespace BRStrap.UI
             return key.ToString();
         }
 
-        // ---------- sidebar: optional online provider ----------
-
-        private UIElement BuildOnlineCard()
-        {
-            StackPanel body = new StackPanel();
-
-            Grid toggleRow = new Grid();
-            toggleRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            toggleRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-            StackPanel toggleWords = new StackPanel();
-            toggleWords.Children.Add(Palette.Label("Usar IA online", 12, Palette.Text, FontWeights.SemiBold));
-            TextBlock toggleHint = Palette.Label(
-                "envia a pergunta e um resumo técnico do app ao provedor configurado",
-                10.5, Palette.Muted, FontWeights.Normal);
-            toggleHint.Margin = new Thickness(0, 3, 10, 0);
-            toggleHint.TextWrapping = TextWrapping.Wrap;
-            toggleWords.Children.Add(toggleHint);
-            toggleRow.Children.Add(toggleWords);
-
-            _onlineSwitch.VerticalAlignment = VerticalAlignment.Center;
-            Grid.SetColumn(_onlineSwitch, 1);
-            toggleRow.Children.Add(_onlineSwitch);
-            body.Children.Add(toggleRow);
-            body.Children.Add(Palette.Divider());
-
-            body.Children.Add(FieldLabel("ENDPOINT (OPENAI-COMPATÍVEL)"));
-            body.Children.Add(_endpoint);
-
-            body.Children.Add(FieldLabel("MODELO"));
-            body.Children.Add(_model);
-
-            body.Children.Add(FieldLabel("CHAVE DA API"));
-            body.Children.Add(_key);
-
-            StackPanel buttons = new StackPanel();
-            buttons.Orientation = Orientation.Horizontal;
-            buttons.Margin = new Thickness(0, 10, 0, 0);
-            _save.Padding = new Thickness(12, 5, 12, 5);
-            _test.Padding = new Thickness(12, 5, 12, 5);
-            buttons.Children.Add(_save);
-            buttons.Children.Add(_test);
-            body.Children.Add(buttons);
-
-            body.Children.Add(_onlineStatus);
-
-            TextBlock note = Palette.Label(
-                "A chave fica protegida pelo Windows (DPAPI) em ai-settings.json e nunca vai para os logs. " +
-                "Se a IA online falhar ou faltar configuração, a IA local responde.",
-                9.5, Palette.Muted, FontWeights.Normal);
-            note.TextWrapping = TextWrapping.Wrap;
-            note.Margin = new Thickness(0, 8, 0, 0);
-            body.Children.Add(note);
-
-            StackPanel content = new StackPanel();
-            content.Children.Add(CardHead(IconCloud, "IA ONLINE (OPCIONAL)",
-                "provedor no formato OpenAI", null));
-
-            StackPanel padded = new StackPanel();
-            padded.Margin = new Thickness(0, 11, 0, 0);
-            padded.Children.Add(body);
-            content.Children.Add(padded);
-
-            Border card = SettingsCard(content);
-            return card;
-        }
-
-        private static TextBlock FieldLabel(string text)
-        {
-            TextBlock label = Palette.Label(text, 8.5, Palette.Muted, FontWeights.SemiBold);
-            label.Margin = new Thickness(0, 10, 0, 4);
-            return label;
-        }
-
-        private void SaveAiSettings()
-        {
-            try { _ai.Save(); }
-            catch (Exception ex)
-            {
-                _onlineStatus.Text = "não consegui salvar: " + ex.Message;
-                _onlineStatus.Foreground = Palette.Bad;
-            }
-        }
-
-        private void UpdateOnlineStatus()
-        {
-            string problem = AssistantOnline.Validate(_ai.Endpoint, _ai.Model, _ai.ApiKey);
-            if (_ai.Online && problem.Length > 0)
-            {
-                _onlineStatus.Text = "configuração incompleta: " + problem +
-                    ". A IA local continua respondendo.";
-                _onlineStatus.Foreground = Palette.Amber;
-            }
-            else if (_ai.Online)
-            {
-                _onlineStatus.Text = "salvo · IA online ativa com " + _ai.Model.Trim();
-                _onlineStatus.Foreground = Palette.Good;
-            }
-            else
-            {
-                _onlineStatus.Text = "salvo · IA online desligada; usando a IA local";
-                _onlineStatus.Foreground = Palette.Muted;
-            }
-        }
-
-        private void RefreshModeChip()
-        {
-            string problem = AssistantOnline.Validate(_ai.Endpoint, _ai.Model, _ai.ApiKey);
-            bool online = _ai.Online && problem.Length == 0;
-            if (online)
-            {
-                _modeDot.Background = Palette.Good;
-                string model = (_ai.Model ?? string.Empty).Trim();
-                if (model.Length > 22) model = model.Substring(0, 21) + "…";
-                _modeText.Text = "online · " + model;
-                _modeChip.ToolTip = "As perguntas usam o provedor online configurado; se falhar, a IA local responde.";
-            }
-            else
-            {
-                _modeDot.Background = Palette.Accent;
-                _modeText.Text = "local · offline";
-                _modeChip.ToolTip = _ai.Online
-                    ? "IA online ligada, mas a configuração está incompleta: " + problem
-                    : "A IA local responde sem internet usando a base do BRstrap e o estado do app.";
-            }
-        }
-
-        private void TestConnection()
-        {
-            if (_testing) return;
-
-            string endpoint = _endpoint.Text.Trim();
-            string model = _model.Text.Trim();
-            string apiKey = _key.Password;
-            string problem = AssistantOnline.Validate(endpoint, model, apiKey);
-            if (problem.Length > 0)
-            {
-                _onlineStatus.Text = "não deu para testar: " + problem;
-                _onlineStatus.Foreground = Palette.Amber;
-                return;
-            }
-
-            _testing = true;
-            _test.IsEnabled = false;
-            _onlineStatus.Text = "testando conexão com " + model + "…";
-            _onlineStatus.Foreground = Palette.Muted;
-
-            DateTime started = DateTime.UtcNow;
-            ThreadPool.QueueUserWorkItem(delegate
-            {
-                string error;
-                string answer = null;
-                try
-                {
-                    answer = AssistantOnline.Ask(endpoint, model, apiKey,
-                        "Você é um teste de conexão. Responda apenas: OK.",
-                        "Responda apenas: OK.", out error, 20000);
-                }
-                catch (Exception ex)
-                {
-                    error = ex.Message;
-                }
-                double elapsed = (DateTime.UtcNow - started).TotalSeconds;
-                try
-                {
-                    Dispatcher.BeginInvoke(new Action(delegate
-                    {
-                        if (_closed) return;
-                        _testing = false;
-                        _test.IsEnabled = true;
-                        if (!string.IsNullOrEmpty(answer))
-                        {
-                            _onlineStatus.Text = "conexão ok em " +
-                                elapsed.ToString("0.0", CultureInfo.InvariantCulture) + " s · resposta recebida";
-                            _onlineStatus.Foreground = Palette.Good;
-                        }
-                        else
-                        {
-                            _onlineStatus.Text = "falhou: " +
-                                (string.IsNullOrEmpty(error) ? "sem resposta do provedor" : error);
-                            _onlineStatus.Foreground = Palette.Bad;
-                        }
-                    }));
-                }
-                catch (Exception)
-                {
-                }
-            });
-        }
-
         // ---------- conversation ----------
 
         private void ResetConversation()
         {
             _messages.Children.Clear();
-            _typing = null;
             AddAssistant(_engine.Welcome, "IA LOCAL");
         }
 
         private void SendCurrent()
         {
-            if (_busy) return;
             string text = _input.Text.Trim();
             if (text.Length == 0) return;
             _input.Text = string.Empty;
@@ -726,87 +452,10 @@ namespace BRStrap.UI
 
         private void Submit(string question)
         {
-            if (_busy) return;
             question = (question ?? string.Empty).Trim();
             if (question.Length == 0) return;
 
             AddUser(question);
-
-            if (_ai.Online)
-            {
-                string problem = AssistantOnline.Validate(_ai.Endpoint, _ai.Model, _ai.ApiKey);
-                if (problem.Length == 0)
-                {
-                    string systemPrompt = null;
-                    try { systemPrompt = _engine.BuildOnlineSystemPrompt(question); }
-                    catch (Exception) { systemPrompt = null; }
-
-                    if (systemPrompt != null)
-                    {
-                        AskOnline(question, systemPrompt);
-                        return;
-                    }
-                    problem = "não consegui montar o contexto";
-                }
-
-                AddNote("IA online indisponível (" + problem + ") — respondendo com a IA local.");
-            }
-
-            AnswerLocally(question);
-        }
-
-        private void AskOnline(string question, string systemPrompt)
-        {
-            string endpoint = _ai.Endpoint;
-            string model = _ai.Model;
-            string apiKey = _ai.ApiKey;
-
-            SetBusy(true);
-            _typing = AddTyping("consultando " + model.Trim() + "…");
-
-            ThreadPool.QueueUserWorkItem(delegate
-            {
-                string error;
-                string answer = null;
-                try
-                {
-                    answer = AssistantOnline.Ask(endpoint, model, apiKey, systemPrompt,
-                        question, out error, 45000);
-                }
-                catch (Exception ex)
-                {
-                    error = ex.Message;
-                }
-
-                try
-                {
-                    Dispatcher.BeginInvoke(new Action(delegate
-                    {
-                        FinishOnline(question, answer, error);
-                    }));
-                }
-                catch (Exception)
-                {
-                }
-            });
-        }
-
-        private void FinishOnline(string question, string answer, string error)
-        {
-            if (_closed) return;
-
-            RemoveTyping();
-            SetBusy(false);
-
-            if (!string.IsNullOrEmpty(answer))
-            {
-                AddAssistant(answer, "IA ONLINE");
-                return;
-            }
-
-            AddNote("IA online falhou: " +
-                (string.IsNullOrEmpty(error) ? "sem resposta do provedor" : error) +
-                " — usando a IA local.");
             AnswerLocally(question);
         }
 
@@ -816,14 +465,6 @@ namespace BRStrap.UI
             try { answer = _engine.AnswerLocal(question); }
             catch (Exception ex) { answer = "Não consegui responder agora: " + ex.Message; }
             AddAssistant(answer, "IA LOCAL");
-        }
-
-        private void SetBusy(bool busy)
-        {
-            _busy = busy;
-            _send.IsEnabled = !busy;
-            _send.Content = busy ? "Consultando…" : "Enviar";
-            _clear.IsEnabled = !busy;
         }
 
         private void AddUser(string text)
@@ -854,35 +495,6 @@ namespace BRStrap.UI
             StackPanel content = (StackPanel)bubble.Child;
             content.Children.Add(BodyText(text));
             _messages.Children.Add(bubble);
-            ScrollToEnd();
-        }
-
-        private Border AddTyping(string text)
-        {
-            Border bubble = BuildAssistantBubble("IA ONLINE");
-            StackPanel content = (StackPanel)bubble.Child;
-            TextBlock body = Palette.Label(text, 11.5, Palette.Muted, FontWeights.Normal);
-            body.TextWrapping = TextWrapping.Wrap;
-            content.Children.Add(body);
-            _messages.Children.Add(bubble);
-            ScrollToEnd();
-            return bubble;
-        }
-
-        private void RemoveTyping()
-        {
-            if (_typing == null) return;
-            _messages.Children.Remove(_typing);
-            _typing = null;
-        }
-
-        private void AddNote(string text)
-        {
-            TextBlock note = Palette.Label(text, 10.5, Palette.Amber, FontWeights.Normal);
-            note.TextWrapping = TextWrapping.Wrap;
-            note.TextAlignment = TextAlignment.Center;
-            note.Margin = new Thickness(10, 0, 10, 8);
-            _messages.Children.Add(note);
             ScrollToEnd();
         }
 

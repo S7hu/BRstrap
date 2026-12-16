@@ -990,8 +990,7 @@ namespace BRStrap
             check(ColorPickerDialog.HsvToColor(hue, saturation, value) ==
                 Color.FromRgb(0, 128, 255), "cor: RGB <-> HSV");
 
-            // Assistant: local knowledge, catalog search, live diagnostics and
-            // the online client's validation/parsing without touching the net.
+            // Assistant: local knowledge, catalog search and live diagnostics.
             AssistantEngine assistant = new AssistantEngine(
                 new AppState(catalog, Settings.Load(), false));
             string known = assistant.AnswerLocal("o que faz DFIntDebugFRMQualityLevelOverride?");
@@ -1022,20 +1021,6 @@ namespace BRStrap
             string chatty = assistant.AnswerLocal("quais flags de sombra existem?");
             check(chatty.IndexOf("Encontrei", StringComparison.Ordinal) >= 0,
                 "ia: pergunta com a palavra flags não vira Modo Desempenho");
-            check(AssistantOnline.Validate("http://example.com/v1/chat", "m", "k").Length > 0,
-                "ia online: exige https");
-            check(AssistantOnline.Validate("https://api.openai.com/v1/chat/completions", "m", "").Length > 0,
-                "ia online: exige chave");
-            check(AssistantOnline.Validate("http://127.0.0.1:11434/v1/chat/completions", "m", "").Length == 0,
-                "ia online: localhost sem chave");
-            string parseError;
-            string replyText = AssistantOnline.ParseAnswer(
-                "{\"choices\":[{\"message\":{\"content\":\"olá\"}}]}", out parseError);
-            check(replyText == "olá", "ia online: lê resposta chat/completions");
-            string providerError;
-            AssistantOnline.ParseAnswer("{\"error\":{\"message\":\"chave inválida\"}}", out providerError);
-            check(providerError == "chave inválida", "ia online: lê erro do provedor");
-
             // Regression: applying a colour after every page template has been
             // sealed used to freeze shared brushes and crash with
             // InvalidOperationException. Build the real window, visit every
