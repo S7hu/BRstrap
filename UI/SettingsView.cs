@@ -9,6 +9,7 @@ using System.Net;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using BRStrap.Core;
 
@@ -37,6 +38,17 @@ namespace BRStrap.UI
         private readonly Button _refreshButton;
         private readonly List<RobloxVersion> _choices = new List<RobloxVersion>();
         private Button _fixButton;
+
+        private const string IconSliders =
+            "M4 6 H20 V8 H4 Z M4 16 H20 V18 H4 Z M9 4 V10 H11 V4 Z M14 14 V20 H16 V14 Z";
+        private const string IconBolt = "M13 2 L4 14 H11 L10 22 L20 9 H13 Z";
+        private const string IconChat = "M4 5 H20 V16 H12 L7 20 V16 H4 Z";
+        private const string IconFolder = "M3 6 H9 L11 9 H21 V19 H3 Z";
+        private const string IconArchive =
+            "M4 5 H20 V9 H4 Z M5 9 H19 V20 H5 Z M9 13 H15 V15 H9 Z";
+        private const string IconBook = "M4 5 H11 V20 H4 Z M13 5 H20 V20 H13 Z";
+        private const string IconPerson =
+            "M12 3 A4 4 0 1 1 11.99 3 Z M4 21 C4 16 8 14 12 14 C16 14 20 16 20 21 Z";
 
         private bool _fetchingVersions;
         private bool _installingVersion;
@@ -139,8 +151,9 @@ namespace BRStrap.UI
             _paths = new StackPanel();
             stack.Children.Add(VersionCard());
             stack.Children.Add(ApplyCard());
+            stack.Children.Add(OptimizationCard());
             stack.Children.Add(DiscordCard());
-            stack.Children.Add(Section("ONDE GRAVA",
+            stack.Children.Add(Section(IconFolder, "ONDE GRAVA",
                 "merge em cada ClientAppSettings; o arquivo antigo vai para o backup", _paths));
 
             stack.Children.Add(BackupCard());
@@ -177,15 +190,79 @@ namespace BRStrap.UI
 
         private UIElement BuildHeader()
         {
-            StackPanel head = new StackPanel();
-            head.Margin = new Thickness(0, 0, 0, 14);
-            head.Children.Add(Palette.Label("CONFIGURAÇÕES", 26, Palette.Text, FontWeights.Bold));
+            // Hero band: a gradient wash keeps the title readable over the
+            // wallpaper, matching the home page.
+            Border hero = new Border();
+            hero.Margin = new Thickness(0, 0, 0, 12);
+            hero.Padding = new Thickness(16, 13, 16, 13);
+            hero.CornerRadius = new CornerRadius(12);
+            hero.BorderThickness = new Thickness(1);
+            hero.BorderBrush = Palette.Line;
+
+            LinearGradientBrush wash = new LinearGradientBrush();
+            wash.StartPoint = new Point(0, 0);
+            wash.EndPoint = new Point(1, 0);
+            wash.GradientStops.Add(new GradientStop(Color.FromArgb(244, 11, 12, 14), 0));
+            wash.GradientStops.Add(new GradientStop(Color.FromArgb(210, 11, 12, 14), 0.55));
+            wash.GradientStops.Add(new GradientStop(Color.FromArgb(150, 11, 12, 14), 1));
+            hero.Background = wash;
+
+            Grid header = new Grid();
+            header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            StackPanel left = new StackPanel();
+            left.Orientation = Orientation.Horizontal;
+
+            Border markBox = new Border();
+            markBox.Width = 40;
+            markBox.Height = 40;
+            markBox.CornerRadius = new CornerRadius(11);
+            markBox.Background = Palette.AccentDim;
+            markBox.BorderBrush = Palette.Line;
+            markBox.BorderThickness = new Thickness(1);
+            markBox.VerticalAlignment = VerticalAlignment.Center;
+            markBox.Child = Palette.Icon(IconSliders, 19, Palette.Accent);
+            left.Children.Add(markBox);
+
+            StackPanel words = new StackPanel();
+            words.VerticalAlignment = VerticalAlignment.Center;
+            words.Margin = new Thickness(12, 0, 0, 0);
+
+            TextBlock title = Palette.Label("CONFIGURAÇÕES", 25, Palette.Text, FontWeights.Bold);
+            title.FontFamily = Palette.Display;
+            words.Children.Add(title);
 
             TextBlock sub = Palette.Label("versões do Roblox, aplicação, caminhos, backups e catálogo",
                 11.5, Palette.Muted, FontWeights.Normal);
-            sub.Margin = new Thickness(0, 1, 0, 0);
-            head.Children.Add(sub);
-            return head;
+            sub.Margin = new Thickness(0, 2, 0, 0);
+            words.Children.Add(sub);
+            left.Children.Add(words);
+            header.Children.Add(left);
+
+            Border pill = new Border();
+            pill.Background = new SolidColorBrush(Color.FromArgb(160, 5, 5, 6));
+            pill.BorderBrush = Palette.Line;
+            pill.BorderThickness = new Thickness(1);
+            pill.CornerRadius = new CornerRadius(20);
+            pill.Padding = new Thickness(11, 4, 13, 4);
+            pill.VerticalAlignment = VerticalAlignment.Center;
+
+            StackPanel pillLine = new StackPanel();
+            pillLine.Orientation = Orientation.Horizontal;
+
+            Border dot = Palette.Dot(Palette.Accent, 6);
+            dot.Margin = new Thickness(0, 0, 7, 0);
+            pillLine.Children.Add(dot);
+            pillLine.Children.Add(Palette.Label("salvo automaticamente", 10.5,
+                Palette.Text, FontWeights.Normal));
+            pill.Child = pillLine;
+
+            Grid.SetColumn(pill, 1);
+            header.Children.Add(pill);
+
+            hero.Child = header;
+            return hero;
         }
 
         // ---------- Roblox / offsets versions ----------
@@ -193,20 +270,6 @@ namespace BRStrap.UI
         private UIElement VersionCard()
         {
             StackPanel content = new StackPanel();
-
-            Grid head = new Grid();
-            head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-            StackPanel title = new StackPanel();
-            title.Orientation = Orientation.Horizontal;
-            title.Children.Add(Palette.Icon("M13 2 L4 14 H11 L10 22 L20 9 H13 Z", 14, Palette.Accent));
-
-            TextBlock titleText = Palette.Label("VERSÃO DO ROBLOX & COMPATIBILIDADE", 10.5,
-                Palette.Accent, FontWeights.SemiBold);
-            titleText.Margin = new Thickness(8, 0, 0, 0);
-            title.Children.Add(titleText);
-            head.Children.Add(title);
 
             StackPanel actions = new StackPanel();
             actions.Orientation = Orientation.Horizontal;
@@ -229,9 +292,8 @@ namespace BRStrap.UI
 
             actions.Children.Add(_refreshButton);
 
-            Grid.SetColumn(actions, 1);
-            head.Children.Add(actions);
-            content.Children.Add(head);
+            content.Children.Add(CardHead(IconBolt, "VERSÃO DO ROBLOX & COMPATIBILIDADE",
+                null, actions));
 
             Grid boxes = new Grid();
             boxes.Margin = new Thickness(0, 12, 0, 0);
@@ -304,9 +366,7 @@ namespace BRStrap.UI
             footer.Children.Add(_fixButton);
             content.Children.Add(footer);
 
-            Border card = Palette.Card(content);
-            card.Margin = new Thickness(0, 0, 0, 10);
-            return card;
+            return SettingsCard(content);
         }
 
         private static Border VersionBox(string label, TextBlock value, TextBlock sub)
@@ -314,7 +374,7 @@ namespace BRStrap.UI
             StackPanel body = new StackPanel();
             body.Children.Add(Palette.Label(label, 8.5, Palette.Muted, FontWeights.SemiBold));
 
-            value.Margin = new Thickness(0, 6, 0, 0);
+            value.Margin = new Thickness(0, 7, 0, 0);
             value.TextTrimming = TextTrimming.CharacterEllipsis;
             body.Children.Add(value);
 
@@ -326,8 +386,8 @@ namespace BRStrap.UI
             box.Background = Palette.PanelAlt;
             box.BorderBrush = Palette.Line;
             box.BorderThickness = new Thickness(1);
-            box.CornerRadius = new CornerRadius(6);
-            box.Padding = new Thickness(12, 10, 12, 10);
+            box.CornerRadius = new CornerRadius(8);
+            box.Padding = new Thickness(13, 11, 13, 11);
             box.Child = body;
             return box;
         }
@@ -1132,43 +1192,120 @@ namespace BRStrap.UI
             Refresh();
         }
 
-        private static UIElement Section(string title, string hint, UIElement body)
+        private static Border SettingsCard(UIElement content)
         {
-            StackPanel content = new StackPanel();
-            content.Children.Add(Palette.Label(title, 9.5, Palette.Muted, FontWeights.SemiBold));
-
-            if (!string.IsNullOrEmpty(hint))
-            {
-                TextBlock hintBlock = Palette.Label(hint, 10.5, Palette.Muted, FontWeights.Normal);
-                hintBlock.Margin = new Thickness(0, 2, 0, 10);
-                content.Children.Add(hintBlock);
-            }
-            content.Children.Add(body);
-
-            Border card = Palette.Card(content);
+            Border card = Palette.Card(content, new Thickness(16, 13, 16, 14));
+            card.CornerRadius = new CornerRadius(10);
             card.Margin = new Thickness(0, 0, 0, 10);
             return card;
         }
 
+        // Shared card header: accent tick, icon square and an optional action
+        // area, so every settings card matches the home stat cards.
+        private static StackPanel CardHead(string icon, string title, string hint,
+            FrameworkElement right)
+        {
+            StackPanel wrapper = new StackPanel();
+
+            Border tick = new Border();
+            tick.Width = 22;
+            tick.Height = 2;
+            tick.CornerRadius = new CornerRadius(1);
+            tick.Background = Palette.Accent;
+            tick.HorizontalAlignment = HorizontalAlignment.Left;
+            tick.Margin = new Thickness(0, 0, 0, 9);
+            wrapper.Children.Add(tick);
+
+            Grid row = new Grid();
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            StackPanel left = new StackPanel();
+            left.Orientation = Orientation.Horizontal;
+
+            Border iconBox = new Border();
+            iconBox.Width = 24;
+            iconBox.Height = 24;
+            iconBox.CornerRadius = new CornerRadius(7);
+            iconBox.Background = Palette.AccentDim;
+            iconBox.Margin = new Thickness(0, 0, 9, 0);
+            iconBox.Child = Palette.Icon(icon, 12, Palette.Accent);
+            left.Children.Add(iconBox);
+
+            StackPanel words = new StackPanel();
+            words.VerticalAlignment = VerticalAlignment.Center;
+
+            TextBlock titleBlock = Palette.Label(title, 9.5, Palette.Muted, FontWeights.SemiBold);
+            words.Children.Add(titleBlock);
+
+            if (!string.IsNullOrEmpty(hint))
+            {
+                TextBlock hintBlock = Palette.Label(hint, 10.5, Palette.Muted, FontWeights.Normal);
+                hintBlock.Margin = new Thickness(0, 2, 0, 0);
+                hintBlock.TextWrapping = TextWrapping.Wrap;
+                words.Children.Add(hintBlock);
+            }
+            left.Children.Add(words);
+            row.Children.Add(left);
+
+            if (right != null)
+            {
+                right.VerticalAlignment = VerticalAlignment.Center;
+                Grid.SetColumn(right, 1);
+                row.Children.Add(right);
+            }
+
+            wrapper.Children.Add(row);
+            return wrapper;
+        }
+
+        private static UIElement Section(string icon, string title, string hint, UIElement body)
+        {
+            StackPanel content = new StackPanel();
+            content.Children.Add(CardHead(icon, title, hint, null));
+
+            StackPanel padded = new StackPanel();
+            padded.Margin = new Thickness(0, 11, 0, 0);
+            padded.Children.Add(body);
+            content.Children.Add(padded);
+
+            return SettingsCard(content);
+        }
+
         private static UIElement PathRow(string label, string path)
         {
+            bool exists = File.Exists(path);
+
             Grid row = new Grid();
-            row.Margin = new Thickness(0, 0, 0, 6);
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(150) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-            TextBlock name = Palette.Label(label, 11, Palette.Text, FontWeights.SemiBold);
-            row.Children.Add(name);
+            StackPanel nameRow = new StackPanel();
+            nameRow.Orientation = Orientation.Horizontal;
+
+            FrameworkElement icon = Palette.Icon(IconFolder, 11, exists ? Palette.Muted : Palette.Bad);            icon.Margin = new Thickness(0, 0, 6, 0);
+            nameRow.Children.Add(icon);
+            nameRow.Children.Add(Palette.Label(label, 10.5, Palette.Text, FontWeights.SemiBold));
+            row.Children.Add(nameRow);
 
             TextBlock value = Palette.Label(path, 10.5,
-                File.Exists(path) ? Palette.Muted : Palette.Bad, FontWeights.Normal);
+                exists ? Palette.Muted : Palette.Bad, FontWeights.Normal);
             value.FontFamily = Palette.Mono;
             value.TextTrimming = TextTrimming.CharacterEllipsis;
+            value.VerticalAlignment = VerticalAlignment.Center;
             value.ToolTip = path;
             Grid.SetColumn(value, 1);
             row.Children.Add(value);
 
-            return row;
+            Border shell = new Border();
+            shell.Background = Palette.PanelAlt;
+            shell.BorderBrush = Palette.Line;
+            shell.BorderThickness = new Thickness(1);
+            shell.CornerRadius = new CornerRadius(6);
+            shell.Padding = new Thickness(10, 7, 10, 7);
+            shell.Margin = new Thickness(0, 0, 0, 6);
+            shell.Child = row;
+            return shell;
         }
 
         private UIElement ApplyCard()
@@ -1220,8 +1357,48 @@ namespace BRStrap.UI
             row.Children.Add(toggle);
 
             body.Children.Add(row);
-            return Section("APLICAÇÃO",
+            return Section(IconSliders, "APLICAÇÃO",
                 "controle o que entra no Roblox e no ClientAppSettings", body);
+        }
+
+        // One toggle that applies the fixed performance set from Optimizer:
+        // low render quality, capped dynamic resolution, no textures, cheaper
+        // shadows and no post FX. The card shows only the option name.
+        private UIElement OptimizationCard()
+        {
+            StackPanel body = new StackPanel();
+
+            Grid row = new Grid();
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            StackPanel text = new StackPanel();
+            text.Children.Add(Palette.Label("Modo Desempenho", 12,
+                Palette.Text, FontWeights.SemiBold));
+
+            TextBlock hint = Palette.Label(
+                "conjunto fixo de flags de desempenho e qualidade gráfica no mínimo",
+                10.5, Palette.Muted, FontWeights.Normal);
+            hint.Margin = new Thickness(0, 3, 14, 0);
+            hint.TextWrapping = TextWrapping.Wrap;
+            text.Children.Add(hint);
+            row.Children.Add(text);
+
+            ToggleSwitch toggle = new ToggleSwitch(_state.Settings.Optimize);
+            toggle.HorizontalAlignment = HorizontalAlignment.Right;
+            toggle.VerticalAlignment = VerticalAlignment.Center;
+            toggle.Changed += delegate
+            {
+                _state.SetOptimize(toggle.IsOn);
+                if (toggle.IsOn)
+                    _state.Log("OK", "Modo Desempenho ATIVADO: " + Optimizer.KeyCount +
+                        " flags de desempenho + qualidade grafica no minimo");
+            };
+            Grid.SetColumn(toggle, 1);
+            row.Children.Add(toggle);
+
+            body.Children.Add(row);
+            return Section(IconBolt, "OTIMIZAÇÃO", string.Empty, body);
         }
 
         private UIElement DiscordCard()
@@ -1233,12 +1410,12 @@ namespace BRStrap.UI
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
             StackPanel text = new StackPanel();
-            text.Children.Add(Palette.Label("atividade no Discord", 12,
+            text.Children.Add(Palette.Label("Atividade no Discord", 12,
                 Palette.Text, FontWeights.SemiBold));
 
             TextBlock hint = Palette.Label(
-                "mostra o BRstrap no seu perfil enquanto o app estiver aberto; " +
-                "o aplicativo do Discord precisa estar aberto",
+                "mostra \"INJETOR BR DE FLAGS\" no seu perfil enquanto o app estiver aberto. " +
+                "O Discord vê só a contagem de flags; a lista completa fica na página FastFlags.",
                 10.5, Palette.Muted, FontWeights.Normal);
             hint.Margin = new Thickness(0, 3, 14, 0);
             hint.TextWrapping = TextWrapping.Wrap;
@@ -1261,7 +1438,8 @@ namespace BRStrap.UI
             row.Children.Add(toggle);
 
             body.Children.Add(row);
-            return Section("DISCORD", string.Empty, body);
+
+            return Section(IconChat, "DISCORD", string.Empty, body);
         }
 
         private UIElement BackupCard()
@@ -1293,27 +1471,54 @@ namespace BRStrap.UI
             data.Click += delegate { Open(ClientSettings.AppDir); };
             body.Children.Add(data);
 
-            return Section("BACKUP", "um conjunto por gravação, com manifest", body);
+            return Section(IconArchive, "BACKUP",
+                "um conjunto por gravação, com manifest", body);
         }
 
         private UIElement CatalogCard()
         {
             StackPanel body = new StackPanel();
 
+            Border sourceBox = new Border();
+            sourceBox.Background = Palette.PanelAlt;
+            sourceBox.BorderBrush = Palette.Line;
+            sourceBox.BorderThickness = new Thickness(1);
+            sourceBox.CornerRadius = new CornerRadius(6);
+            sourceBox.Padding = new Thickness(10, 7, 10, 7);
+
+            StackPanel sourceBody = new StackPanel();
+            sourceBody.Children.Add(Palette.Label("ARQUIVO DO CATÁLOGO", 8.5,
+                Palette.Muted, FontWeights.SemiBold));
+
             TextBlock source = Palette.Label(_state.Catalog.Source, 10.5, Palette.Text,
                 FontWeights.Normal);
             source.FontFamily = Palette.Mono;
             source.TextTrimming = TextTrimming.CharacterEllipsis;
-            body.Children.Add(source);
+            source.Margin = new Thickness(0, 4, 0, 0);
+            sourceBody.Children.Add(source);
 
-            TextBlock count = Palette.Label(
-                _state.Catalog.Flags.Count.ToString("N0", CultureInfo.InvariantCulture) +
-                " flags  ·  " + (_state.Catalog.External ? "arquivo externo" : "embutido no exe"),
+            sourceBox.Child = sourceBody;
+            body.Children.Add(sourceBox);
+
+            StackPanel meta = new StackPanel();
+            meta.Orientation = Orientation.Horizontal;
+            meta.Margin = new Thickness(0, 9, 0, 10);
+
+            Border count = Palette.Chip(
+                _state.Catalog.Flags.Count.ToString("N0", CultureInfo.InvariantCulture) + " flags",
+                Palette.Accent);
+            count.VerticalAlignment = VerticalAlignment.Center;
+            meta.Children.Add(count);
+
+            TextBlock origin = Palette.Label(
+                _state.Catalog.External ? "arquivo externo" : "embutido no exe",
                 10.5, Palette.Muted, FontWeights.Normal);
-            count.Margin = new Thickness(0, 4, 0, 10);
-            body.Children.Add(count);
+            origin.Margin = new Thickness(8, 0, 0, 0);
+            meta.Children.Add(origin);
+            body.Children.Add(meta);
 
             Button open = Palette.MakeButton("Abrir pasta do catálogo", false);
+            open.HorizontalAlignment = HorizontalAlignment.Left;
             open.Click += delegate
             {
                 string folder = _state.Catalog.External
@@ -1323,38 +1528,64 @@ namespace BRStrap.UI
             };
             body.Children.Add(open);
 
-            return Section("CATÁLOGO", "só o offsets.json que veio junto; nada inventado", body);
+            return Section(IconBook, "CATÁLOGO",
+                "só o offsets.json que veio junto; nada inventado", body);
         }
 
         private UIElement AboutCard()
         {
             StackPanel body = new StackPanel();
 
-            TextBlock wordmark = Palette.Label("BRstrap", 26, Palette.Text,
-                FontWeights.Bold);
-            wordmark.HorizontalAlignment = HorizontalAlignment.Left;
-            body.Children.Add(wordmark);
+            StackPanel brand = new StackPanel();
+            brand.Orientation = Orientation.Horizontal;
 
-            TextBlock name = Palette.Label("versão " + AppIcon.Version, 13, Palette.Muted,
+            Border logoBox = new Border();
+            logoBox.Width = 46;
+            logoBox.Height = 46;
+            logoBox.CornerRadius = new CornerRadius(12);
+            logoBox.Background = Palette.AccentDim;
+            logoBox.BorderBrush = Palette.Line;
+            logoBox.BorderThickness = new Thickness(1);
+            logoBox.VerticalAlignment = VerticalAlignment.Center;
+
+            Image mark = new Image();
+            mark.Source = AppIcon.Mark();
+            mark.Width = 26;
+            mark.Height = 26;
+            mark.Stretch = Stretch.Uniform;
+            RenderOptions.SetBitmapScalingMode(mark, BitmapScalingMode.HighQuality);
+            logoBox.Child = mark;
+            brand.Children.Add(logoBox);
+
+            StackPanel words = new StackPanel();
+            words.VerticalAlignment = VerticalAlignment.Center;
+            words.Margin = new Thickness(12, 0, 0, 0);
+
+            TextBlock wordmark = Palette.Label("BRstrap", 24, Palette.Text, FontWeights.Bold);
+            wordmark.FontFamily = Palette.Display;
+            words.Children.Add(wordmark);
+
+            TextBlock name = Palette.Label("versão " + AppIcon.Version, 11, Palette.Muted,
                 FontWeights.SemiBold);
-            name.Margin = new Thickness(0, 6, 0, 0);
-            body.Children.Add(name);
+            name.Margin = new Thickness(0, 2, 0, 0);
+            words.Children.Add(name);
+            brand.Children.Add(words);
+            body.Children.Add(brand);
 
-            TextBlock line = Palette.Label("injetor de FastFlags · .NET Framework 4.8 · WPF",
+            Border divider = Palette.Divider();
+            divider.Margin = new Thickness(0, 13, 0, 11);
+            body.Children.Add(divider);
+
+            TextBlock author = Palette.Label("projeto e interface: S7HU", 10.5,
+                Palette.Muted, FontWeights.SemiBold);
+            body.Children.Add(author);
+
+            TextBlock line = Palette.Label("FastFlags e desempenho · .NET Framework 4.8 · WPF",
                 10.5, Palette.Muted, FontWeights.Normal);
-            line.Margin = new Thickness(0, 3, 0, 0);
+            line.Margin = new Thickness(0, 4, 0, 0);
             body.Children.Add(line);
 
-            TextBlock note = Palette.Label(
-                "A injeção escreve na memória do Roblox em execução e também no " +
-                "ClientAppSettings; o cache de offsets fica em offsets.json. " +
-                "O catálogo embutido fornece nomes e tipos, não os endereços do build.",
-                10.5, Palette.Muted, FontWeights.Normal);
-            note.Margin = new Thickness(0, 8, 0, 0);
-            note.TextWrapping = TextWrapping.Wrap;
-            body.Children.Add(note);
-
-            return Section("SOBRE", string.Empty, body);
+            return Section(IconPerson, "SOBRE", string.Empty, body);
         }
 
         private void Open(string path)
