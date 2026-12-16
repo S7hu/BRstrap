@@ -202,9 +202,9 @@ namespace BRStrap.UI
             left.Orientation = Orientation.Horizontal;
 
             Border avatar = new Border();
-            avatar.Width = 40;
-            avatar.Height = 40;
-            avatar.CornerRadius = new CornerRadius(12);
+            avatar.Width = 44;
+            avatar.Height = 44;
+            avatar.CornerRadius = new CornerRadius(13);
             avatar.Background = Palette.PanelAlt;
             avatar.BorderBrush = new SolidColorBrush(Color.FromArgb(125, accent.R, accent.G, accent.B));
             avatar.BorderThickness = new Thickness(1);
@@ -239,9 +239,9 @@ namespace BRStrap.UI
                 picture.Children.Add(shade);
 
                 Border frame = new Border();
-                frame.CornerRadius = new CornerRadius(11);
+                frame.CornerRadius = new CornerRadius(12);
                 frame.ClipToBounds = true;
-                frame.Clip = new RectangleGeometry(new Rect(0, 0, 38, 38), 11, 11);
+                frame.Clip = new RectangleGeometry(new Rect(0, 0, 42, 42), 12, 12);
                 frame.Child = picture;
                 avatar.Child = frame;
             }
