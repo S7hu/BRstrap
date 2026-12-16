@@ -27,6 +27,8 @@ namespace BRStrap.UI
         private const string IconPresets = "M4 5 H20 V8 H4 Z M4 10.5 H20 V13.5 H4 Z M4 16 H14 V19 H4 Z";
         private const string IconSettings = "M4 6 H20 V8 H4 Z M4 16 H20 V18 H4 Z M9 4 V10 H11 V4 Z M14 14 V20 H16 V14 Z";
         private const string IconLogs = "M5 4 H19 V6 H5 Z M5 9 H19 V11 H5 Z M5 14 H19 V16 H5 Z M5 19 H14 V21 H5 Z";
+        private const string IconTextures =
+            "M3 3 H10 V10 H3 Z M14 3 H21 V10 H14 Z M3 14 H10 V21 H3 Z M14 14 H21 V21 H14 Z";
         private const string IconSupport = "M4 5 H20 V16 H12 L7 20 V16 H4 Z M8 9 H16 M8 13 H14";
         private const string IconUpdate = "M12 3 V15 M6 9 L12 15 L18 9 M4 20 H20";
         private const string IconAssistant =
@@ -52,6 +54,7 @@ namespace BRStrap.UI
         private readonly CustomizationView _customization;
         private readonly SettingsView _settings;
         private readonly LogsView _logs;
+        private readonly TexturesView _textures;
         private readonly SupportView _support;
         private readonly UpdateView _update;
         private readonly AssistantView _assistant;
@@ -138,6 +141,7 @@ namespace BRStrap.UI
                 ApplyWindowLayout);
             _settings = new SettingsView(_state, ApplyDiscordPresence);
             _logs = new LogsView(_state);
+            _textures = new TexturesView(_state);
             _support = new SupportView(_state);
             _update = new UpdateView(_state, _preview);
             _assistant = new AssistantView(_state);
@@ -152,10 +156,11 @@ namespace BRStrap.UI
             _host.Children.Add(_support);
             _host.Children.Add(_update);
             _host.Children.Add(_assistant);
+            _host.Children.Add(_textures);
 
-            _nav = new Button[9];
-            _glyphs = new Path[9];
-            _navLabels = new TextBlock[9];
+            _nav = new Button[10];
+            _glyphs = new Path[10];
+            _navLabels = new TextBlock[10];
 
             _root = new Grid();
             _root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -1072,9 +1077,9 @@ namespace BRStrap.UI
                     new string[] { "FastFlags", "Presets", "Customização" },
                     new int[] { 1, 2, 3 }, true));
                 groups.Children.Add(NavGroup("FERRAMENTAS",
-                    new string[] { IconLogs, IconAssistant, IconUpdate },
-                    new string[] { "Logs", "IA", "Atualizar" },
-                    new int[] { 4, 8, 7 }, true));
+                    new string[] { IconLogs, IconTextures, IconAssistant, IconUpdate },
+                    new string[] { "Logs", "Texturas", "IA", "Atualizar" },
+                    new int[] { 4, 9, 8, 7 }, true));
                 groups.Children.Add(NavGroup("AJUDA",
                     new string[] { IconSupport },
                     new string[] { "Suporte" },
@@ -1112,9 +1117,9 @@ namespace BRStrap.UI
                 new string[] { "FastFlags", "Presets", "Customização" },
                 new int[] { 1, 2, 3 }, false));
             groupsH.Children.Add(NavGroup("FERRAMENTAS",
-                new string[] { IconLogs, IconAssistant, IconUpdate },
-                new string[] { "Logs", "IA", "Atualizar" },
-                new int[] { 4, 8, 7 }, false));
+                new string[] { IconLogs, IconTextures, IconAssistant, IconUpdate },
+                new string[] { "Logs", "Texturas", "IA", "Atualizar" },
+                new int[] { 4, 9, 8, 7 }, false));
             groupsH.Children.Add(NavGroup("AJUDA",
                 new string[] { IconSupport },
                 new string[] { "Suporte" },
@@ -1502,6 +1507,7 @@ namespace BRStrap.UI
             _support.Visibility = page == 6 ? Visibility.Visible : Visibility.Collapsed;
             _update.Visibility = page == 7 ? Visibility.Visible : Visibility.Collapsed;
             _assistant.Visibility = page == 8 ? Visibility.Visible : Visibility.Collapsed;
+            _textures.Visibility = page == 9 ? Visibility.Visible : Visibility.Collapsed;
 
             ApplyNavSelection();
 
@@ -1513,6 +1519,7 @@ namespace BRStrap.UI
             if (page == 5) _settings.Refresh();
             if (page == 7) _update.Refresh();
             if (page == 8) _assistant.Refresh();
+            if (page == 9) _textures.Refresh();
 
             // Fade and slide the freshly opened page. The first paint (before
             // the window is loaded) is left alone so startup stays instant.
@@ -1529,7 +1536,8 @@ namespace BRStrap.UI
             else if (page == 5) active = _settings;
             else if (page == 6) active = _support;
             else if (page == 7) active = _update;
-            else active = _assistant;
+            else if (page == 8) active = _assistant;
+            else active = _textures;
             Palette.PlayEntrance(active, 10, 210);
         }
 

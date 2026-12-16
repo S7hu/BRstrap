@@ -21,6 +21,13 @@ namespace BRStrap.Core
         // added to the payload and the memory pass.
         public bool Optimize = false;
 
+        // Texturas page: -1 means "padrão do Roblox" (no texture override),
+        // 0..3 is the forced texture quality. The grass and sky toggles add
+        // their allowlisted flags while on.
+        public int TextureQuality = TextureFlags.QualityOff;
+        public bool TextureNoGrass = false;
+        public bool TextureGraySky = false;
+
         // Ask GitHub for a newer BRstrap when the app starts. Off by default
         // while AppUpdater.AutoSyncEnabled is false; the update page toggle can
         // still turn it back on at runtime.
@@ -49,12 +56,17 @@ namespace BRStrap.Core
 
         public static Settings Load()
         {
+            return Load(ClientSettings.SettingsPath);
+        }
+
+        public static Settings Load(string path)
+        {
             Settings settings = new Settings();
             try
             {
-                if (!File.Exists(ClientSettings.SettingsPath)) return settings;
+                if (string.IsNullOrEmpty(path) || !File.Exists(path)) return settings;
 
-                JObj root = Json.ParseObject(File.ReadAllText(ClientSettings.SettingsPath));
+                JObj root = Json.ParseObject(File.ReadAllText(path));
 
                 object cap = root["frameCap"];
                 if (cap is long)
@@ -68,6 +80,19 @@ namespace BRStrap.Core
                     settings.AutoApplyOnLaunch = (bool)root["autoApplyOnLaunch"];
                 if (root["presetOnly"] is bool) settings.PresetOnly = (bool)root["presetOnly"];
                 if (root["optimize"] is bool) settings.Optimize = (bool)root["optimize"];
+
+                object textureQuality = root["textureQuality"];
+                if (textureQuality is long)
+                {
+                    long value = (long)textureQuality;
+                    if (value >= TextureFlags.QualityOff && value <= TextureFlags.QualityMax)
+                        settings.TextureQuality = (int)value;
+                }
+                if (root["textureNoGrass"] is bool)
+                    settings.TextureNoGrass = (bool)root["textureNoGrass"];
+                if (root["textureGraySky"] is bool)
+                    settings.TextureGraySky = (bool)root["textureGraySky"];
+
                 if (root["autoUpdateCheck"] is bool)
                     settings.AutoUpdateCheck =
                         (bool)root["autoUpdateCheck"] && AppUpdater.AutoSyncEnabled;
@@ -146,6 +171,13 @@ namespace BRStrap.Core
                 return;
             }
 
+            Save(ClientSettings.SettingsPath);
+        }
+
+        public void Save(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return;
+
             JObj root = new JObj();
             root["frameCap"] = (long)FrameCap;
             root["autoReapply"] = AutoReapply;
@@ -153,6 +185,9 @@ namespace BRStrap.Core
             root["autoApplyOnLaunch"] = AutoApplyOnLaunch;
             root["presetOnly"] = PresetOnly;
             root["optimize"] = Optimize;
+            root["textureQuality"] = (long)TextureQuality;
+            root["textureNoGrass"] = TextureNoGrass;
+            root["textureGraySky"] = TextureGraySky;
             root["autoUpdateCheck"] = AutoUpdateCheck;
             root["lightLogs"] = LightLogs;
             root["glass"] = Glass;
@@ -164,7 +199,7 @@ namespace BRStrap.Core
             root["backgroundDim"] = (long)BackgroundDim;
             root["windowLayout"] = WindowLayout ?? "horizontal";
 
-            SaveQuietly(ClientSettings.SettingsPath, Json.Write(root, true));
+            SaveQuietly(path, Json.Write(root, true));
         }
 
         // Settings are saved straight from UI handlers, so a locked or

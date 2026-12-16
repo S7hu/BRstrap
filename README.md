@@ -68,6 +68,7 @@ salvo continua em `flags.json` e volta a ser gravado na proxima abertura.
 | Presets | conjuntos nomeados salvos em disco, carregar e apagar; a troca de preset fica registrada no log |
 | Customizacao | cor dos botoes com paleta HSV e hexadecimal, cor secundaria, efeito vidro, imagem ou GIF de fundo, escurecimento e formato da janela |
 | Logs | busca, filtro por nivel, flags injetadas na memoria com data e hora, valor alterado de cada flag, fundo branco com texto preto e limpeza total |
+| Texturas | qualidade das texturas (0-3 ou padrao), sem grama e ceu cinza usando so flags da allowlist, com prioridade do Modo Desempenho |
 | Configuracoes | aplicacao (so flags preset), caminhos dos alvos, backups, catalogo, versao |
 | Atualizar | verifica no GitHub a ultima release, baixa e instala a atualizacao do BRstrap |
 | Suporte | meu Discord, os dois servidores da comunidade e o passo a passo para pedir ajuda |
@@ -96,6 +97,27 @@ data e o botao Atualizar recarrega o historico. **Limpar** apaga as entradas em
 memoria, o historico carregado e todos os arquivos de log, inclusive o
 `brstrap.log` antigo; o historico de flags na memoria nao e apagado por ele.
 A rolagem acompanha as novas entradas automaticamente.
+
+## Texturas
+
+A pagina **Texturas** fica logo depois de **Logs** e reune os controles de
+textura, grama e ceu com flags da allowlist oficial:
+
+- **Qualidade das texturas**: Padrao, Minima (0), Baixa (1), Media (2) ou Alta
+  (3); usa `DFFlagTextureQualityOverrideEnabled = true` e
+  `DFIntTextureQualityOverride`.
+- **Sem grama**: `FIntFRMMinGrassDistance = 0`, `FIntFRMMaxGrassDistance = 0` e
+  `FIntGrassMovementReducedMotionFactor = 0`.
+- **Ceu cinza**: `FFlagDebugSkyGray = true`.
+
+As escolhas ficam em `settings.json` (`textureQuality`, `textureNoGrass`,
+`textureGraySky`) e entram na memoria e no `ClientAppSettings`. Enquanto uma
+opcao esta ativa, ela vence uma flag manual com o mesmo nome (inclusive outro
+prefixo/caixa); o **Modo Desempenho**, quando ligado, vence a pagina e fixa
+textura minima (0), sem grama e ceu cinza. Desligar a ultima opcao remove as
+flags do `ClientAppSettings` (na memoria valem ate reiniciar o Roblox). O card
+**Allowlist do Roblox** lista as flags de terreno/textura que o cliente atual
+ignora, sem injecao para contorna-las.
 
 ## Efeito vidro
 
@@ -138,7 +160,7 @@ flag faz (prefixos e tipo, flags conhecidas do BRstrap e heuristica pelo nome,
 avisando quando o `offsets.json` so tem nome e RVA), procura flags no catalogo por
 assunto, le o estado ao vivo do app (Roblox, offsets, flags, modos, memoria,
 backups, log) e responde fluxos de problema: injecao, framecap, versao/offsets,
-modo presets, modo desempenho, backup, Discord, logs, atualizacao, limpeza ao
+modo presets, modo desempenho, texturas, backup, Discord, logs, atualizacao, limpeza ao
 sair, monitor, customizacao e caminhos. O painel **Estado agora** mostra as
 checagens ao vivo. Nada e enviado pela internet. O assistente nao ajuda a burlar
 Byfron/Hyperion, anti-cheat ou sistemas de banimento.
@@ -265,7 +287,7 @@ despercebidos depois que o processo pai termina.
 %LOCALAPPDATA%\BRStrap\
   flags.json        conjunto carregado
   applied.json      estado do conjunto durante a sessao
-  settings.json     auto-reapply, framerate cap, tema, formato e fundo
+  settings.json     auto-reapply, framerate cap, tema, formato, fundo e texturas
   memory-flags.json flags injetadas na memoria com valor e data/hora
   global-settings.json  backup do FramerateCap e da qualidade gráfica originais
                         (restaurados e apagados ao fechar)

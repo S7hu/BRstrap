@@ -49,6 +49,9 @@ namespace BRStrap.Core
         public int FrameCap;
         public bool PresetOnly;
         public bool Optimize;
+        public int TextureQuality;
+        public bool TextureNoGrass;
+        public bool TextureGraySky;
         public bool AutoReapply;
         public int IntervalSeconds;
         public bool MemoryRunning;
@@ -251,6 +254,9 @@ namespace BRStrap.Core
             s.FrameCap = _state.Settings.FrameCap;
             s.PresetOnly = _state.Settings.PresetOnly;
             s.Optimize = _state.Settings.Optimize;
+            s.TextureQuality = _state.Settings.TextureQuality;
+            s.TextureNoGrass = _state.Settings.TextureNoGrass;
+            s.TextureGraySky = _state.Settings.TextureGraySky;
             s.AutoReapply = _state.Settings.AutoReapply;
             s.IntervalSeconds = _state.Settings.IntervalSeconds;
             s.MemoryRunning = _state.MemoryRunning;
@@ -469,6 +475,11 @@ namespace BRStrap.Core
             if (ContainsAny(norm, "framecap", "frame cap", "limite de fps", "limite de quadros",
                     "travar fps", "task scheduler", "target fps", "targetfps", "cap de fps", "fps cap"))
                 return FrameCapAnswer(s);
+
+            if ((ContainsWord(norm, "textura", "texturas") ||
+                 ContainsAny(norm, "qualidade das texturas", "ceu cinza")) &&
+                !ContainsAny(norm, "sem textura", "chao", "allowlist"))
+                return TexturesAnswer(s);
 
             if (ContainsAny(norm, "modo desempenho", "desempenho", "otimiza", "qualidade grafica",
                     "melhorar fps", "fps baixo", "travando", "sem textura", "chao", "grama") ||
@@ -701,6 +712,34 @@ namespace BRStrap.Core
                 sb.Append("Reinicie o Roblox para a mudança de qualidade e o que está em memória valerem.");
             else if (!s.Optimize)
                 sb.Append("Para ligar, use o toggle Modo Desempenho em Configurações e abra o Roblox depois.");
+            sb.AppendLine();
+            sb.AppendLine();
+            sb.Append("Para escolher textura, grama e céu separadamente, use a aba Texturas (depois de Logs).");
+            return sb.ToString();
+        }
+
+        private string TexturesAnswer(AssistantSnapshot s)
+        {
+            StringBuilder sb = new StringBuilder();
+            sb.AppendLine("Aba Texturas");
+            sb.AppendLine();
+            sb.AppendLine("Agora: " + (s.Optimize
+                ? "Modo Desempenho ligado (tem prioridade: textura mínima, sem grama e céu cinza)"
+                : TextureFlags.Describe(s.TextureQuality, s.TextureNoGrass, s.TextureGraySky)) + ".");
+            sb.AppendLine();
+            sb.AppendLine("A página fica depois de Logs e aplica apenas flags da allowlist oficial:");
+            sb.AppendLine("• Qualidade das texturas: DFFlagTextureQualityOverrideEnabled = true e " +
+                "DFIntTextureQualityOverride = 0 a 3 (0 é o mínimo; Padrão remove a sobrescrita).");
+            sb.AppendLine("• Sem grama: FIntFRMMinGrassDistance = 0, FIntFRMMaxGrassDistance = 0 e " +
+                "FIntGrassMovementReducedMotionFactor = 0.");
+            sb.AppendLine("• Céu cinza: FFlagDebugSkyGray = true (céu plano, sem estrelas).");
+            sb.AppendLine();
+            sb.AppendLine("As escolhas ficam salvas em settings.json e entram na memória e no ClientAppSettings. " +
+                "Enquanto uma opção está ativa, ela tem prioridade sobre uma flag manual com o mesmo nome; " +
+                "o Modo Desempenho, quando ligado, tem prioridade sobre a página.");
+            sb.AppendLine("Chão 100% sem textura continua indisponível: as flags de terreno/textura saíram da " +
+                "allowlist e o BRstrap não usa injeção para forçá-las.");
+            sb.Append("Ao desligar uma opção, as flags saem do ClientAppSettings; na memória valem até reiniciar o Roblox.");
             return sb.ToString();
         }
 
@@ -1030,6 +1069,7 @@ namespace BRStrap.Core
             sb.AppendLine("• Início: status, atalhos, auto-reapply, framerate cap, console de logs.");
             sb.AppendLine("• Configurações: versão do Roblox/offsets, modo presets, Modo Desempenho, Discord, onde grava, backups, catálogo.");
             sb.AppendLine("• Logs: eventos da sessão e arquivos diários; WARN indica problemas.");
+            sb.AppendLine("• Texturas: qualidade das texturas (0 a 3), sem grama e céu cinza, só com flags da allowlist.");
             sb.AppendLine("• Suporte: Discord e servidores da comunidade; Atualizar: releases no GitHub.");
             sb.AppendLine();
             sb.Append("Pergunte o nome de uma flag, ou descreva um problema (ex.: \"não injeta\", \"framecap não mudou\").");
