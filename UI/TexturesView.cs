@@ -340,6 +340,16 @@ namespace BRStrap.UI
             row.Children.Add(control);
             body.Children.Add(row);
 
+            TextBlock greenHint = Palette.Label(
+                "Dica para um campo mais verde: a allowlist não tem flag de cor do terreno. " +
+                "Aumente um pouco a saturação/vibrance no painel da placa de vídeo " +
+                "(NVIDIA/AMD/Intel) — isso afeta a tela toda. Com qualidade mínima (0) + " +
+                "sem grama o chão também fica mais uniforme.",
+                9.5, Palette.Muted, FontWeights.Normal);
+            greenHint.TextWrapping = TextWrapping.Wrap;
+            greenHint.Margin = new Thickness(0, 10, 0, 0);
+            body.Children.Add(greenHint);
+
             Border card = Palette.SurfaceCard(body);
             card.Margin = new Thickness(0, 0, 0, 10);
             return card;
