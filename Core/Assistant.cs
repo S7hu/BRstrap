@@ -739,6 +739,9 @@ namespace BRStrap.Core
                 "o Modo Desempenho, quando ligado, tem prioridade sobre a página.");
             sb.AppendLine("Chão 100% sem textura continua indisponível: as flags de terreno/textura saíram da " +
                 "allowlist e o BRstrap não usa injeção para forçá-las.");
+            sb.AppendLine("Também não existe flag allowlistada para mudar a cor do terreno: para deixar o chão " +
+                "mais verde, use Terrain.MaterialColors, MaterialVariant ou ColorCorrection no seu jogo " +
+                "(Studio), ou aumente a saturação no driver de vídeo (afeta a tela toda).");
             sb.Append("Ao desligar uma opção, as flags saem do ClientAppSettings; na memória valem até reiniciar o Roblox.");
             return sb.ToString();
         }

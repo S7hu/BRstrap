@@ -527,6 +527,21 @@ namespace BRStrap.UI
             outro.Margin = new Thickness(0, 8, 0, 0);
             body.Children.Add(outro);
 
+            TextBlock colorTitle = Palette.Label("COR DO TERRENO", 9,
+                Palette.Muted, FontWeights.SemiBold);
+            colorTitle.Margin = new Thickness(0, 12, 0, 0);
+            body.Children.Add(colorTitle);
+
+            TextBlock colorNote = Palette.Label(
+                "a allowlist também não tem flag de cor do terreno: nenhuma flag permitida " +
+                "deixa o chão mais verde. Para isso, use Terrain.MaterialColors, " +
+                "MaterialVariant ou ColorCorrection no seu jogo (Studio), ou aumente a " +
+                "saturação no driver de vídeo — o que afeta a tela toda.",
+                9.5, Palette.Muted, FontWeights.Normal);
+            colorNote.TextWrapping = TextWrapping.Wrap;
+            colorNote.Margin = new Thickness(0, 3, 0, 0);
+            body.Children.Add(colorNote);
+
             Border card = Palette.SurfaceCard(body);
             card.Margin = new Thickness(0, 0, 0, 10);
             return card;

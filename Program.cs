@@ -1232,8 +1232,9 @@ namespace BRStrap
                 "ia: pergunta com a palavra flags não vira Modo Desempenho");
             string texAnswer = assistant.AnswerLocal("como funciona a aba de texturas?");
             check(texAnswer.IndexOf("Aba Texturas", StringComparison.Ordinal) >= 0 &&
-                  texAnswer.IndexOf("allowlist", StringComparison.Ordinal) >= 0,
-                "ia: explica a aba Texturas");
+                  texAnswer.IndexOf("allowlist", StringComparison.Ordinal) >= 0 &&
+                  texAnswer.IndexOf("cor do terreno", StringComparison.Ordinal) >= 0,
+                "ia: explica a aba Texturas e a falta de flag de cor do terreno");
             // Regression: applying a colour after every page template has been
             // sealed used to freeze shared brushes and crash with
             // InvalidOperationException. Build the real window, visit every

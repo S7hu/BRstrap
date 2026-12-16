@@ -120,7 +120,10 @@ prefixo/caixa); o **Modo Desempenho**, quando ligado, vence a pagina e fixa
 textura minima (0), sem grama e ceu cinza. Desligar a ultima opcao remove as
 flags do `ClientAppSettings` (na memoria valem ate reiniciar o Roblox). O card
 **Allowlist do Roblox** lista as flags de terreno/textura que o cliente atual
-ignora, sem injecao para contorna-las.
+ignora, sem injecao para contorna-las, e explica que tambem nao existe flag
+permitida para mudar a cor do terreno: para deixar o chao mais verde, use
+`Terrain.MaterialColors`, `MaterialVariant` ou `ColorCorrection` no seu jogo
+(Studio), ou aumente a saturacao no driver de video (afeta a tela toda).
 
 ## Efeito vidro
 
