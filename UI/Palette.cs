@@ -561,12 +561,19 @@ namespace BRStrap.UI
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-            StackPanel left = new StackPanel();
-            left.Orientation = Orientation.Horizontal;
+            // Grid instead of a horizontal StackPanel so the hint gets the
+            // remaining width and can actually wrap in narrow windows.
+            Grid left = new Grid();
+            left.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            left.ColumnDefinitions.Add(new ColumnDefinition
+            {
+                Width = new GridLength(1, GridUnitType.Star)
+            });
 
             Border iconBox = IconBox(icon, 24, 12, AccentDim, Accent);
             iconBox.CornerRadius = new CornerRadius(7);
             iconBox.Margin = new Thickness(0, 0, 9, 0);
+            iconBox.VerticalAlignment = VerticalAlignment.Top;
             left.Children.Add(iconBox);
 
             StackPanel words = new StackPanel();
@@ -579,6 +586,7 @@ namespace BRStrap.UI
                 hintBlock.TextWrapping = TextWrapping.Wrap;
                 words.Children.Add(hintBlock);
             }
+            Grid.SetColumn(words, 1);
             left.Children.Add(words);
             row.Children.Add(left);
 
@@ -940,6 +948,9 @@ namespace BRStrap.UI
             public Brush Background;
             public Brush Border;
             public Brush Foreground;
+            public Brush HoverBackground;
+            public Brush HoverBorder;
+            public Brush HoverForeground;
         }
 
         private static readonly ConditionalWeakTable<Button, HoverRest> HoverRests =
@@ -954,6 +965,9 @@ namespace BRStrap.UI
             rest.Background = button.Background;
             rest.Border = button.BorderBrush;
             rest.Foreground = button.Foreground;
+            rest.HoverBackground = hoverBackground;
+            rest.HoverBorder = hoverBorder;
+            rest.HoverForeground = hoverText;
             HoverRests.Remove(button);
             HoverRests.Add(button, rest);
 
@@ -977,9 +991,9 @@ namespace BRStrap.UI
                 rest.Border = button.BorderBrush;
                 rest.Foreground = button.Foreground;
 
-                if (hoverBackground != null) button.Background = hoverBackground;
-                if (hoverBorder != null) button.BorderBrush = hoverBorder;
-                if (hoverText != null) button.Foreground = hoverText;
+                if (rest.HoverBackground != null) button.Background = rest.HoverBackground;
+                if (rest.HoverBorder != null) button.BorderBrush = rest.HoverBorder;
+                if (rest.HoverForeground != null) button.Foreground = rest.HoverForeground;
                 if (scale != null) AnimateScale(scale, 1.03);
             };
 
@@ -1006,6 +1020,16 @@ namespace BRStrap.UI
         public static void SetButtonBase(Button button, Brush background,
             Brush border, Brush foreground)
         {
+            SetButtonBase(button, background, border, foreground, null, null, null);
+        }
+
+        // Same as above, also updating the hover palette so a selected button
+        // does not flash the secondary palette (and lose text contrast) when
+        // hovered.
+        public static void SetButtonBase(Button button, Brush background,
+            Brush border, Brush foreground, Brush hoverBackground,
+            Brush hoverBorder, Brush hoverForeground)
+        {
             if (button == null) return;
 
             button.Background = background;
@@ -1018,6 +1042,9 @@ namespace BRStrap.UI
                 rest.Background = background;
                 rest.Border = border;
                 rest.Foreground = foreground;
+                if (hoverBackground != null) rest.HoverBackground = hoverBackground;
+                if (hoverBorder != null) rest.HoverBorder = hoverBorder;
+                if (hoverForeground != null) rest.HoverForeground = hoverForeground;
             }
         }
 

@@ -10,6 +10,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using BRStrap.Core;
+using WPath = System.Windows.Shapes.Path;
 
 namespace BRStrap.UI
 {
@@ -34,6 +35,9 @@ namespace BRStrap.UI
         private const string IconWindow = "M3 5 H21 V19 H3 Z M3 9 H21";
         private const string IconImage =
             "M3 4 H21 V20 H3 Z M5 18 L9.5 12 L13 16 L16 13 L19 18 Z M8 9.5 A2 2 0 1 1 8 9.4 Z";
+        private const string IconLayoutWide = "M3 5 H21 V19 H3 Z M3 9 H21";
+        private const string IconLayoutTall = "M3 5 H21 V19 H3 Z M8 5 V19";
+        private const string IconCheck = "M2.5 6.5 L5.5 9.5 L11 3.5";
 
         private static readonly string[] AccentPresets =
         {
@@ -56,6 +60,10 @@ namespace BRStrap.UI
         private readonly TextBox _secondaryInput;
         private readonly TextBlock _accentStatus;
         private readonly TextBlock _secondaryStatus;
+        private readonly Border _accentStatusDot;
+        private readonly Border _secondaryStatusDot;
+        private readonly Border _accentSwatch;
+        private readonly Border _secondarySwatch;
         private readonly ToggleSwitch _glassToggle;
         private readonly TextBlock _glassStatus;
         private readonly List<Border> _accentChips = new List<Border>();
@@ -66,10 +74,18 @@ namespace BRStrap.UI
         private readonly GifPlayer _previewPlayer;
         private string _previewPath;
         private readonly TextBlock _previewEmpty;
+        private readonly TextBlock _previewEmptyHint;
+        private readonly StackPanel _previewEmptyBox;
         private readonly TextBlock _imagePath;
         private readonly Button[] _dimButtons = new Button[4];
-        private readonly Button _layoutWide;
-        private readonly Button _layoutTall;
+        private Button _layoutWide;
+        private Button _layoutTall;
+        private WPath _layoutWideIcon;
+        private WPath _layoutTallIcon;
+        private TextBlock _layoutWideTitle;
+        private TextBlock _layoutWideNote;
+        private TextBlock _layoutTallTitle;
+        private TextBlock _layoutTallNote;
         private Button _chooseButton;
         private Button _removeButton;
         private bool _importing;
@@ -89,15 +105,39 @@ namespace BRStrap.UI
             _accentInput = Palette.MakeField("#2F72E8");
             _accentInput.FontFamily = Palette.Mono;
             _accentInput.FontSize = 11.5;
-            _accentInput.Width = 120;
+            _accentInput.Width = 98;
 
             _secondaryInput = Palette.MakeField("#141518");
             _secondaryInput.FontFamily = Palette.Mono;
             _secondaryInput.FontSize = 11.5;
-            _secondaryInput.Width = 120;
+            _secondaryInput.Width = 98;
 
-            _accentStatus = Palette.Label(string.Empty, 10, Palette.Muted, FontWeights.Normal);
-            _secondaryStatus = Palette.Label(string.Empty, 10, Palette.Muted, FontWeights.Normal);
+            _accentStatus = Palette.Label(string.Empty, 9, Palette.Muted, FontWeights.SemiBold);
+            _secondaryStatus = Palette.Label(string.Empty, 9, Palette.Muted, FontWeights.SemiBold);
+            _accentStatusDot = Palette.Dot(Palette.Muted, 5);
+            _accentStatusDot.Margin = new Thickness(0, 0, 5, 0);
+            _secondaryStatusDot = Palette.Dot(Palette.Muted, 5);
+            _secondaryStatusDot.Margin = new Thickness(0, 0, 5, 0);
+
+            _accentSwatch = new Border();
+            _accentSwatch.Width = 32;
+            _accentSwatch.Height = 32;
+            _accentSwatch.CornerRadius = new CornerRadius(9);
+            _accentSwatch.Background = Palette.Accent;
+            _accentSwatch.BorderBrush = Palette.Line;
+            _accentSwatch.BorderThickness = new Thickness(1);
+            _accentSwatch.Margin = new Thickness(0, 0, 10, 0);
+            _accentSwatch.VerticalAlignment = VerticalAlignment.Center;
+
+            _secondarySwatch = new Border();
+            _secondarySwatch.Width = 32;
+            _secondarySwatch.Height = 32;
+            _secondarySwatch.CornerRadius = new CornerRadius(9);
+            _secondarySwatch.Background = Palette.ButtonSecondary;
+            _secondarySwatch.BorderBrush = Palette.Line;
+            _secondarySwatch.BorderThickness = new Thickness(1);
+            _secondarySwatch.Margin = new Thickness(0, 0, 10, 0);
+            _secondarySwatch.VerticalAlignment = VerticalAlignment.Center;
 
             _previewPhoto = new Border();
             _previewPhoto.CornerRadius = new CornerRadius(8);
@@ -114,10 +154,27 @@ namespace BRStrap.UI
             _previewShade.CornerRadius = new CornerRadius(8);
             _previewShade.Background = Brushes.Transparent;
 
-            _previewEmpty = Palette.Label("nenhum fundo escolhido", 11, Palette.Muted,
-                FontWeights.Normal);
+            _previewEmpty = Palette.Label("nenhum fundo escolhido", 11, Palette.Text,
+                FontWeights.SemiBold);
             _previewEmpty.HorizontalAlignment = HorizontalAlignment.Center;
-            _previewEmpty.VerticalAlignment = VerticalAlignment.Center;
+            _previewEmptyHint = Palette.Label("escolha uma imagem ou GIF ao lado", 9.5,
+                Palette.Muted, FontWeights.Normal);
+            _previewEmptyHint.HorizontalAlignment = HorizontalAlignment.Center;
+            _previewEmptyHint.Margin = new Thickness(0, 3, 0, 0);
+
+            StackPanel empty = new StackPanel();
+            empty.HorizontalAlignment = HorizontalAlignment.Center;
+            empty.VerticalAlignment = VerticalAlignment.Center;
+
+            Border emptyIcon = Palette.IconBox(IconImage, 34, 16, Palette.Panel, Palette.Muted);
+            emptyIcon.BorderBrush = Palette.Line;
+            emptyIcon.BorderThickness = new Thickness(1);
+            emptyIcon.HorizontalAlignment = HorizontalAlignment.Center;
+            emptyIcon.Margin = new Thickness(0, 0, 0, 9);
+            empty.Children.Add(emptyIcon);
+            empty.Children.Add(_previewEmpty);
+            empty.Children.Add(_previewEmptyHint);
+            _previewEmptyBox = empty;
 
             _imagePath = Palette.MonoLabel(string.Empty, 10, Palette.Muted);
             _imagePath.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -127,24 +184,32 @@ namespace BRStrap.UI
             _glassToggle.Changed += delegate { ApplyGlass(); };
             _glassStatus = Palette.Label(string.Empty, 10, Palette.Muted, FontWeights.Normal);
 
-            _layoutWide = Palette.MakeButton("Horizontal", false);
-            _layoutWide.Padding = new Thickness(18, 6, 18, 6);
-            _layoutWide.Margin = new Thickness(0, 0, 8, 0);
-            _layoutWide.ToolTip = "janela larga, com a navegação no topo";
-            _layoutWide.Click += delegate { SetLayout("horizontal"); };
-
-            _layoutTall = Palette.MakeButton("Vertical", false);
-            _layoutTall.Padding = new Thickness(18, 6, 18, 6);
-            _layoutTall.Margin = new Thickness(0);
-            _layoutTall.ToolTip = "janela alta, com a navegação na lateral";
-            _layoutTall.Click += delegate { SetLayout("vertical"); };
-
             Children.Add(BuildHeader());
 
             StackPanel stack = new StackPanel();
             stack.Children.Add(ColorCard());
-            stack.Children.Add(GlassCard());
-            stack.Children.Add(LayoutCard());
+
+            Grid settingsRow = new Grid();
+            settingsRow.Margin = new Thickness(0, 0, 0, 10);
+            settingsRow.ColumnDefinitions.Add(new ColumnDefinition
+            {
+                Width = new GridLength(1, GridUnitType.Star)
+            });
+            settingsRow.ColumnDefinitions.Add(new ColumnDefinition
+            {
+                Width = new GridLength(1, GridUnitType.Star)
+            });
+
+            Grid glass = GlassCard();
+            glass.Margin = new Thickness(0, 0, 7, 0);
+            settingsRow.Children.Add(glass);
+
+            Grid layout = LayoutCard();
+            layout.Margin = new Thickness(7, 0, 0, 0);
+            Grid.SetColumn(layout, 1);
+            settingsRow.Children.Add(layout);
+            stack.Children.Add(settingsRow);
+
             stack.Children.Add(BackdropCard());
 
             ScrollViewer scroll = new ScrollViewer();
@@ -184,9 +249,10 @@ namespace BRStrap.UI
 
             bool accentCustom = !string.IsNullOrEmpty(_state.Settings.AccentColor);
             bool secondaryCustom = !string.IsNullOrEmpty(_state.Settings.SecondaryColor);
-            SetStatus(_accentStatus, accentCustom ? "personalizada" : "padrão",
+            SetStatus(_accentStatus, _accentStatusDot, accentCustom ? "personalizada" : "padrão",
                 accentCustom ? Palette.Good : Palette.Muted);
-            SetStatus(_secondaryStatus, secondaryCustom ? "personalizado" : "padrão",
+            SetStatus(_secondaryStatus, _secondaryStatusDot,
+                secondaryCustom ? "personalizado" : "padrão",
                 secondaryCustom ? Palette.Good : Palette.Muted);
 
             UpdateBackdropPreview();
@@ -214,54 +280,307 @@ namespace BRStrap.UI
             body.Children.Add(Palette.CardHead(IconPalette, "COR DOS BOTÕES",
                 "muda na hora · salvo automaticamente", null));
 
-            body.Children.Add(ColorSection("COR DE DESTAQUE",
+            Grid panels = new Grid();
+            panels.Margin = new Thickness(0, 12, 0, 0);
+            panels.ColumnDefinitions.Add(new ColumnDefinition
+            {
+                Width = new GridLength(1, GridUnitType.Star)
+            });
+            panels.ColumnDefinitions.Add(new ColumnDefinition
+            {
+                Width = new GridLength(1, GridUnitType.Star)
+            });
+
+            Border accent = ColorPanel("Cor de destaque",
                 "botões principais, navegação ativa, toggles e detalhes.",
-                _accentInput, _accentStatus, _accentChips, AccentPresets, true));
+                _accentInput, _accentStatus, _accentStatusDot, _accentChips, _accentSwatch,
+                AccentPresets, true);
+            accent.Margin = new Thickness(0, 0, 7, 0);
+            panels.Children.Add(accent);
 
-            Border divider = Palette.Divider();
-            divider.Margin = new Thickness(0, 14, 0, 14);
-            body.Children.Add(divider);
-
-            body.Children.Add(ColorSection("FUNDO DOS BOTÕES",
+            Border secondary = ColorPanel("Fundo dos botões",
                 "botões secundários e ações neutras.",
-                _secondaryInput, _secondaryStatus, _secondaryChips, SecondaryPresets, false));
+                _secondaryInput, _secondaryStatus, _secondaryStatusDot, _secondaryChips,
+                _secondarySwatch, SecondaryPresets, false);
+            secondary.Margin = new Thickness(7, 0, 0, 0);
+            Grid.SetColumn(secondary, 1);
+            panels.Children.Add(secondary);
 
-            Border preview = new Border();
-            preview.Background = Palette.PanelAlt;
-            preview.BorderBrush = Palette.Line;
-            preview.BorderThickness = new Thickness(1);
-            preview.CornerRadius = new CornerRadius(6);
-            preview.Padding = new Thickness(12, 10, 12, 10);
-            preview.Margin = new Thickness(0, 14, 0, 0);
+            body.Children.Add(panels);
+            body.Children.Add(LivePreview());
 
-            StackPanel previewBody = new StackPanel();
-            previewBody.Children.Add(Palette.Label("PRÉVIA AO VIVO", 8.5, Palette.Muted,
-                FontWeights.SemiBold));
-
-            StackPanel previewButtons = new StackPanel();
-            previewButtons.Orientation = Orientation.Horizontal;
-            previewButtons.Margin = new Thickness(0, 8, 0, 0);
-
-            Button primary = Palette.MakeButton("Botão principal", true);
-            primary.Padding = new Thickness(14, 6, 14, 6);
-            previewButtons.Children.Add(primary);
-
-            Button secondary = Palette.MakeButton("Botão secundário", false);
-            secondary.Padding = new Thickness(14, 6, 14, 6);
-            previewButtons.Children.Add(secondary);
-
-            previewBody.Children.Add(previewButtons);
-            preview.Child = previewBody;
-            body.Children.Add(preview);
-
-            Border card = Palette.SurfaceCard(body);
+            Border card = Palette.SurfaceCard(body, new Thickness(16, 13, 16, 15));
             card.Margin = new Thickness(0, 0, 0, 10);
             return Palette.WithShine(card, 0, 4);
         }
 
+        private Border ColorPanel(string title, string description, TextBox input,
+            TextBlock status, Border statusDot, List<Border> chips, Border swatch,
+            string[] presets, bool accent)
+        {
+            Border panel = new Border();
+            panel.Background = Palette.PanelAlt;
+            panel.BorderBrush = Palette.Line;
+            panel.BorderThickness = new Thickness(1);
+            panel.CornerRadius = new CornerRadius(9);
+            panel.Padding = new Thickness(13, 12, 13, 11);
+
+            StackPanel section = new StackPanel();
+
+            Grid head = new Grid();
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            head.ColumnDefinitions.Add(new ColumnDefinition
+            {
+                Width = new GridLength(1, GridUnitType.Star)
+            });
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            head.Children.Add(swatch);
+
+            StackPanel words = new StackPanel();
+            words.VerticalAlignment = VerticalAlignment.Center;
+            words.Children.Add(Palette.Label(title, 12, Palette.Text, FontWeights.SemiBold));
+            Grid.SetColumn(words, 1);
+            head.Children.Add(words);
+
+            Border badge = new Border();
+            badge.Background = Palette.Panel;
+            badge.BorderBrush = Palette.Line;
+            badge.BorderThickness = new Thickness(1);
+            badge.CornerRadius = new CornerRadius(10);
+            badge.Padding = new Thickness(8, 3, 9, 3);
+            badge.VerticalAlignment = VerticalAlignment.Center;
+
+            StackPanel badgeRow = new StackPanel();
+            badgeRow.Orientation = Orientation.Horizontal;
+            badgeRow.VerticalAlignment = VerticalAlignment.Center;
+            badgeRow.Children.Add(statusDot);
+            badgeRow.Children.Add(status);
+            badge.Child = badgeRow;
+
+            Grid.SetColumn(badge, 2);
+            head.Children.Add(badge);
+            section.Children.Add(head);
+
+            TextBlock desc = Palette.Label(description, 9.5, Palette.Muted, FontWeights.Normal);
+            desc.Margin = new Thickness(0, 8, 0, 0);
+            desc.TextWrapping = TextWrapping.Wrap;
+            section.Children.Add(desc);
+
+            WrapPanel swatches = new WrapPanel();
+            swatches.Margin = new Thickness(0, 10, 0, 4);
+            for (int i = 0; i < presets.Length; i++)
+            {
+                string hex = presets[i];
+                Color swatchColor = (Color)ColorConverter.ConvertFromString(hex);
+
+                Border chip = new Border();
+                chip.Width = 26;
+                chip.Height = 26;
+                chip.CornerRadius = new CornerRadius(7);
+                chip.Background = new SolidColorBrush(swatchColor);
+                chip.BorderBrush = Palette.Line;
+                chip.BorderThickness = new Thickness(1);
+                chip.Margin = new Thickness(0, 0, 7, 0);
+                chip.Cursor = Cursors.Hand;
+                chip.ToolTip = hex;
+                chip.Tag = hex;
+
+                WPath check = new WPath();
+                check.Data = Geometry.Parse(IconCheck);
+                check.Stroke = ContrastBrush(swatchColor);
+                check.StrokeThickness = 2;
+                check.StrokeStartLineCap = PenLineCap.Round;
+                check.StrokeEndLineCap = PenLineCap.Round;
+                check.StrokeLineJoin = PenLineJoin.Round;
+                check.Width = 12;
+                check.Height = 12;
+                check.Stretch = Stretch.Uniform;
+                check.Visibility = Visibility.Collapsed;
+                check.IsHitTestVisible = false;
+                chip.Child = check;
+
+                chip.MouseLeftButtonUp += delegate
+                {
+                    input.Text = hex;
+                    if (accent) ApplyAccent(hex);
+                    else ApplySecondary(hex);
+                };
+                Palette.AttachScaleHover(chip, 1.1);
+
+                swatches.Children.Add(chip);
+                chips.Add(chip);
+            }
+            section.Children.Add(swatches);
+
+            WrapPanel controls = new WrapPanel();
+            controls.Margin = new Thickness(0, 3, 0, 0);
+
+            input.Margin = new Thickness(0, 0, 6, 6);
+            controls.Children.Add(input);
+
+            Button apply = SmallButton("Aplicar", true);
+            apply.Click += delegate
+            {
+                if (accent) ApplyAccentFromInput();
+                else ApplySecondaryFromInput();
+            };
+            controls.Children.Add(apply);
+
+            Button picker = SmallButton("Paleta", false);
+            picker.ToolTip = "abre a paleta com todas as cores";
+            System.Windows.Automation.AutomationProperties.SetName(picker, "Escolher cor na paleta");
+            picker.Click += delegate { PickColor(accent); };
+            controls.Children.Add(picker);
+
+            Button reset = SmallButton("Padrão", false);
+            reset.Margin = new Thickness(0, 0, 0, 6);
+            reset.ToolTip = "restaura a cor padrão do BRstrap";
+            reset.Click += delegate
+            {
+                if (accent) ResetAccentTheme();
+                else ResetSecondaryTheme();
+            };
+            controls.Children.Add(reset);
+
+            section.Children.Add(controls);
+            panel.Child = section;
+            return panel;
+        }
+
+        private static Button SmallButton(string text, bool primary)
+        {
+            Button button = Palette.MakeButton(text, primary);
+            button.FontSize = 11.5;
+            button.Height = 30;
+            button.Padding = new Thickness(10, 0, 10, 0);
+            button.Margin = new Thickness(0, 0, 6, 6);
+            return button;
+        }
+
+        private static Button PreviewButton(string text, bool primary)
+        {
+            Button button = Palette.MakeButton(text, primary);
+            button.FontSize = 11.5;
+            button.Padding = new Thickness(13, 6, 13, 6);
+            button.Margin = new Thickness(0);
+            button.IsHitTestVisible = false;
+            button.Focusable = false;
+            button.Cursor = Cursors.Arrow;
+            return button;
+        }
+
+        private static Brush ContrastBrush(Color color)
+        {
+            double luminance = (0.299 * color.R + 0.587 * color.G + 0.114 * color.B) / 255.0;
+            return luminance > 0.58 ? (Brush)Palette.OpaqueBack : Brushes.White;
+        }
+
+        private Border LivePreview()
+        {
+            Border preview = new Border();
+            preview.Background = Palette.Panel;
+            preview.BorderBrush = Palette.Line;
+            preview.BorderThickness = new Thickness(1);
+            preview.CornerRadius = new CornerRadius(9);
+            preview.Padding = new Thickness(13, 10, 13, 12);
+            preview.Margin = new Thickness(0, 12, 0, 0);
+
+            StackPanel body = new StackPanel();
+
+            Grid head = new Grid();
+            head.ColumnDefinitions.Add(new ColumnDefinition
+            {
+                Width = new GridLength(1, GridUnitType.Star)
+            });
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            StackPanel caption = new StackPanel();
+            caption.Orientation = Orientation.Horizontal;
+            Border captionDot = Palette.Dot(Palette.Accent, 5);
+            captionDot.Margin = new Thickness(0, 0, 6, 0);
+            caption.Children.Add(captionDot);
+            caption.Children.Add(Palette.Label("PRÉVIA AO VIVO", 8.5, Palette.Muted,
+                FontWeights.SemiBold));
+            head.Children.Add(caption);
+
+            TextBlock hint = Palette.Label("botões, navegação e toggle acompanham as cores",
+                9, Palette.Muted, FontWeights.Normal);
+            hint.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(hint, 1);
+            head.Children.Add(hint);
+            body.Children.Add(head);
+
+            WrapPanel row = new WrapPanel();
+            row.Margin = new Thickness(0, 10, 0, 0);
+
+            Border navActive = new Border();
+            navActive.Background = Palette.AccentDim;
+            navActive.BorderBrush = Palette.Line;
+            navActive.BorderThickness = new Thickness(1);
+            navActive.CornerRadius = new CornerRadius(8);
+            navActive.Padding = new Thickness(10, 5, 11, 5);
+            navActive.Margin = new Thickness(0, 0, 10, 4);
+            navActive.VerticalAlignment = VerticalAlignment.Center;
+
+            StackPanel navLine = new StackPanel();
+            navLine.Orientation = Orientation.Horizontal;
+            navLine.VerticalAlignment = VerticalAlignment.Center;
+            Border navDot = Palette.Dot(Palette.Accent, 5);
+            navDot.Margin = new Thickness(0, 0, 6, 0);
+            navLine.Children.Add(navDot);
+            navLine.Children.Add(Palette.Label("Início", 10.5, Palette.NavActiveText,
+                FontWeights.SemiBold));
+            navActive.Child = navLine;
+            row.Children.Add(navActive);
+
+            Button primary = PreviewButton("Botão principal", true);
+            primary.Margin = new Thickness(0, 0, 7, 4);
+            row.Children.Add(primary);
+
+            Button secondary = PreviewButton("Botão secundário", false);
+            secondary.Margin = new Thickness(0, 0, 12, 4);
+            row.Children.Add(secondary);
+
+            StackPanel toggleSample = new StackPanel();
+            toggleSample.Orientation = Orientation.Horizontal;
+            toggleSample.VerticalAlignment = VerticalAlignment.Center;
+            toggleSample.Margin = new Thickness(0, 0, 0, 4);
+            toggleSample.IsHitTestVisible = false;
+
+            Border track = new Border();
+            track.Width = 38;
+            track.Height = 21;
+            track.CornerRadius = new CornerRadius(11);
+            track.Background = Palette.Accent;
+            track.BorderBrush = Palette.Accent;
+            track.BorderThickness = new Thickness(1);
+
+            Border thumb = new Border();
+            thumb.Width = 14;
+            thumb.Height = 14;
+            thumb.CornerRadius = new CornerRadius(7);
+            thumb.Background = Palette.Back;
+            thumb.HorizontalAlignment = HorizontalAlignment.Right;
+            thumb.VerticalAlignment = VerticalAlignment.Center;
+            thumb.Margin = new Thickness(0, 0, 3, 0);
+            track.Child = thumb;
+            toggleSample.Children.Add(track);
+
+            TextBlock toggleLabel = Palette.Label("toggle ligado", 9.5, Palette.Muted,
+                FontWeights.Normal);
+            toggleLabel.Margin = new Thickness(7, 0, 0, 0);
+            toggleSample.Children.Add(toggleLabel);
+            row.Children.Add(toggleSample);
+
+            body.Children.Add(row);
+            preview.Child = body;
+            return preview;
+        }
+
         // ---------- glass ----------
 
-        private UIElement GlassCard()
+        private Grid GlassCard()
         {
             StackPanel body = new StackPanel();
 
@@ -271,14 +590,30 @@ namespace BRStrap.UI
             desc.TextWrapping = TextWrapping.Wrap;
             body.Children.Add(Palette.CardHead(IconGlass, "EFEITO VIDRO", desc, null));
 
+            Border strip = new Border();
+            strip.Background = Palette.PanelAlt;
+            strip.BorderBrush = Palette.Line;
+            strip.BorderThickness = new Thickness(1);
+            strip.CornerRadius = new CornerRadius(8);
+            strip.Padding = new Thickness(12, 9, 12, 9);
+            strip.Margin = new Thickness(0, 12, 0, 0);
+
             Grid row = new Grid();
-            row.Margin = new Thickness(0, 12, 0, 0);
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition
+            {
+                Width = new GridLength(1, GridUnitType.Star)
+            });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-            TextBlock label = Palette.Label("janela translúcida", 11.5, Palette.Text,
-                FontWeights.SemiBold);
-            row.Children.Add(label);
+            StackPanel words = new StackPanel();
+            words.VerticalAlignment = VerticalAlignment.Center;
+            words.Children.Add(Palette.Label("janela translúcida", 11.5, Palette.Text,
+                FontWeights.SemiBold));
+            TextBlock state = Palette.Label("mostra o que está atrás da janela", 9,
+                Palette.Muted, FontWeights.Normal);
+            state.Margin = new Thickness(0, 2, 0, 0);
+            words.Children.Add(state);
+            row.Children.Add(words);
 
             StackPanel control = new StackPanel();
             control.Orientation = Orientation.Horizontal;
@@ -288,17 +623,18 @@ namespace BRStrap.UI
             control.Children.Add(_glassToggle);
             Grid.SetColumn(control, 1);
             row.Children.Add(control);
-            body.Children.Add(row);
+            strip.Child = row;
+            body.Children.Add(strip);
 
             TextBlock note = Palette.Label(
                 "o app que estiver atrás do Strap aparece ao vivo; o fundo personalizado fica oculto enquanto o efeito estiver ligado.",
                 9.5, Palette.Muted, FontWeights.Normal);
-            note.Margin = new Thickness(0, 8, 0, 0);
+            note.Margin = new Thickness(0, 9, 0, 0);
             note.TextWrapping = TextWrapping.Wrap;
             body.Children.Add(note);
 
             Border card = Palette.SurfaceCard(body);
-            card.Margin = new Thickness(0, 0, 0, 10);
+            card.Margin = new Thickness(0);
             return Palette.WithShine(card, 1, 4);
         }
 
@@ -324,7 +660,7 @@ namespace BRStrap.UI
 
         // ---------- window layout ----------
 
-        private UIElement LayoutCard()
+        private Grid LayoutCard()
         {
             StackPanel body = new StackPanel();
 
@@ -334,23 +670,89 @@ namespace BRStrap.UI
             desc.TextWrapping = TextWrapping.Wrap;
             body.Children.Add(Palette.CardHead(IconWindow, "FORMATO DA JANELA", desc, null));
 
-            StackPanel buttons = new StackPanel();
-            buttons.Orientation = Orientation.Horizontal;
-            buttons.Margin = new Thickness(0, 10, 0, 0);
-            buttons.Children.Add(_layoutWide);
-            buttons.Children.Add(_layoutTall);
-            body.Children.Add(buttons);
+            _layoutWide = LayoutOptionButton("Horizontal", "navegação no topo",
+                IconLayoutWide, out _layoutWideIcon, out _layoutWideTitle, out _layoutWideNote);
+            _layoutWide.ToolTip = "janela larga, com a navegação no topo";
+            _layoutWide.Click += delegate { SetLayout("horizontal"); };
+
+            _layoutTall = LayoutOptionButton("Vertical", "navegação na lateral",
+                IconLayoutTall, out _layoutTallIcon, out _layoutTallTitle, out _layoutTallNote);
+            _layoutTall.Margin = new Thickness(8, 0, 0, 0);
+            _layoutTall.ToolTip = "janela alta, com a navegação na lateral";
+            _layoutTall.Click += delegate { SetLayout("vertical"); };
+
+            Grid choices = new Grid();
+            choices.Margin = new Thickness(0, 12, 0, 0);
+            choices.ColumnDefinitions.Add(new ColumnDefinition
+            {
+                Width = new GridLength(1, GridUnitType.Star)
+            });
+            choices.ColumnDefinitions.Add(new ColumnDefinition
+            {
+                Width = new GridLength(1, GridUnitType.Star)
+            });
+            choices.Children.Add(_layoutWide);
+            Grid.SetColumn(_layoutTall, 1);
+            choices.Children.Add(_layoutTall);
+            body.Children.Add(choices);
 
             TextBlock note = Palette.Label(
                 "a troca é imediata; a janela volta ao tamanho padrão do formato escolhido.",
                 9.5, Palette.Muted, FontWeights.Normal);
-            note.Margin = new Thickness(0, 8, 0, 0);
+            note.Margin = new Thickness(0, 9, 0, 0);
             note.TextWrapping = TextWrapping.Wrap;
             body.Children.Add(note);
 
             Border card = Palette.SurfaceCard(body);
-            card.Margin = new Thickness(0, 0, 0, 10);
+            card.Margin = new Thickness(0);
             return Palette.WithShine(card, 2, 4);
+        }
+
+        private static Button LayoutOptionButton(string title, string caption, string iconData,
+            out WPath icon, out TextBlock titleBlock, out TextBlock noteBlock)
+        {
+            Button button = Palette.MakeButton(string.Empty, false);
+            button.FontSize = 11.5;
+            button.Padding = new Thickness(10, 8, 11, 8);
+            button.Margin = new Thickness(0);
+            button.MinHeight = 46;
+
+            icon = StrokeIcon(iconData, 16, Palette.Muted, 1.5);
+            icon.Margin = new Thickness(0, 0, 9, 0);
+
+            StackPanel words = new StackPanel();
+            words.VerticalAlignment = VerticalAlignment.Center;
+            titleBlock = Palette.Label(title, 11.5, Palette.Text, FontWeights.SemiBold);
+            noteBlock = Palette.Label(caption, 9, Palette.Muted, FontWeights.Normal);
+            noteBlock.Margin = new Thickness(0, 2, 0, 0);
+            words.Children.Add(titleBlock);
+            words.Children.Add(noteBlock);
+
+            StackPanel content = new StackPanel();
+            content.Orientation = Orientation.Horizontal;
+            content.VerticalAlignment = VerticalAlignment.Center;
+            content.Children.Add(icon);
+            content.Children.Add(words);
+            button.Content = content;
+            return button;
+        }
+
+        private static WPath StrokeIcon(string data, double size, Brush colour, double thickness)
+        {
+            WPath icon = new WPath();
+            icon.Data = Geometry.Parse(data);
+            icon.Stroke = colour;
+            icon.StrokeThickness = thickness;
+            icon.StrokeStartLineCap = PenLineCap.Round;
+            icon.StrokeEndLineCap = PenLineCap.Round;
+            icon.StrokeLineJoin = PenLineJoin.Round;
+            icon.Width = size;
+            icon.Height = size;
+            icon.Stretch = Stretch.Uniform;
+            icon.HorizontalAlignment = HorizontalAlignment.Center;
+            icon.VerticalAlignment = VerticalAlignment.Center;
+            icon.IsHitTestVisible = false;
+            return icon;
         }
 
         private void SetLayout(string layout)
@@ -369,99 +771,33 @@ namespace BRStrap.UI
 
         private void UpdateLayoutButtons()
         {
+            if (_layoutWide == null || _layoutTall == null) return;
+
             bool vertical = string.Equals(_state.Settings.WindowLayout, "vertical",
                 StringComparison.OrdinalIgnoreCase);
-
-            Palette.SetButtonBase(_layoutWide,
-                vertical ? (Brush)Palette.ButtonSecondary : Palette.Accent,
-                vertical ? Palette.Line : (Brush)Palette.Accent,
-                vertical ? Palette.Text : (Brush)Palette.PrimaryButtonText);
-
-            Palette.SetButtonBase(_layoutTall,
-                vertical ? (Brush)Palette.Accent : Palette.ButtonSecondary,
-                vertical ? (Brush)Palette.Accent : Palette.Line,
-                vertical ? (Brush)Palette.PrimaryButtonText : Palette.Text);
+            PaintLayoutOption(_layoutWide, _layoutWideIcon, _layoutWideTitle, _layoutWideNote,
+                !vertical);
+            PaintLayoutOption(_layoutTall, _layoutTallIcon, _layoutTallTitle, _layoutTallNote,
+                vertical);
         }
 
-        private UIElement ColorSection(string title, string description, TextBox input,
-            TextBlock status, List<Border> chips, string[] presets, bool accent)
+        private static void PaintLayoutOption(Button button, WPath icon, TextBlock title,
+            TextBlock note, bool selected)
         {
-            StackPanel section = new StackPanel();
+            Brush foreground = selected ? (Brush)Palette.PrimaryButtonText : Palette.Text;
+            Brush hover = selected ? (Brush)Palette.AccentHover : (Brush)Palette.ButtonSecondaryHover;
 
-            TextBlock caption = Palette.Label(title, 9, Palette.Muted, FontWeights.SemiBold);
-            section.Children.Add(caption);
-
-            TextBlock desc = Palette.Label(description, 10, Palette.Muted, FontWeights.Normal);
-            desc.Margin = new Thickness(0, 3, 0, 8);
-            section.Children.Add(desc);
-
-            StackPanel swatches = new StackPanel();
-            swatches.Orientation = Orientation.Horizontal;
-            for (int i = 0; i < presets.Length; i++)
-            {
-                string hex = presets[i];
-
-                Border chip = new Border();
-                chip.Width = 28;
-                chip.Height = 28;
-                chip.CornerRadius = new CornerRadius(8);
-                chip.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
-                chip.BorderBrush = Palette.Line;
-                chip.BorderThickness = new Thickness(1);
-                chip.Margin = new Thickness(0, 0, 8, 0);
-                chip.Cursor = Cursors.Hand;
-                chip.ToolTip = hex;
-                chip.Tag = hex;
-                chip.MouseLeftButtonUp += delegate
-                {
-                    input.Text = hex;
-                    if (accent) ApplyAccent(hex);
-                    else ApplySecondary(hex);
-                };
-                Palette.AttachScaleHover(chip, 1.12);
-
-                swatches.Children.Add(chip);
-                chips.Add(chip);
-            }
-            section.Children.Add(swatches);
-
-            StackPanel row = new StackPanel();
-            row.Orientation = Orientation.Horizontal;
-            row.Margin = new Thickness(0, 10, 0, 0);
-
-            input.Margin = new Thickness(0, 0, 8, 0);
-            row.Children.Add(input);
-
-            Button apply = Palette.MakeButton("Aplicar", true);
-            apply.Padding = new Thickness(12, 5, 12, 5);
-            apply.Margin = new Thickness(0, 0, 8, 0);
-            apply.Click += delegate
-            {
-                if (accent) ApplyAccentFromInput();
-                else ApplySecondaryFromInput();
-            };
-            row.Children.Add(apply);
-
-            Button reset = Palette.MakeButton("Padrão", false);
-            reset.Padding = new Thickness(12, 5, 12, 5);
-            reset.Click += delegate
-            {
-                if (accent) ResetAccentTheme();
-                else ResetSecondaryTheme();
-            };
-            row.Children.Add(reset);
-
-            Button picker = Palette.MakeButton("Escolher cor", false);
-            picker.Padding = new Thickness(12, 5, 12, 5);
-            picker.ToolTip = "abre a paleta com todas as cores";
-            picker.Click += delegate { PickColor(accent); };
-            row.Children.Add(picker);
-
-            status.Margin = new Thickness(10, 0, 0, 0);
-            row.Children.Add(status);
-
-            section.Children.Add(row);
-            return section;
+            Palette.SetButtonBase(button,
+                selected ? (Brush)Palette.Accent : Palette.ButtonSecondary,
+                selected ? (Brush)Palette.Accent : Palette.Line,
+                foreground,
+                hover,
+                hover,
+                foreground);
+            icon.Stroke = foreground;
+            title.Foreground = foreground;
+            note.Foreground = foreground;
+            note.Opacity = selected ? 0.72 : 0.82;
         }
 
         private void PickColor(bool accent)
@@ -495,7 +831,7 @@ namespace BRStrap.UI
             Color color;
             if (!Palette.TryParseColor(_accentInput.Text, out color))
             {
-                SetStatus(_accentStatus, "usa #RRGGBB", Palette.Bad);
+                SetStatus(_accentStatus, _accentStatusDot, "usa #RRGGBB", Palette.Bad);
                 _state.Log("WARN", "customização: cor de destaque inválida");
                 return;
             }
@@ -508,7 +844,7 @@ namespace BRStrap.UI
             Color color;
             if (!Palette.TryParseColor(_secondaryInput.Text, out color))
             {
-                SetStatus(_secondaryStatus, "usa #RRGGBB", Palette.Bad);
+                SetStatus(_secondaryStatus, _secondaryStatusDot, "usa #RRGGBB", Palette.Bad);
                 _state.Log("WARN", "customização: cor dos botões inválida");
                 return;
             }
@@ -523,7 +859,7 @@ namespace BRStrap.UI
             Palette.ApplyAccent(hex);
 
             _accentInput.Text = hex;
-            SetStatus(_accentStatus, "aplicada", Palette.Good);
+            SetStatus(_accentStatus, _accentStatusDot, "aplicada", Palette.Good);
             MarkSelected(_accentChips, hex);
             _state.Log("OK", "customização: cor de destaque " + hex);
         }
@@ -535,7 +871,7 @@ namespace BRStrap.UI
             Palette.ApplySecondary(hex);
 
             _secondaryInput.Text = hex;
-            SetStatus(_secondaryStatus, "aplicado", Palette.Good);
+            SetStatus(_secondaryStatus, _secondaryStatusDot, "aplicado", Palette.Good);
             MarkSelected(_secondaryChips, hex);
             _state.Log("OK", "customização: fundo dos botões " + hex);
         }
@@ -547,7 +883,7 @@ namespace BRStrap.UI
             Palette.ResetAccent();
 
             _accentInput.Text = string.Empty;
-            SetStatus(_accentStatus, "padrão", Palette.Muted);
+            SetStatus(_accentStatus, _accentStatusDot, "padrão", Palette.Muted);
             MarkSelected(_accentChips, string.Empty);
             _state.Log("INFO", "customização: cor de destaque restaurada");
         }
@@ -559,7 +895,7 @@ namespace BRStrap.UI
             Palette.ResetSecondary();
 
             _secondaryInput.Text = string.Empty;
-            SetStatus(_secondaryStatus, "padrão", Palette.Muted);
+            SetStatus(_secondaryStatus, _secondaryStatusDot, "padrão", Palette.Muted);
             MarkSelected(_secondaryChips, string.Empty);
             _state.Log("INFO", "customização: fundo dos botões restaurado");
         }
@@ -572,14 +908,21 @@ namespace BRStrap.UI
                     string.Equals(chips[i].Tag as string, hex, StringComparison.OrdinalIgnoreCase);
                 chips[i].BorderBrush = selected ? Palette.Text : Palette.Line;
                 chips[i].BorderThickness = new Thickness(selected ? 2 : 1);
+
+                WPath check = chips[i].Child as WPath;
+                if (check != null)
+                    check.Visibility = selected ? Visibility.Visible : Visibility.Collapsed;
             }
         }
 
-        private static void SetStatus(TextBlock block, string text, Brush colour)
+        private static void SetStatus(TextBlock block, Border dot, string text, Brush colour)
         {
-            if (block == null) return;
-            block.Text = text;
-            block.Foreground = colour;
+            if (block != null)
+            {
+                block.Text = text;
+                block.Foreground = colour;
+            }
+            if (dot != null) dot.Background = colour;
         }
 
         // ---------- backdrop ----------
@@ -599,46 +942,96 @@ namespace BRStrap.UI
             hint.VerticalAlignment = VerticalAlignment.Center;
             body.Children.Add(Palette.CardHead(IconImage, "FUNDO DO STRAP", desc, hint));
 
+            Grid content = new Grid();
+            content.Margin = new Thickness(0, 12, 0, 0);
+            content.ColumnDefinitions.Add(new ColumnDefinition
+            {
+                Width = new GridLength(5, GridUnitType.Star)
+            });
+            content.ColumnDefinitions.Add(new ColumnDefinition
+            {
+                Width = new GridLength(6, GridUnitType.Star)
+            });
+
             Border frame = new Border();
-            frame.Height = 150;
+            frame.Height = 178;
             frame.Background = Palette.PanelAlt;
             frame.BorderBrush = Palette.Line;
             frame.BorderThickness = new Thickness(1);
-            frame.CornerRadius = new CornerRadius(8);
+            frame.CornerRadius = new CornerRadius(9);
             frame.ClipToBounds = true;
-            frame.Margin = new Thickness(0, 10, 0, 0);
+            frame.Margin = new Thickness(0, 0, 16, 0);
 
             Grid preview = new Grid();
             preview.Children.Add(_previewPhoto);
             preview.Children.Add(_previewShade);
-            preview.Children.Add(_previewEmpty);
+            preview.Children.Add(_previewEmptyBox);
+
+            Border badge = new Border();
+            badge.Background = new SolidColorBrush(Color.FromArgb(200, 5, 5, 6));
+            badge.BorderBrush = Palette.Line;
+            badge.BorderThickness = new Thickness(1);
+            badge.CornerRadius = new CornerRadius(10);
+            badge.Padding = new Thickness(8, 2, 8, 3);
+            badge.HorizontalAlignment = HorizontalAlignment.Left;
+            badge.VerticalAlignment = VerticalAlignment.Top;
+            badge.Margin = new Thickness(9, 9, 0, 0);
+
+            StackPanel badgeRow = new StackPanel();
+            badgeRow.Orientation = Orientation.Horizontal;
+            badgeRow.VerticalAlignment = VerticalAlignment.Center;
+            Border badgeDot = Palette.Dot(Palette.Accent, 5);
+            badgeDot.Margin = new Thickness(0, 0, 5, 0);
+            badgeRow.Children.Add(badgeDot);
+            badgeRow.Children.Add(Palette.Label("PRÉVIA", 8, Palette.Muted, FontWeights.SemiBold));
+            badge.Child = badgeRow;
+            preview.Children.Add(badge);
+
             frame.Child = preview;
-            body.Children.Add(frame);
+            content.Children.Add(frame);
 
-            _imagePath.Margin = new Thickness(0, 8, 0, 0);
-            body.Children.Add(_imagePath);
+            StackPanel controls = new StackPanel();
+            Grid.SetColumn(controls, 1);
 
-            StackPanel actions = new StackPanel();
-            actions.Orientation = Orientation.Horizontal;
+            Border fileBox = new Border();
+            fileBox.Background = Palette.PanelAlt;
+            fileBox.BorderBrush = Palette.Line;
+            fileBox.BorderThickness = new Thickness(1);
+            fileBox.CornerRadius = new CornerRadius(7);
+            fileBox.Padding = new Thickness(10, 6, 10, 7);
+
+            StackPanel fileBody = new StackPanel();
+            fileBody.Children.Add(Palette.Label("ARQUIVO ATUAL", 8, Palette.Muted,
+                FontWeights.SemiBold));
+            _imagePath.Margin = new Thickness(0, 3, 0, 0);
+            fileBody.Children.Add(_imagePath);
+            fileBox.Child = fileBody;
+            controls.Children.Add(fileBox);
+
+            WrapPanel actions = new WrapPanel();
             actions.Margin = new Thickness(0, 9, 0, 0);
 
             Button choose = Palette.MakeButton("Escolher fundo", true);
-            choose.Padding = new Thickness(13, 6, 13, 6);
+            choose.FontSize = 11.5;
+            choose.Padding = new Thickness(12, 6, 12, 6);
+            choose.Margin = new Thickness(0, 0, 7, 7);
             choose.Click += delegate { ChooseImage(); };
             _chooseButton = choose;
             actions.Children.Add(choose);
 
             Button remove = Palette.MakeButton("Remover fundo", false);
-            remove.Padding = new Thickness(13, 6, 13, 6);
+            remove.FontSize = 11.5;
+            remove.Padding = new Thickness(12, 6, 12, 6);
+            remove.Margin = new Thickness(0, 0, 0, 7);
             remove.Click += delegate { RemoveBackdrop(); };
             _removeButton = remove;
             actions.Children.Add(remove);
-            body.Children.Add(actions);
+            controls.Children.Add(actions);
 
             TextBlock dimLabel = Palette.Label("ESCURECER FUNDO", 8.5, Palette.Muted,
                 FontWeights.SemiBold);
-            dimLabel.Margin = new Thickness(0, 13, 0, 5);
-            body.Children.Add(dimLabel);
+            dimLabel.Margin = new Thickness(0, 3, 0, 6);
+            controls.Children.Add(dimLabel);
 
             StackPanel dimRow = new StackPanel();
             dimRow.Orientation = Orientation.Horizontal;
@@ -646,20 +1039,28 @@ namespace BRStrap.UI
             {
                 int level = DimLevels[i];
 
-                Button button = Palette.MakeButton(level.ToString(CultureInfo.InvariantCulture) + "%", false);
-                button.Padding = new Thickness(11, 4, 11, 4);
+                Button button = Palette.MakeButton(
+                    level.ToString(CultureInfo.InvariantCulture) + "%", false);
+                button.FontSize = 11.5;
+                button.Padding = new Thickness(11, 0, 11, 0);
+                button.Height = 28;
                 button.Margin = new Thickness(0, 0, 6, 0);
+                button.ToolTip = "escurecer o fundo em " + level + "%";
                 button.Click += delegate { SetDim(level); };
                 dimRow.Children.Add(button);
                 _dimButtons[i] = button;
             }
-            body.Children.Add(dimRow);
+            controls.Children.Add(dimRow);
 
             TextBlock dimHint = Palette.Label(
                 "mais escuro = fundo mais discreto atrás dos cards.", 9.5, Palette.Muted,
                 FontWeights.Normal);
-            dimHint.Margin = new Thickness(0, 6, 0, 0);
-            body.Children.Add(dimHint);
+            dimHint.Margin = new Thickness(0, 8, 0, 0);
+            dimHint.TextWrapping = TextWrapping.Wrap;
+            controls.Children.Add(dimHint);
+
+            content.Children.Add(controls);
+            body.Children.Add(content);
 
             Border card = Palette.SurfaceCard(body);
             card.Margin = new Thickness(0, 0, 0, 10);
@@ -708,7 +1109,8 @@ namespace BRStrap.UI
             if (string.Equals(extension, ".gif", StringComparison.OrdinalIgnoreCase))
             {
                 _previewEmpty.Text = "preparando o GIF...";
-                _previewEmpty.Visibility = Visibility.Visible;
+                _previewEmptyHint.Text = "aguarde enquanto o arquivo é otimizado";
+                _previewEmptyBox.Visibility = Visibility.Visible;
             }
 
             Task.Factory.StartNew(delegate { Backdrop.Import(source, destination); })
@@ -838,10 +1240,13 @@ namespace BRStrap.UI
             if (_previewBrush.ImageSource == null)
             {
                 _previewShade.Background = Brushes.Transparent;
-                _previewEmpty.Visibility = Visibility.Visible;
+                _previewEmptyBox.Visibility = Visibility.Visible;
                 _previewEmpty.Text = empty
                     ? "nenhum fundo escolhido"
                     : "não foi possível abrir o fundo";
+                _previewEmptyHint.Text = empty
+                    ? "escolha uma imagem ou GIF ao lado"
+                    : "tente escolher outro arquivo";
 
                 _imagePath.Text = empty ? "nenhum fundo escolhido" : path;
                 _imagePath.Foreground = empty ? Palette.Muted : Palette.Bad;
@@ -849,7 +1254,7 @@ namespace BRStrap.UI
             }
 
             _previewShade.Background = ShadeBrush();
-            _previewEmpty.Visibility = Visibility.Collapsed;
+            _previewEmptyBox.Visibility = Visibility.Collapsed;
 
             _imagePath.Text = path;
             _imagePath.Foreground = Palette.Muted;
@@ -866,6 +1271,9 @@ namespace BRStrap.UI
                 Palette.SetButtonBase(button,
                     selected ? (Brush)Palette.Accent : Palette.ButtonSecondary,
                     selected ? (Brush)Palette.Accent : Palette.Line,
+                    selected ? (Brush)Palette.PrimaryButtonText : Palette.Text,
+                    selected ? (Brush)Palette.AccentHover : (Brush)Palette.ButtonSecondaryHover,
+                    selected ? (Brush)Palette.AccentHover : Palette.Line,
                     selected ? (Brush)Palette.PrimaryButtonText : Palette.Text);
             }
         }
