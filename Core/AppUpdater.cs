@@ -22,6 +22,12 @@ namespace BRStrap.Core
 
     public static class AppUpdater
     {
+        // Sync gating: while false, the automatic check (startup and every time
+        // the update page opens) never runs. The manual "Verificar agora"
+        // button and the "verificar ao abrir" toggle keep working, so this is
+        // one flag to flip, not a rebuild of the page.
+        public const bool AutoSyncEnabled = false;
+
         public const string Repository = "S7hu/BRstrap";
         public const string LatestApi = "https://api.github.com/repos/S7hu/BRstrap/releases/latest";
         public const string ReleasesPage = "https://github.com/S7hu/BRstrap/releases";

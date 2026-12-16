@@ -168,7 +168,19 @@ namespace BRStrap.Core
 
         public static int Running()
         {
-            Process[] processes = Process.GetProcessesByName("RobloxPlayerBeta");
+            Process[] processes;
+            try
+            {
+                processes = Process.GetProcessesByName("RobloxPlayerBeta");
+            }
+            catch (Exception)
+            {
+                // The status probe must never take the UI down. -1 means
+                // "unknown": callers that write settings treat it as possibly
+                // running and wait for a clear answer.
+                return -1;
+            }
+
             try
             {
                 return processes.Length;

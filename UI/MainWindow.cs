@@ -3,6 +3,7 @@ using System;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -28,6 +29,8 @@ namespace BRStrap.UI
         private const string IconLogs = "M5 4 H19 V6 H5 Z M5 9 H19 V11 H5 Z M5 14 H19 V16 H5 Z M5 19 H14 V21 H5 Z";
         private const string IconSupport = "M4 5 H20 V16 H12 L7 20 V16 H4 Z M8 9 H16 M8 13 H14";
         private const string IconUpdate = "M12 3 V15 M6 9 L12 15 L18 9 M4 20 H20";
+        private const string IconAssistant =
+            "M12 2 L14.3 9.7 L22 12 L14.3 14.3 L12 22 L9.7 14.3 L2 12 L9.7 9.7 Z";
         private const string IconCustomization =
             "M12 3 C6.5 3 2 6.9 2 12 C2 17.1 6.5 21 12 21 C13.4 21 14.2 20.1 14.2 19 " +
             "C14.2 18.4 14 17.9 13.7 17.5 C13.4 17.1 13.3 16.7 13.3 16.2 " +
@@ -51,6 +54,7 @@ namespace BRStrap.UI
         private readonly LogsView _logs;
         private readonly SupportView _support;
         private readonly UpdateView _update;
+        private readonly AssistantView _assistant;
         private readonly Grid _host;
         private readonly bool _preview;
         private readonly Grid _root;
@@ -67,6 +71,9 @@ namespace BRStrap.UI
         private readonly TextBlock[] _navLabels;
         private DispatcherTimer _timer;
         private int _page;
+        private bool _closing;
+        private bool _loading;
+        private int _cleanupDone;
 
         private Grid _backdrop;
         private Image _backdropImage;
@@ -132,6 +139,7 @@ namespace BRStrap.UI
             _logs = new LogsView(_state);
             _support = new SupportView(_state);
             _update = new UpdateView(_state, _preview);
+            _assistant = new AssistantView(_state);
 
             _host = new Grid();
             _host.Children.Add(_dashboard);
@@ -142,10 +150,11 @@ namespace BRStrap.UI
             _host.Children.Add(_settings);
             _host.Children.Add(_support);
             _host.Children.Add(_update);
+            _host.Children.Add(_assistant);
 
-            _nav = new Button[8];
-            _glyphs = new Path[8];
-            _navLabels = new TextBlock[8];
+            _nav = new Button[9];
+            _glyphs = new Path[9];
+            _navLabels = new TextBlock[9];
 
             _root = new Grid();
             _root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -186,10 +195,15 @@ namespace BRStrap.UI
             };
 
             // FlagsView listens to Changed itself; refreshing it here too
-            // rebuilt the list twice for every flag loaded.
-            _state.Changed += delegate { _dashboard.Refresh(); };
-
-            _state.LogAdded += delegate { _dashboard.Refresh(); };
+            // rebuilt the list twice for every flag loaded. Log changes are
+            // coalesced by DashboardView. The load also fires Changed once per
+            // flag, so the batch is skipped and refreshed once at the end.
+            _state.Changed += delegate
+            {
+                if (_closing || _loading) return;
+                if (!Dispatcher.CheckAccess()) return;
+                _dashboard.Refresh();
+            };
             _state.MemoryInjected += ShowInjectionToast;
 
             if (!_preview)
@@ -199,12 +213,22 @@ namespace BRStrap.UI
                 int tick = 0;
                 _timer.Tick += delegate
                 {
-                    _state.AutoTick();
-                    tick++;
-                    if ((tick % 4) == 0)
+                    if (_closing) return;
+
+                    try
                     {
-                        _dashboard.Refresh();
-                        RefreshChrome();
+                        _state.AutoTick();
+                        tick++;
+                        if ((tick % 4) == 0)
+                        {
+                            _dashboard.Refresh();
+                            RefreshChrome();
+                            if (_page == 8) _assistant.Refresh();
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        _state.Log("WARN", "timer: " + ex.Message);
                     }
                 };
                 _timer.Start();
@@ -240,26 +264,142 @@ namespace BRStrap.UI
                 " (" + _state.Settings.IntervalSeconds + " s) · ao abrir " +
                 (_state.Settings.AutoApplyOnLaunch ? "ligado" : "desligado"));
 
-            int restored = _state.LoadSaved();
+            int restored;
+            _loading = true;
+            try { restored = _state.LoadSaved(); }
+            finally { _loading = false; }
+
             if (restored > 0)
                 _state.Log("OK", "conjunto: " + restored + " flags carregadas de " + ClientSettings.SetPath);
             else
                 _state.Log("INFO", "conjunto: vazio (" + ClientSettings.SetPath + ")");
+            _dashboard.Refresh();
 
             Show(0);
             RefreshChrome();
 
             Closed += delegate
             {
-                if (_timer != null) _timer.Stop();
-                if (_toastTimer != null) _toastTimer.Stop();
-                if (_backdropPlayer != null) _backdropPlayer.Stop();
-                if (_presence != null) _presence.Dispose();
-                if (!_preview) _state.Save();
-                RobloxClient.ReleaseSingleton();
+                _closing = true;
+                try
+                {
+                    if (_timer != null) _timer.Stop();
+                    if (_toastTimer != null) _toastTimer.Stop();
+                    if (_backdropPlayer != null) _backdropPlayer.Stop();
+                    if (_presence != null) _presence.Dispose();
+                    if (_assistant != null) _assistant.Close();
+                }
+                catch (Exception)
+                {
+                }
+                finally
+                {
+                    try { RunExitCleanup(); }
+                    finally { RobloxClient.ReleaseSingleton(); }
+                }
             };
 
             if (!_preview) _presence.Start();
+            if (!_preview) ApplyStateOnOpen();
+        }
+
+        // Every exit path (normal close, Windows shutdown, fatal error) goes
+        // through here, and only once. A Roblox started after BRstrap must
+        // never inherit the flags of the last session.
+        public void RunExitCleanup()
+        {
+            if (_preview) return;
+            if (Interlocked.Exchange(ref _cleanupDone, 1) == 1) return;
+
+            try
+            {
+                ReleaseAppliedState();
+            }
+            catch (Exception ex)
+            {
+                try { _state.Log("WARN", "ao fechar: " + ex.Message); }
+                catch (Exception) { }
+            }
+
+            try { _state.Save(); }
+            catch (Exception) { }
+        }
+
+        // BRStrap writes the flags and the framerate cap while the app is open
+        // and puts the previous state back on exit. That way a Roblox launched
+        // without BRStrap does not inherit the last session.
+        private void ApplyStateOnOpen()
+        {
+            try
+            {
+                GlobalSettings.ReconcileBackup();
+
+                if (_state.Settings.AutoApplyOnLaunch)
+                {
+                    JObj payload = _state.Payload();
+                    if (payload.Count > 0)
+                    {
+                        ApplyResult result = ClientSettings.Apply(payload);
+                        for (int i = 0; i < result.Errors.Count; i++)
+                            _state.Log("WARN", "ao abrir: " + result.Errors[i]);
+                    }
+                }
+
+                System.Collections.Generic.List<string> capErrors =
+                    new System.Collections.Generic.List<string>();
+                GlobalSettings.Sync(_state.Settings.FrameCap, _state.Settings.Optimize,
+                    false, capErrors);
+                for (int i = 0; i < capErrors.Count; i++)
+                    _state.Log("WARN", "ao abrir: " + capErrors[i]);
+            }
+            catch (Exception ex)
+            {
+                // Never let a cleanup/apply failure stop the window from opening.
+                _state.Log("WARN", "ao abrir: " + ex.Message);
+            }
+        }
+
+        private void ReleaseAppliedState()
+        {
+            try
+            {
+                System.Collections.Generic.List<string> errors;
+                int removed = ClientSettings.Release(out errors);
+
+                for (int i = 0; i < errors.Count; i++)
+                    _state.Log("WARN", "ao fechar: " + errors[i]);
+
+                if (removed > 0)
+                    _state.Log("INFO", "ao fechar: ClientAppSettings limpo (Roblox inicia sem flags)");
+            }
+            catch (Exception ex)
+            {
+                _state.Log("WARN", "ao fechar: " + ex.Message);
+            }
+
+            try
+            {
+                System.Collections.Generic.List<string> capErrors =
+                    new System.Collections.Generic.List<string>();
+                bool capRestored = GlobalSettings.RestoreOriginal(true, capErrors);
+                for (int i = 0; i < capErrors.Count; i++)
+                    _state.Log("WARN", "ao fechar: " + capErrors[i]);
+
+                // If the process list cannot be read, Running() returns -1 and
+                // the backup is kept: without a clear "client closed" answer it
+                // is not safe to discard the original values.
+                int running = -1;
+                try { running = RobloxClient.Running(); }
+                catch (Exception) { running = -1; }
+
+                if (capRestored && running == 0) GlobalSettings.ForgetBackup();
+                if (capRestored)
+                    _state.Log("INFO", "ao fechar: framerate cap/qualidade restaurados");
+            }
+            catch (Exception ex)
+            {
+                _state.Log("WARN", "ao fechar: " + ex.Message);
+            }
         }
 
         private bool IsVerticalLayout
@@ -345,6 +485,7 @@ namespace BRStrap.UI
             }
 
             _dashboard.SetVertical(vertical);
+            _assistant.SetVertical(vertical);
             ApplyNavSelection();
         }
 
@@ -635,7 +776,7 @@ namespace BRStrap.UI
             words.Margin = new Thickness(10, 0, 0, 0);
             words.VerticalAlignment = VerticalAlignment.Center;
             words.Children.Add(Palette.Label("BRstrap", 14, Palette.Text, FontWeights.Bold));
-            TextBlock sub = Palette.Label("FASTFLAGS", 8.5, Palette.ToolbarPrimary, FontWeights.SemiBold);
+            TextBlock sub = Palette.Label("BY S7HU", 8.5, Palette.ToolbarPrimary, FontWeights.SemiBold);
             sub.Margin = new Thickness(0, 1, 0, 0);
             words.Children.Add(sub);
             Grid.SetColumn(words, 1);
@@ -934,9 +1075,9 @@ namespace BRStrap.UI
                     new string[] { "Logs", "Configurações", "Atualizar" },
                     new int[] { 4, 5, 7 }, true));
                 groups.Children.Add(NavGroup("AJUDA",
-                    new string[] { IconSupport },
-                    new string[] { "Suporte" },
-                    new int[] { 6 }, true));
+                    new string[] { IconSupport, IconAssistant },
+                    new string[] { "Suporte", "IA" },
+                    new int[] { 6, 8 }, true));
                 line.Children.Add(groups);
 
                 StackPanel status = BuildStatus();
@@ -970,9 +1111,9 @@ namespace BRStrap.UI
                 new string[] { "Logs", "Configurações", "Atualizar" },
                 new int[] { 4, 5, 7 }, false));
             groupsH.Children.Add(NavGroup("AJUDA",
-                new string[] { IconSupport },
-                new string[] { "Suporte" },
-                new int[] { 6 }, false));
+                new string[] { IconSupport, IconAssistant },
+                new string[] { "Suporte", "IA" },
+                new int[] { 6, 8 }, false));
             horizontal.Children.Add(groupsH);
 
             StackPanel statusH = BuildStatus();
@@ -1127,9 +1268,10 @@ namespace BRStrap.UI
 
             if (_presence != null)
             {
-                string state = install == null ? "Roblox não instalado"
+                string details = install == null ? "Roblox não instalado"
                     : running > 0 ? "Roblox rodando" : "Roblox parado";
-                _presence.SetState("injetor de FFLaGS", state);
+                int flags = _state.Injected > 0 ? _state.Injected : _state.Loaded.Count;
+                _presence.SetState(details, flags + (flags == 1 ? " flag" : " flags"));
             }
 
             _clock.Text = NowText();
@@ -1350,6 +1492,7 @@ namespace BRStrap.UI
             _settings.Visibility = page == 5 ? Visibility.Visible : Visibility.Collapsed;
             _support.Visibility = page == 6 ? Visibility.Visible : Visibility.Collapsed;
             _update.Visibility = page == 7 ? Visibility.Visible : Visibility.Collapsed;
+            _assistant.Visibility = page == 8 ? Visibility.Visible : Visibility.Collapsed;
 
             ApplyNavSelection();
 
@@ -1360,6 +1503,7 @@ namespace BRStrap.UI
             if (page == 4) _logs.Refresh();
             if (page == 5) _settings.Refresh();
             if (page == 7) _update.Refresh();
+            if (page == 8) _assistant.Refresh();
         }
 
         private void ApplyNavSelection()

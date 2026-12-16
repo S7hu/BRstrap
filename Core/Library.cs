@@ -17,8 +17,14 @@ namespace BRStrap.Core
         // When true, only flags that also exist in a saved preset are applied.
         public bool PresetOnly = false;
 
-        // Ask GitHub for a newer BRstrap when the app starts.
-        public bool AutoUpdateCheck = true;
+        // "Otimizacao completa": the fixed performance set from Optimizer is
+        // added to the payload and the memory pass.
+        public bool Optimize = false;
+
+        // Ask GitHub for a newer BRstrap when the app starts. Off by default
+        // while AppUpdater.AutoSyncEnabled is false; the update page toggle can
+        // still turn it back on at runtime.
+        public bool AutoUpdateCheck = AppUpdater.AutoSyncEnabled;
 
         // Light log mode: white list background with dark text.
         public bool LightLogs = false;
@@ -61,8 +67,10 @@ namespace BRStrap.Core
                 if (root["autoApplyOnLaunch"] is bool)
                     settings.AutoApplyOnLaunch = (bool)root["autoApplyOnLaunch"];
                 if (root["presetOnly"] is bool) settings.PresetOnly = (bool)root["presetOnly"];
+                if (root["optimize"] is bool) settings.Optimize = (bool)root["optimize"];
                 if (root["autoUpdateCheck"] is bool)
-                    settings.AutoUpdateCheck = (bool)root["autoUpdateCheck"];
+                    settings.AutoUpdateCheck =
+                        (bool)root["autoUpdateCheck"] && AppUpdater.AutoSyncEnabled;
 
                 // whiteLogs was the old name for the inverted log mode. Reading
                 // it keeps a setting chosen before this update from vanishing.
@@ -144,6 +152,7 @@ namespace BRStrap.Core
             root["intervalSeconds"] = (long)IntervalSeconds;
             root["autoApplyOnLaunch"] = AutoApplyOnLaunch;
             root["presetOnly"] = PresetOnly;
+            root["optimize"] = Optimize;
             root["autoUpdateCheck"] = AutoUpdateCheck;
             root["lightLogs"] = LightLogs;
             root["glass"] = Glass;
@@ -420,6 +429,15 @@ namespace BRStrap.Core
 
         public static List<FlagSeed> LoadSetDetailed(string path)
         {
+            bool failed;
+            return LoadSetDetailed(path, out failed);
+        }
+
+        // failed is true only when the file exists but could not be read. The
+        // caller can then avoid overwriting a set it never saw.
+        public static List<FlagSeed> LoadSetDetailed(string path, out bool failed)
+        {
+            failed = false;
             List<FlagSeed> list = new List<FlagSeed>();
             if (!File.Exists(path)) return list;
 
@@ -437,10 +455,12 @@ namespace BRStrap.Core
             }
             catch (IOException)
             {
+                failed = true;
                 return list;
             }
             catch (UnauthorizedAccessException)
             {
+                failed = true;
                 return list;
             }
             return list;

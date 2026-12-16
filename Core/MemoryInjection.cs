@@ -1,6 +1,6 @@
-// Direct injection: the same path the original BRStrap 2.0 used. It finds the
-// flag table inside the running client (or the installed exe for a scan),
-// writes typed values into the process, and caches the RVA per build.
+// Direct injection: finds the flag table inside the running client (or the
+// installed exe for a scan), writes typed values into the process, and caches
+// the RVA per build.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -177,7 +177,7 @@ namespace BRStrap.Core
         }
     }
 
-    // Per-build cache, same file and shape the original injector used:
+    // Per-build cache: maps each build to the RVAs resolved by the scanner.
     // %LOCALAPPDATA%\BRStrap\offsets.json -> { version, flags: { name: "RVA" } }
     internal sealed class RvaCache
     {

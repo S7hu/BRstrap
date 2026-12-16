@@ -195,8 +195,12 @@ namespace BRStrap.Core
         private HashSet<string> _presetFlags;
         private DateTime _presetFlagsAt = DateTime.MinValue;
         private readonly bool _persistLogs;
+        private bool _setLoadFailed;
+        private readonly ExecutorWatch _executorWatch;
+        private bool _executorConfigured;
 
-        // Same burst schedule the original Watcher used after a client appears.
+        // Burst schedule used after the client appears: 500/1000/2000/4000 ms,
+        // then the configured reapply interval.
         private static readonly int[] BurstMs = new int[] { 500, 1000, 2000, 4000 };
 
         public event Action Changed;
@@ -214,6 +218,7 @@ namespace BRStrap.Core
             Settings = settings;
             SessionStarted = DateTime.Now;
             _persistLogs = persistLogs;
+            _executorWatch = new ExecutorWatch(Log);
             RobloxClient.SetPreferred(settings.PreferredVersion);
         }
 
@@ -409,61 +414,112 @@ namespace BRStrap.Core
                 payload[entry.Name] = entry.Info.Value(entry.Value, entry.Type);
             }
 
-            // The dashboard cap is a shortcut, not an override: a flag typed into
-            // the set by hand wins. Always write a prefixed key, because Roblox
-            // ignores a bare TaskSchedulerTargetFps in ClientAppSettings.
+            // Always write a prefixed key, because Roblox ignores a bare
+            // TaskSchedulerTargetFps in ClientAppSettings.
             if (payload.Has("TaskSchedulerTargetFps") &&
                 !payload.Has("DFIntTaskSchedulerTargetFps") &&
                 !payload.Has("FIntTaskSchedulerTargetFps"))
                 payload["DFIntTaskSchedulerTargetFps"] = payload["TaskSchedulerTargetFps"];
 
-            bool hasCap = payload.Has("DFIntTaskSchedulerTargetFps") ||
-                          payload.Has("FIntTaskSchedulerTargetFps");
-            if (Settings.FrameCap > 0 && !hasCap &&
-                PresetAllows(allowed, "DFIntTaskSchedulerTargetFps"))
-                payload["DFIntTaskSchedulerTargetFps"] = (long)Settings.FrameCap;
+            // Frame cap above 0: the engine clamps TaskSchedulerTargetFps to
+            // 240, so the flag is forced to 0 and the real limit comes from
+            // GlobalBasicSettings (FramerateCap) read through the policy path.
+            if (CapOverlayActive(allowed))
+                GlobalSettings.ApplyFlags(payload, Settings.FrameCap);
+
+            // "Otimizacao completa": a fixed set of render flags. A flag set
+            // by hand with the same name wins; preset-only mode still filters
+            // each one like any other flag.
+            if (Settings.Optimize)
+            {
+                JObj optimization = new JObj();
+                Optimizer.ApplyFlags(optimization);
+                foreach (KeyValuePair<string, object> pair in optimization)
+                {
+                    if (Optimizer.HasEquivalent(payload, pair.Key)) continue;
+                    if (!PresetAllows(allowed, pair.Key)) continue;
+                    payload[pair.Key] = pair.Value;
+                }
+            }
 
             return payload;
         }
 
+        private bool CapOverlayActive(HashSet<string> allowed)
+        {
+            if (Settings.FrameCap <= 0) return false;
+            if (Settings.PresetOnly && !PresetAllows(allowed, GlobalSettings.TargetFpsFlag))
+                return false;
+            return true;
+        }
+
+        private static FlagEntry FpsFlag(string name, string value, FlagType type)
+        {
+            FlagInfo info = new FlagInfo
+            {
+                Name = name,
+                Offset = 0,
+                Type = type
+            };
+            return new FlagEntry(info, value, type, "framerate");
+        }
+
+        private static IList<FlagEntry> FpsOverlayEntries()
+        {
+            List<FlagEntry> list = new List<FlagEntry>();
+            list.Add(FpsFlag(GlobalSettings.TargetFpsFlag, "0", FlagType.Number));
+            list.Add(FpsFlag(GlobalSettings.PolicyFlag, "true", FlagType.Toggle));
+            list.Add(FpsFlag(GlobalSettings.ClampFlag, "false", FlagType.Toggle));
+            return list;
+        }
+
         // The frame cap is also a memory target even when the user never added
-        // the flag to the visible set. A synthetic entry fills that hole.
+        // the flags to the visible set. The forced entries go first because
+        // MemoryEngine.Prepare keeps the first entry of each bare flag name; any
+        // loaded TaskSchedulerTargetFps entry (old 240/99999) is dropped so it
+        // cannot win over the policy path.
         private IList<FlagEntry> MemoryEntries()
         {
             HashSet<string> allowed = Settings.PresetOnly ? PresetFlagNames() : null;
 
             List<FlagEntry> list = new List<FlagEntry>();
+            HashSet<string> forced = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            if (CapOverlayActive(allowed))
+            {
+                IList<FlagEntry> overlay = FpsOverlayEntries();
+                for (int i = 0; i < overlay.Count; i++)
+                {
+                    list.Add(overlay[i]);
+                    forced.Add(MemoryEngine.StripPrefix(overlay[i].Name));
+                }
+            }
+
             for (int i = 0; i < Loaded.Count; i++)
             {
                 FlagEntry entry = Loaded[i];
                 if (!PresetAllows(allowed, entry.Name)) continue;
+                if (forced.Contains(MemoryEngine.StripPrefix(entry.Name))) continue;
                 list.Add(entry);
             }
 
-            if (Settings.FrameCap <= 0) return list;
-
-            for (int i = 0; i < list.Count; i++)
+            // Optimization flags go last: a value typed by hand already in
+            // the list wins (MemoryEngine.Prepare keeps the first entry).
+            if (Settings.Optimize)
             {
-                if (list[i].Include &&
-                    MemoryEngine.StripPrefix(list[i].Name) == "TaskSchedulerTargetFps")
-                    return list;
-            }
+                HashSet<string> present = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                for (int i = 0; i < list.Count; i++)
+                    present.Add(MemoryEngine.StripPrefix(list[i].Name));
 
-            if (!PresetAllows(allowed, "DFIntTaskSchedulerTargetFps")) return list;
-
-            FlagInfo info = Catalog.Find("TaskSchedulerTargetFps");
-            if (info == null)
-            {
-                info = new FlagInfo
+                IList<FlagEntry> extra = Optimizer.Entries();
+                for (int i = 0; i < extra.Count; i++)
                 {
-                    Name = "DFIntTaskSchedulerTargetFps",
-                    Offset = 0,
-                    Type = FlagType.Number
-                };
+                    if (present.Contains(MemoryEngine.StripPrefix(extra[i].Name))) continue;
+                    if (!PresetAllows(allowed, extra[i].Name)) continue;
+                    list.Add(extra[i]);
+                }
             }
 
-            list.Add(new FlagEntry(info, Settings.FrameCap.ToString(CultureInfo.InvariantCulture),
-                FlagType.Number, "framerate"));
             return list;
         }
 
@@ -509,22 +565,17 @@ namespace BRStrap.Core
             _presetFlagsAt = DateTime.MinValue;
         }
 
-        // Loaded entries allowed by preset-only mode, for CLI injection.
+        // Loaded entries allowed by preset-only mode plus the FPS overlay, for
+        // CLI injection.
         public IList<FlagEntry> InjectionEntries()
         {
-            if (!Settings.PresetOnly) return Loaded;
-
-            HashSet<string> allowed = PresetFlagNames();
-            List<FlagEntry> list = new List<FlagEntry>();
-            for (int i = 0; i < Loaded.Count; i++)
-            {
-                if (PresetAllows(allowed, Loaded[i].Name)) list.Add(Loaded[i]);
-            }
-            return list;
+            return MemoryEntries();
         }
 
-        // Mirrors the original ApplyFps: update the stored flag, then apply it
-        // to memory and to ClientAppSettings in one pass.
+        // Stores the cap, then applies memory, ClientAppSettings and
+        // GlobalBasicSettings in one pass. The old synthetic TaskSchedulerTargetFps
+        // entry is obsolete: the engine clamps it to 240, so the cap now lives in
+        // GlobalBasicSettings and the flag is forced to 0 by the overlay.
         public ApplyResult SetFrameCap(int cap)
         {
             if (Settings.PresetOnly)
@@ -540,39 +591,71 @@ namespace BRStrap.Core
             Settings.FrameCap = cap;
             Settings.Save();
 
-            FlagEntry fps = null;
-            for (int i = 0; i < Loaded.Count; i++)
+            for (int i = Loaded.Count - 1; i >= 0; i--)
             {
-                if (MemoryEngine.StripPrefix(Loaded[i].Name) == "TaskSchedulerTargetFps")
-                {
-                    fps = Loaded[i];
-                    break;
-                }
-            }
-
-            if (cap > 0)
-            {
-                string text = cap.ToString(CultureInfo.InvariantCulture);
-                if (fps == null)
-                    Add("DFIntTaskSchedulerTargetFps", text, FlagType.Number, "framerate");
-                else
-                {
-                    fps.Value = text;
-                    fps.Type = FlagType.Number;
-                    fps.Include = true;
-                }
-            }
-            else if (fps != null &&
-                     string.Equals(fps.Origin, "framerate", StringComparison.OrdinalIgnoreCase))
-            {
-                fps.Include = false;
+                FlagEntry entry = Loaded[i];
+                if (string.Equals(entry.Origin, "framerate", StringComparison.OrdinalIgnoreCase) &&
+                    MemoryEngine.StripPrefix(entry.Name) == "TaskSchedulerTargetFps")
+                    Loaded.RemoveAt(i);
             }
 
             return Apply(true);
         }
 
+        // Keeps GlobalBasicSettings_13.xml in sync with the stored cap. force is
+        // used by explicit applies (even with Roblox open, so a restart picks it
+        // up); the watchdog calls it with force=false and only writes while the
+        // client is closed, fixing what Roblox wrote back on exit.
+        private bool SyncGlobalCap(bool force, bool announce)
+        {
+            List<string> errors = new List<string>();
+            int running = force ? RobloxClient.Running() : 0;
+            bool changed = GlobalSettings.Sync(Settings.FrameCap, Settings.Optimize, force, errors);
+
+            if (announce)
+            {
+                if (changed)
+                {
+                    if (Settings.FrameCap > 0 || Settings.Optimize)
+                        Log("INFO", "GlobalBasicSettings: FramerateCap=" + Settings.FrameCap +
+                            (Settings.Optimize ? " · qualidade grafica no minimo" : string.Empty) +
+                            (running > 0 ? " · reinicie o Roblox para aplicar" : string.Empty));
+                    else
+                        Log("INFO", "GlobalBasicSettings restaurado (FramerateCap e qualidade originais)" +
+                            (running > 0 ? " · reinicie o Roblox para voltar ao limite original" : string.Empty));
+                }
+
+                for (int i = 0; i < errors.Count; i++)
+                    Log("WARN", "framerate cap: " + errors[i]);
+            }
+
+            return changed;
+        }
+
+        // Applies or removes the "modo desempenho" set. Turning it off must
+        // rewrite the files even when nothing is left in the payload,
+        // otherwise the old keys would stay in ClientAppSettings forever.
+        public ApplyResult SetOptimize(bool on)
+        {
+            Settings.Optimize = on;
+            Settings.Save();
+
+            if (on) return Apply(true);
+
+            // Rewrite the full active set, not an empty payload: an empty
+            // payload becomes _lastPayload, and the watchdog would later run
+            // ReleaseUnused against it and drop every other flag.
+            ApplyResult result = ClientSettings.Apply(Payload(), true);
+            SyncGlobalCap(true, true);
+            Log("INFO", "Modo Desempenho desligado: flags removidas do ClientAppSettings" +
+                " (na memoria valem ate o Roblox reiniciar)");
+            return result;
+        }
+
         public ApplyResult Apply(bool quiet)
         {
+            SyncGlobalCap(true, true);
+
             JObj payload = Payload();
             if (payload.Count == 0)
             {
@@ -598,8 +681,8 @@ namespace BRStrap.Core
                 Log("INFO", "injecao: " + payload.Count +
                     " flags marcadas · memoria primeiro, arquivos depois");
 
-            // Memory first, like the original injector: the running client sees
-            // the values now; the file covers the next launch.
+            // Memory first: the running client sees the values now; the file
+            // covers the next launch.
             MemoryReport memory = MemoryEngine.Apply(MemoryEntries(), true);
             ApplyMemoryCounters(memory);
 
@@ -726,10 +809,29 @@ namespace BRStrap.Core
             _autoTickCount++;
             if ((_autoTickCount % 4) == 1) AutoTickFiles();
             AutoTickMemory();
+            AutoTickExecutorWatch();
+        }
+
+        // The watcher is configured on the first tick, not in the constructor:
+        // the selftest creates AppState objects and must not read processes.
+        // It is always on while the app is open: local, visible in the log, and
+        // limited to this machine.
+        private void AutoTickExecutorWatch()
+        {
+            if (!_executorConfigured)
+            {
+                _executorConfigured = true;
+                _executorWatch.Configure(true, string.Empty);
+            }
+            _executorWatch.Tick();
         }
 
         private void AutoTickFiles()
         {
+            // GlobalBasicSettings is repaired as soon as Roblox closes: the
+            // client writes its own old cap back on exit.
+            AutoTickGlobalCap();
+
             if (!Settings.AutoReapply) return;
 
             string reason;
@@ -747,13 +849,26 @@ namespace BRStrap.Core
             }
         }
 
-        // The old Watcher did this: after the client appears, apply at
-        // 500/1000/2000/4000 ms, then keep reapplying at the configured
-        // interval without touching the file. The count only hits the console
-        // when it changes, so the log does not scroll forever.
+        // Silent watchdog for the real cap file: only writes while Roblox is
+        // closed (GlobalSettings.Sync checks that), so the client's own write on
+        // exit is repaired before the next launch.
+        private void AutoTickGlobalCap()
+        {
+            List<string> errors = new List<string>();
+            if (GlobalSettings.Sync(Settings.FrameCap, Settings.Optimize, false, errors))
+                Notify();
+        }
+
+        // After the client appears, apply at 500/1000/2000/4000 ms, then keep
+        // reapplying at the configured interval without touching the file. The
+        // count only hits the console when it changes, so the log does not
+        // scroll forever.
         private void AutoTickMemory()
         {
-            if (Loaded.Count == 0) return;
+            // MemoryEntries carries the forced FPS flags even when the visible
+            // list is empty (or only the dashboard cap is set).
+            IList<FlagEntry> entries = MemoryEntries();
+            if (entries.Count == 0) return;
 
             int running = RobloxClient.Running();
             if (running <= 0)
@@ -801,7 +916,7 @@ namespace BRStrap.Core
             if (!due) return;
             _lastMemorySweep = now;
 
-            MemoryReport report = MemoryEngine.Apply(MemoryEntries(), false);
+            MemoryReport report = MemoryEngine.Apply(entries, false);
             ApplyMemoryCounters(report);
 
             // The changed values are part of the stamp so a real change is
@@ -845,6 +960,12 @@ namespace BRStrap.Core
 
         public void Save()
         {
+            if (_setLoadFailed && Loaded.Count == 0)
+            {
+                Log("WARN", "conjunto salvo ilegivel: nao sobrescrevi " + ClientSettings.SetPath);
+                return;
+            }
+
             List<FlagSeed> entries = new List<FlagSeed>();
             for (int i = 0; i < Loaded.Count; i++)
             {
@@ -873,7 +994,13 @@ namespace BRStrap.Core
 
         public int LoadSaved()
         {
-            List<FlagSeed> saved = Library.LoadSetDetailed(ClientSettings.SetPath);
+            bool failed;
+            List<FlagSeed> saved = Library.LoadSetDetailed(ClientSettings.SetPath, out failed);
+            _setLoadFailed = failed;
+            if (failed)
+                Log("WARN", "conjunto: nao consegui ler " + ClientSettings.SetPath +
+                    " (o arquivo nao sera sobrescrito)");
+
             for (int i = 0; i < saved.Count; i++)
             {
                 FlagSeed seed = saved[i];

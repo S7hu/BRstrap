@@ -41,6 +41,7 @@ namespace BRStrap
             string shotPagePath = null;
             int shotPageIndex = -1;
             bool shotBottom = false;
+            int shotHeight = 0;
             long? fps = null;
 
             for (int i = 0; i < args.Length; i++)
@@ -87,6 +88,9 @@ namespace BRStrap
                         }
                         break;
                     case "--shotbottom": shotBottom = true; break;
+                    case "--shotheight":
+                        if (i + 1 < args.Length) int.TryParse(args[++i], out shotHeight);
+                        break;
                     case "--fps":
                         long parsed;
                         if (i + 1 < args.Length && long.TryParse(args[i + 1], NumberStyles.Integer,
@@ -111,7 +115,7 @@ namespace BRStrap
             if (shotPath != null) return RunShot(Load(offsetsPath), shotPath, 0);
             if (shotFlagsPath != null) return RunShot(Load(offsetsPath), shotFlagsPath, 1);
             if (shotPageIndex >= 0 && shotPagePath != null)
-                return RunShot(Load(offsetsPath), shotPagePath, shotPageIndex, shotBottom);
+                return RunShot(Load(offsetsPath), shotPagePath, shotPageIndex, shotBottom, shotHeight);
             if (shotDialogKind != null) return RunDialogShot(Load(offsetsPath), shotDialogKind, shotDialogPath);
 
             return RunUi(offsetsPath);
@@ -134,6 +138,43 @@ namespace BRStrap
 
                 MainWindow window = new MainWindow(catalog);
                 app.MainWindow = window;
+
+                // The normal close already cleans up. These cover Windows
+                // shutdown/logoff and a fatal error, so the flags do not stay
+                // behind when the app does not get to run Closed normally.
+                app.SessionEnding += delegate
+                {
+                    try { window.RunExitCleanup(); }
+                    catch (Exception) { }
+                };
+
+                app.DispatcherUnhandledException += delegate(
+                    object sender, DispatcherUnhandledExceptionEventArgs e)
+                {
+                    try { window.RunExitCleanup(); }
+                    catch (Exception) { }
+
+                    try
+                    {
+                        MessageBox.Show(
+                            "O BRstrap encontrou um erro e vai fechar.\n\n" +
+                            e.Exception.Message +
+                            "\n\nAs flags do BRstrap foram removidas.",
+                            "BRstrap", MessageBoxButton.OK, MessageBoxImage.Error);
+                    }
+                    catch (Exception) { }
+
+                    e.Handled = true;
+                    app.Shutdown(1);
+                };
+
+                AppDomain.CurrentDomain.UnhandledException += delegate
+                {
+                    // Background-thread crash: best effort before the process dies.
+                    try { window.RunExitCleanup(); }
+                    catch (Exception) { }
+                };
+
                 return app.Run(window);
             }
         }
@@ -226,7 +267,7 @@ namespace BRStrap
                 payload[flags[i].Name] = info.Value(flags[i].Value, flags[i].Type);
             }
 
-            ApplyResult result = ClientSettings.Apply(payload);
+            ApplyResult result = ClientSettings.ApplyOnce(payload);
             for (int i = 0; i < result.Written.Count; i++) Report("gravado " + result.Written[i]);
             for (int i = 0; i < result.Errors.Count; i++) Report("erro " + result.Errors[i]);
             for (int i = 0; i < result.Changes.Count; i++)
@@ -381,13 +422,17 @@ namespace BRStrap
             return report.Applied > 0 ? 0 : 1;
         }
 
-        private static int RunShot(Catalog catalog, string path, int page, bool bottom = false)
+        private static int RunShot(Catalog catalog, string path, int page, bool bottom = false,
+            int forcedHeight = 0)
         {
             Application app = new Application();
             app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
 
             MainWindow window = new MainWindow(catalog, true);
             window.ShowPage(page);
+            // Tall shots fit cards that would otherwise need scrolling. Test
+            // tooling only; normal launches keep the saved window size.
+            if (forcedHeight >= 400) window.Height = forcedHeight;
             window.WindowStartupLocation = WindowStartupLocation.Manual;
             window.Left = -20000;
             window.Top = 0;
@@ -572,6 +617,27 @@ namespace BRStrap
             check(probe.Value("texto") is string, "valor texto -> string");
             check(probe.Value("") is long, "valor vazio -> default do tipo");
 
+            check(ExecutorWatch.NormalizeName("Xeno.exe") == "Xeno",
+                "monitor: normaliza .exe");
+            check(ExecutorWatch.NormalizeName("C:\\Tools\\xeno_injector.exe") == "xeno_injector",
+                "monitor: normaliza caminho");
+            check(ExecutorWatch.NormalizeName("  ") == string.Empty,
+                "monitor: nome vazio");
+            check(ExecutorWatch.BuildNameSet(string.Empty).Contains("Fluxus"),
+                "monitor: lista conhecida");
+            check(ExecutorWatch.BuildNameSet("Xeno, C:\\Tools\\krnl.exe; Solara").Contains("Krnl"),
+                "monitor: extras normalizados");
+            check(ExecutorWatch.SplitNames(" a, b; a ").Length == 2,
+                "monitor: extras sem duplicata");
+            check(ExecutorWatch.LooksLikeExternal("ExternalESP"),
+                "monitor: external por nome");
+            check(ExecutorWatch.LooksLikeExternal("RobloxESP"),
+                "monitor: esp por nome");
+            check(ExecutorWatch.LooksLikeExternal("xeno_injector"),
+                "monitor: injector por nome");
+            check(!ExecutorWatch.LooksLikeExternal("RobloxPlayerBeta"),
+                "monitor: Roblox nao e external");
+
             FlagInfo toggle = new FlagInfo { Name = "toggle", Offset = 1, Type = FlagType.Toggle };
             check(toggle.Value("TRUE") is bool && (bool)toggle.Value("TRUE"), "valor TRUE -> bool");
             check(toggle.Value("1") is bool && (bool)toggle.Value("1"), "valor 1 -> bool");
@@ -658,6 +724,129 @@ namespace BRStrap
             check(guardEntry.Value == "240", "presets: valor liberado ao desligar o modo");
             check(guardState.Find("dfinttaskschedulertargetfps") == guardEntry,
                 "presets: busca ignora caixa");
+
+            // Frame cap path: the engine flag is forced to 0 and the policy/clamp
+            // flags carry the real cap (>240) stored in GlobalBasicSettings.
+            Settings capSettings = new Settings();
+            capSettings.FrameCap = 360;
+            AppState capState = new AppState(catalog, capSettings, false);
+            capState.Add("DFIntTaskSchedulerTargetFps", "240", FlagType.Number, "import");
+            capState.Add("FIntTargetRefreshRate", "240", FlagType.Number, "import");
+            JObj capPayload = capState.Payload();
+            check(capPayload.Has("DFIntTaskSchedulerTargetFps") &&
+                  capPayload["DFIntTaskSchedulerTargetFps"] is long &&
+                  (long)capPayload["DFIntTaskSchedulerTargetFps"] == 0 &&
+                  capPayload["FFlagApplicationFrameRatePolicy"] is bool &&
+                  (bool)capPayload["FFlagApplicationFrameRatePolicy"] &&
+                  capPayload["FFlagApplicationFrameRateClampToDisplay"] is bool &&
+                  !(bool)capPayload["FFlagApplicationFrameRateClampToDisplay"] &&
+                  !capPayload.Has("FIntTargetRefreshRate"),
+                "cap > 240: flags de uncap forçadas no payload");
+
+            IList<FlagEntry> capEntries = capState.InjectionEntries();
+            int targetEntries = 0;
+            for (int i = 0; i < capEntries.Count; i++)
+            {
+                if (MemoryEngine.StripPrefix(capEntries[i].Name) == "TaskSchedulerTargetFps")
+                    targetEntries++;
+            }
+            check(capEntries.Count >= 3 && targetEntries == 1 &&
+                  capEntries[0].Value == "0" &&
+                  capEntries[1].Name == GlobalSettings.PolicyFlag &&
+                  capEntries[1].Value == "true" &&
+                  capEntries[2].Name == GlobalSettings.ClampFlag &&
+                  capEntries[2].Value == "false",
+                "cap > 240: memória recebe 0 + policy + clamp=false");
+
+            JObj staleClient = new JObj();
+            staleClient["DFIntTaskSchedulerTargetFps"] = 240L;
+            staleClient["FIntTargetRefreshRate"] = 240L;
+            staleClient["KeepMe"] = 7L;
+            JObj mergedCap = ClientSettings.MergeForWrite(staleClient, capPayload);
+            check(mergedCap.Has("DFIntTaskSchedulerTargetFps") &&
+                  (long)mergedCap["DFIntTaskSchedulerTargetFps"] == 0 &&
+                  !mergedCap.Has("FIntTargetRefreshRate") &&
+                  (long)mergedCap["KeepMe"] == 7,
+                "cap > 240: escrita remove flags antigas do arquivo");
+
+            Settings offSettings = new Settings();
+            AppState offState = new AppState(catalog, offSettings, false);
+            offState.Add("DFIntTaskSchedulerTargetFps", "240", FlagType.Number, "import");
+            JObj offPayload = offState.Payload();
+            check((long)offPayload["DFIntTaskSchedulerTargetFps"] == 240 &&
+                  !offPayload.Has("FFlagApplicationFrameRateClampToDisplay"),
+                "cap 0: payload manual continua igual");
+
+            string gbsXml = "<roblox><Properties>\n\t\t<int name=\"FramerateCap\">60</int>\n</Properties></roblox>";
+            int gbsCap;
+            bool gbsRead = GlobalSettings.TryReadCapText(gbsXml, out gbsCap) && gbsCap == 60;
+            string gbsSet = GlobalSettings.SetCapText(gbsXml, 999999);
+            bool gbsSetOk = GlobalSettings.TryReadCapText(gbsSet, out gbsCap) && gbsCap == 999999 &&
+                            gbsSet.IndexOf("<int name=\"FramerateCap\">999999</int>",
+                                StringComparison.Ordinal) >= 0;
+            string gbsNoCap = "<roblox><Properties>\n\t</Properties></roblox>";
+            string gbsAdded = GlobalSettings.SetCapText(gbsNoCap, 360);
+            bool gbsAddOk = GlobalSettings.TryReadCapText(gbsAdded, out gbsCap) && gbsCap == 360;
+            string gbsRemoved = GlobalSettings.RemoveCapText(gbsXml);
+            int ignoredCap;
+            bool gbsRemoveOk = !GlobalSettings.TryReadCapText(gbsRemoved, out ignoredCap) &&
+                               gbsRemoved.IndexOf("FramerateCap", StringComparison.Ordinal) < 0;
+            check(gbsRead && gbsSetOk && gbsAddOk && gbsRemoveOk,
+                "global settings: lê, troca, adiciona e remove FramerateCap");
+
+            string gbsQuality = "<roblox><Properties>\n\t\t<int name=\"GraphicsQualityLevel\">5</int>\n</Properties></roblox>";
+            int qualityLevel;
+            bool qualityRead = GlobalSettings.TryReadQualityText(gbsQuality, out qualityLevel) &&
+                               qualityLevel == 5;
+            string qualitySet = GlobalSettings.SetQualityText(gbsQuality, 1);
+            bool qualitySetOk = GlobalSettings.TryReadQualityText(qualitySet, out qualityLevel) &&
+                                qualityLevel == 1;
+            string qualityRemoved = GlobalSettings.RemoveQualityText(gbsQuality);
+            bool qualityRemoveOk = !GlobalSettings.TryReadQualityText(qualityRemoved, out qualityLevel) &&
+                                   qualityRemoved.IndexOf("GraphicsQualityLevel",
+                                       StringComparison.Ordinal) < 0;
+            check(qualityRead && qualitySetOk && qualityRemoveOk,
+                "global settings: lê, troca e remove GraphicsQualityLevel");
+
+
+            // "Otimizacao completa": fixed performance set, manual flag wins,
+            // and turning it off strips the managed keys from the file.
+            Settings optSettings = new Settings();
+            optSettings.Optimize = true;
+            AppState optState = new AppState(catalog, optSettings, false);
+            JObj optPayload = optState.Payload();
+            check(optPayload.Has("DFIntDebugDynamicRenderKiloPixels") &&
+                  (long)optPayload["DFIntDebugDynamicRenderKiloPixels"] == 720 &&
+                  optPayload.Has("FFlagDisablePostFx") &&
+                  optPayload["FFlagDisablePostFx"] is bool &&
+                  (bool)optPayload["FFlagDisablePostFx"],
+                "otimização: payload recebe as flags de desempenho");
+
+            optState.Add("DFIntDebugDynamicRenderKiloPixels", "999", FlagType.Number, "import");
+            check((long)optState.Payload()["DFIntDebugDynamicRenderKiloPixels"] == 999,
+                "otimização: flag manual com mesmo nome vence");
+
+            IList<FlagEntry> optEntries = optState.InjectionEntries();
+            int optTargets = 0;
+            for (int i = 0; i < optEntries.Count; i++)
+                if (MemoryEngine.StripPrefix(optEntries[i].Name) == "DebugDynamicRenderKiloPixels")
+                    optTargets++;
+            check(optTargets == 1, "otimização: memória não duplica flag");
+
+            JObj optExisting = new JObj();
+            optExisting["DFIntDebugFRMQualityLevelOverride"] = 5L;
+            optExisting["Outra"] = 1L;
+            JObj optStripped = ClientSettings.MergeForWrite(optExisting, new JObj(), true);
+            check(!optStripped.Has("DFIntDebugFRMQualityLevelOverride") &&
+                  (long)optStripped["Outra"] == 1,
+                "otimização: desligar remove as flags do arquivo");
+            JObj optKept = ClientSettings.MergeForWrite(optExisting, new JObj());
+            check((long)optKept["DFIntDebugFRMQualityLevelOverride"] == 5,
+                "otimização: sem forçar, flag do usuário fica");
+
+            check(Optimizer.IsOptimizationKey("DFIntDebugFRMQualityLevelOverride") &&
+                  !Optimizer.IsOptimizationKey("DFIntDebugSomething"),
+                "otimização: reconhece as chaves gerenciadas");
 
             check(AppUpdater.CompareVersions("v2.1.0", "2.0") > 0,
                 "atualização: versão maior");
@@ -800,6 +989,52 @@ namespace BRStrap
                 out hue, out saturation, out value);
             check(ColorPickerDialog.HsvToColor(hue, saturation, value) ==
                 Color.FromRgb(0, 128, 255), "cor: RGB <-> HSV");
+
+            // Assistant: local knowledge, catalog search, live diagnostics and
+            // the online client's validation/parsing without touching the net.
+            AssistantEngine assistant = new AssistantEngine(
+                new AppState(catalog, Settings.Load(), false));
+            string known = assistant.AnswerLocal("o que faz DFIntDebugFRMQualityLevelOverride?");
+            check(known.IndexOf("Sobrescreve o", StringComparison.Ordinal) >= 0 &&
+                  known.IndexOf("Catálogo: encontrada", StringComparison.Ordinal) >= 0,
+                "ia: explica flag conhecida");
+            string unknown = assistant.AnswerLocal("FFlagNaoExisteXYZ");
+            check(unknown.IndexOf("não está no offsets.json", StringComparison.Ordinal) >= 0,
+                "ia: flag fora do catálogo");
+            string capAnswer = assistant.AnswerLocal("o framecap não mudou");
+            check(capAnswer.IndexOf("Framecap no BRstrap", StringComparison.Ordinal) >= 0,
+                "ia: fluxo de framecap");
+            string injectAnswer = assistant.AnswerLocal("minhas flags não aplicam");
+            check(injectAnswer.IndexOf("Por que as flags", StringComparison.Ordinal) >= 0,
+                "ia: fluxo de injeção");
+            string searchAnswer = assistant.AnswerLocal("quais flags de sombra existem?");
+            check(searchAnswer.IndexOf("Encontrei", StringComparison.Ordinal) >= 0 &&
+                  searchAnswer.IndexOf("Shadow", StringComparison.OrdinalIgnoreCase) >= 0,
+                "ia: busca no catálogo");
+            string diagAnswer = assistant.AnswerLocal("diagnóstico completo");
+            check(diagAnswer.IndexOf("Diagnóstico do BRstrap", StringComparison.Ordinal) >= 0 &&
+                  diagAnswer.IndexOf("Offsets:", StringComparison.Ordinal) >= 0,
+                "ia: diagnóstico ao vivo");
+            string prefixAnswer = assistant.AnswerLocal("o que significa DFInt?");
+            check(prefixAnswer.IndexOf("Prefixos e tipos", StringComparison.Ordinal) >= 0 &&
+                  prefixAnswer.IndexOf("DFInt", StringComparison.Ordinal) >= 0,
+                "ia: explica prefixos e tipos");
+            string chatty = assistant.AnswerLocal("quais flags de sombra existem?");
+            check(chatty.IndexOf("Encontrei", StringComparison.Ordinal) >= 0,
+                "ia: pergunta com a palavra flags não vira Modo Desempenho");
+            check(AssistantOnline.Validate("http://example.com/v1/chat", "m", "k").Length > 0,
+                "ia online: exige https");
+            check(AssistantOnline.Validate("https://api.openai.com/v1/chat/completions", "m", "").Length > 0,
+                "ia online: exige chave");
+            check(AssistantOnline.Validate("http://127.0.0.1:11434/v1/chat/completions", "m", "").Length == 0,
+                "ia online: localhost sem chave");
+            string parseError;
+            string replyText = AssistantOnline.ParseAnswer(
+                "{\"choices\":[{\"message\":{\"content\":\"olá\"}}]}", out parseError);
+            check(replyText == "olá", "ia online: lê resposta chat/completions");
+            string providerError;
+            AssistantOnline.ParseAnswer("{\"error\":{\"message\":\"chave inválida\"}}", out providerError);
+            check(providerError == "chave inválida", "ia online: lê erro do provedor");
 
             // Regression: applying a colour after every page template has been
             // sealed used to freeze shared brushes and crash with

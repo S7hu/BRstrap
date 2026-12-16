@@ -40,9 +40,28 @@ namespace BRStrap.Core
 
     public static class ClientSettings
     {
+        // Original value of one flag before BRStrap touched it. Present=false
+        // means the key did not exist and must be removed on exit.
+        private sealed class OriginalValue
+        {
+            public bool Present;
+            public object Value;
+        }
+
+        private sealed class OwnedTarget
+        {
+            public readonly Dictionary<string, OriginalValue> Keys =
+                new Dictionary<string, OriginalValue>(StringComparer.OrdinalIgnoreCase);
+        }
+
         private static readonly object Gate = new object();
         private static readonly Dictionary<string, string> Stamps =
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        private static readonly Dictionary<string, OwnedTarget> Owned =
+            new Dictionary<string, OwnedTarget>(StringComparer.OrdinalIgnoreCase);
+        private static bool _ownedLoaded;
+        private static bool _ownedDirty;
+        private static bool _journalExisted;
         private static JObj _lastPayload;
 
         public static string LocalAppData
@@ -58,6 +77,7 @@ namespace BRStrap.Core
         public static string PresetDir { get { return Path.Combine(AppDir, "presets"); } }
         public static string SetPath { get { return Path.Combine(AppDir, "flags.json"); } }
         public static string SettingsPath { get { return Path.Combine(AppDir, "settings.json"); } }
+        public static string JournalPath { get { return Path.Combine(AppDir, "applied.json"); } }
 
         public static void EnsureFolders()
         {
@@ -126,6 +146,42 @@ namespace BRStrap.Core
                 });
         }
 
+        // Backups and manifests are local data. Never copy to or delete a path
+        // outside the folders the app manages, even if the JSON was edited.
+        private static bool IsManagedTarget(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return false;
+
+            string full;
+            try { full = Path.GetFullPath(path); }
+            catch (Exception) { return false; }
+
+            string name = Path.GetFileName(full);
+            if (!string.Equals(name, "ClientAppSettings.json", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(name, "ClientAppSettings.txt", StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            string dir = Path.GetDirectoryName(full);
+            if (string.IsNullOrEmpty(dir)) return false;
+
+            if (string.Equals(dir, Path.GetFullPath(Path.Combine(RobloxRoot, "ClientSettings")),
+                    StringComparison.OrdinalIgnoreCase))
+                return true;
+            if (string.Equals(dir, Path.GetFullPath(Path.Combine(BloxstrapRoot, "ClientSettings")),
+                    StringComparison.OrdinalIgnoreCase))
+                return true;
+
+            string versions = Path.GetFullPath(Path.Combine(RobloxRoot, "Versions"));
+            if (!dir.StartsWith(versions + Path.DirectorySeparatorChar,
+                    StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            string[] parts = dir.Substring(versions.Length + 1).Split(Path.DirectorySeparatorChar);
+            return parts.Length == 2 &&
+                parts[0].StartsWith("version-", StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(parts[1], "ClientSettings", StringComparison.OrdinalIgnoreCase);
+        }
+
         public static string Describe()
         {
             List<ClientTarget> list = Discover();
@@ -135,9 +191,30 @@ namespace BRStrap.Core
 
         public static ApplyResult Apply(JObj payload)
         {
+            return Apply(payload, false, true, true);
+        }
+
+        // stripManaged forces the BRStrap-managed optimization keys out of the
+        // files even when the payload no longer carries them (turning the
+        // "otimizacao completa" option off).
+        public static ApplyResult Apply(JObj payload, bool stripManaged)
+        {
+            return Apply(payload, stripManaged, true, true);
+        }
+
+        // One-shot write used by --apply. The flags are meant to outlive the
+        // process, so they are not registered for the exit cleanup.
+        public static ApplyResult ApplyOnce(JObj payload)
+        {
+            return Apply(payload, false, false, true);
+        }
+
+        private static ApplyResult Apply(JObj payload, bool stripManaged, bool track, bool saveBackup)
+        {
             lock (Gate)
             {
                 EnsureFolders();
+                if (track) EnsureOwnedLoaded();
 
                 ApplyResult result = new ApplyResult();
                 result.Entries = payload == null ? 0 : payload.Count;
@@ -149,14 +226,22 @@ namespace BRStrap.Core
                     return result;
                 }
 
-                try
+                // An empty target has nothing worth preserving. Skipping the
+                // folder keeps "Restaurar backup" pointing at a state that
+                // actually contains flags instead of the clean file written
+                // when the app closed.
+                bool makeBackup = saveBackup && HasBackupContent(targets);
+                if (makeBackup)
                 {
-                    result.BackupFolder = NewBackupFolder();
-                }
-                catch (Exception ex)
-                {
-                    result.Errors.Add("backup: " + ex.Message);
-                    return result;
+                    try
+                    {
+                        result.BackupFolder = NewBackupFolder();
+                    }
+                    catch (Exception ex)
+                    {
+                        result.Errors.Add("backup: " + ex.Message);
+                        return result;
+                    }
                 }
 
                 List<object> manifest = new List<object>();
@@ -167,22 +252,25 @@ namespace BRStrap.Core
                     ClientTarget target = targets[i];
                     try
                     {
-                        string backup = Backup(target, result.BackupFolder);
-
-                        JObj item = new JObj();
-                        item["target"] = target.Path;
-                        if (backup != null)
+                        if (makeBackup)
                         {
-                            item["backup"] = backup;
-                            item["existed"] = true;
-                        }
-                        else
-                        {
-                            item["existed"] = false;
-                        }
-                        manifest.Add(item);
+                            string backup = Backup(target, result.BackupFolder);
 
-                        Write(target, payload, result, changed);
+                            JObj item = new JObj();
+                            item["target"] = target.Path;
+                            if (backup != null)
+                            {
+                                item["backup"] = backup;
+                                item["existed"] = true;
+                            }
+                            else
+                            {
+                                item["existed"] = false;
+                            }
+                            manifest.Add(item);
+                        }
+
+                        Write(target, payload, result, changed, stripManaged, track);
                     }
                     catch (Exception ex)
                     {
@@ -190,22 +278,26 @@ namespace BRStrap.Core
                     }
                 }
 
-                try
+                if (makeBackup)
                 {
-                    JObj root = new JObj();
-                    root["created"] = DateTime.Now.ToString("o", CultureInfo.InvariantCulture);
-                    root["entries"] = (long)result.Entries;
-                    root["files"] = manifest;
-                    File.WriteAllText(Path.Combine(result.BackupFolder, "manifest.json"),
-                        Json.Write(root, true), new UTF8Encoding(false));
-                }
-                catch (Exception ex)
-                {
-                    result.Errors.Add("manifest: " + ex.Message);
+                    try
+                    {
+                        JObj root = new JObj();
+                        root["created"] = DateTime.Now.ToString("o", CultureInfo.InvariantCulture);
+                        root["entries"] = (long)result.Entries;
+                        root["files"] = manifest;
+                        File.WriteAllText(Path.Combine(result.BackupFolder, "manifest.json"),
+                            Json.Write(root, true), new UTF8Encoding(false));
+                    }
+                    catch (Exception ex)
+                    {
+                        result.Errors.Add("manifest: " + ex.Message);
+                    }
                 }
 
                 _lastPayload = payload;
-                Remember(targets);
+                Remember(targets, result.Written);
+                if (track) SaveOwned();
                 return result;
             }
         }
@@ -234,6 +326,57 @@ namespace BRStrap.Core
             return name;
         }
 
+        // True when at least one target has an actual key. "{}" and whitespace
+        // count as empty: backing those up only creates noise and makes the
+        // restore button target the clean file written on exit.
+        private static bool HasBackupContent(List<ClientTarget> targets)
+        {
+            for (int i = 0; i < targets.Count; i++)
+            {
+                try
+                {
+                    if (!File.Exists(targets[i].Path)) continue;
+
+                    string text = File.ReadAllText(targets[i].Path).Trim();
+                    if (text.Length > 2 && text.IndexOf('"') >= 0) return true;
+                }
+                catch (Exception)
+                {
+                }
+            }
+            return false;
+        }
+
+        // Restoring a backup full of "{}" would only clear the flags again.
+        // Walk past those folders so the restore button finds real content.
+        private static bool ManifestHasContent(string folder, JObj manifest)
+        {
+            List<object> files = manifest["files"] as List<object>;
+            if (files == null) return false;
+
+            for (int i = 0; i < files.Count; i++)
+            {
+                JObj item = files[i] as JObj;
+                if (item == null) continue;
+
+                string backup = item["backup"] as string;
+                if (backup == null) continue;
+
+                try
+                {
+                    string source = Path.Combine(folder, backup);
+                    if (!File.Exists(source)) continue;
+
+                    string text = File.ReadAllText(source).Trim();
+                    if (text.Length > 2 && text.IndexOf('"') >= 0) return true;
+                }
+                catch (Exception)
+                {
+                }
+            }
+            return false;
+        }
+
         public static JObj Merge(JObj existing, JObj payload)
         {
             JObj merged = new JObj();
@@ -244,6 +387,45 @@ namespace BRStrap.Core
                 foreach (KeyValuePair<string, object> pair in payload)
                     SetFlag(merged, pair.Key, pair.Value);
             return merged;
+        }
+
+        // When the payload carries the uncap overlay, stale TaskSchedulerTargetFps
+        // variants and old FPS flags are dropped from the file instead of being
+        // left beside the new values (Roblox reads both prefixes as one flag).
+        // The optimization keys are BRStrap-managed too: they are dropped when
+        // the payload carries them (so stale values do not survive) or when the
+        // caller forces it (option turned off). Tested by the selftest.
+        public static JObj MergeForWrite(JObj existing, JObj payload)
+        {
+            return MergeForWrite(existing, payload, false);
+        }
+
+        public static JObj MergeForWrite(JObj existing, JObj payload, bool stripManaged)
+        {
+            bool uncap = existing != null && GlobalSettings.HasUncapFlags(payload);
+            bool stripOptimization = existing != null &&
+                (stripManaged || ContainsOptimizationFlags(payload));
+
+            JObj baseMap = existing;
+            if (uncap || stripOptimization)
+            {
+                baseMap = new JObj();
+                foreach (KeyValuePair<string, object> pair in existing)
+                {
+                    if (stripOptimization && Optimizer.IsOptimizationKey(pair.Key)) continue;
+                    if (uncap && GlobalSettings.IsObsoleteExistingKey(pair.Key)) continue;
+                    SetFlag(baseMap, pair.Key, pair.Value);
+                }
+            }
+            return Merge(baseMap, payload);
+        }
+
+        private static bool ContainsOptimizationFlags(JObj payload)
+        {
+            if (payload == null) return false;
+            foreach (string key in payload.Keys)
+                if (Optimizer.IsOptimizationKey(key)) return true;
+            return false;
         }
 
         // Roblox matches flag names case-insensitively, so "DFIntRaknet..." and
@@ -267,7 +449,7 @@ namespace BRStrap.Core
         }
 
         private static void Write(ClientTarget target, JObj payload, ApplyResult result,
-            HashSet<string> changed)
+            HashSet<string> changed, bool stripManaged, bool track)
         {
             JObj existing = new JObj();
 
@@ -294,7 +476,18 @@ namespace BRStrap.Core
             }
 
             CollectChanges(existing, payload, result.Changes, changed);
-            JObj merged = Merge(existing, payload);
+
+            if (track && payload != null)
+            {
+                bool migrate = !_journalExisted && LooksApplied(existing, payload);
+                foreach (KeyValuePair<string, object> pair in payload)
+                    RecordOriginal(target.Path, existing, pair.Key, pair.Value, migrate);
+
+                if (!stripManaged)
+                    ReleaseUnused(target.Path, existing, payload);
+            }
+
+            JObj merged = MergeForWrite(existing, payload, stripManaged);
 
             string directory = Path.GetDirectoryName(target.Path);
             if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
@@ -305,6 +498,307 @@ namespace BRStrap.Core
             Library.WriteAtomic(target.Path, Json.Write(merged, true));
             result.Files++;
             result.Written.Add(target.Path);
+        }
+
+        // ---------- exit cleanup journal ----------
+
+        // The journal remembers which flags this session touched and their
+        // original values. It lets a flag removed from the set disappear from
+        // the file immediately; the exit itself clears every managed target.
+        private static void EnsureOwnedLoaded()
+        {
+            if (_ownedLoaded) return;
+            _ownedLoaded = true;
+
+            try
+            {
+                if (!File.Exists(JournalPath)) return;
+                _journalExisted = true;
+
+                string text = File.ReadAllText(JournalPath);
+                if (text.Trim().Length == 0) return;
+
+                JObj root = Json.ParseObject(text);
+                JObj targets = root["targets"] as JObj;
+                if (targets == null) return;
+
+                foreach (KeyValuePair<string, object> pair in targets)
+                {
+                    JObj item = pair.Value as JObj;
+                    if (item == null) continue;
+
+                    OwnedTarget record = new OwnedTarget();
+
+                    JObj keys = item["keys"] as JObj;
+                    if (keys != null)
+                    {
+                        foreach (KeyValuePair<string, object> entry in keys)
+                        {
+                            JObj value = entry.Value as JObj;
+                            if (value == null) continue;
+
+                            OriginalValue original = new OriginalValue();
+                            original.Present = value["present"] is bool && (bool)value["present"];
+                            original.Value = value["value"];
+                            record.Keys[entry.Key] = original;
+                        }
+                    }
+
+                    if (record.Keys.Count > 0) Owned[pair.Key] = record;
+                }
+            }
+            catch (Exception)
+            {
+                // A broken journal must not stop the app: write a fresh one on
+                // the next apply.
+                Owned.Clear();
+                _journalExisted = false;
+            }
+        }
+
+        private static void SaveOwned()
+        {
+            if (!_ownedDirty) return;
+            _ownedDirty = false;
+
+            try
+            {
+                JObj root = new JObj();
+                root["version"] = 1L;
+
+                JObj targets = new JObj();
+                int count = 0;
+                foreach (KeyValuePair<string, OwnedTarget> pair in Owned)
+                {
+                    if (pair.Value.Keys.Count == 0) continue;
+
+                    JObj item = new JObj();
+
+                    JObj keys = new JObj();
+                    foreach (KeyValuePair<string, OriginalValue> entry in pair.Value.Keys)
+                    {
+                        JObj value = new JObj();
+                        value["present"] = entry.Value.Present;
+                        if (entry.Value.Present) value["value"] = entry.Value.Value;
+                        keys[entry.Key] = value;
+                    }
+                    item["keys"] = keys;
+                    targets[pair.Key] = item;
+                    count++;
+                }
+
+                if (count == 0)
+                {
+                    DeleteJournal();
+                    return;
+                }
+
+                root["targets"] = targets;
+                EnsureFolders();
+                Library.WriteAtomic(JournalPath, Json.Write(root, true));
+                _journalExisted = true;
+            }
+            catch (Exception)
+            {
+                // Keeping the flags alive is better than failing the apply.
+                _ownedDirty = true;
+            }
+        }
+
+        private static void RecordOriginal(string path, JObj existing, string key,
+            object incoming, bool migrate)
+        {
+            OwnedTarget record;
+            if (!Owned.TryGetValue(path, out record))
+            {
+                record = new OwnedTarget();
+                Owned[path] = record;
+            }
+
+            if (record.Keys.ContainsKey(key)) return;
+
+            string actual = FindKey(existing, key);
+            OriginalValue original = new OriginalValue();
+
+            if (migrate)
+            {
+                // Older builds wrote the current set and never removed it.
+                // Treat the whole set as ours so closing this build cleans it.
+                original.Present = false;
+            }
+            else if (actual != null)
+            {
+                original.Present = true;
+                original.Value = existing[actual];
+            }
+
+            record.Keys[key] = original;
+            _ownedDirty = true;
+        }
+
+        // True when the file already looks like a previous BRStrap apply: most
+        // of the payload is present with the same value. Used once, on the
+        // first run after this cleanup was added.
+        private static bool LooksApplied(JObj existing, JObj payload)
+        {
+            if (existing == null || payload == null || payload.Count == 0) return false;
+
+            int matched = 0;
+            foreach (KeyValuePair<string, object> pair in payload)
+            {
+                string actual = FindKey(existing, pair.Key);
+                if (actual == null) continue;
+                if (SameValue(existing[actual], pair.Value)) matched++;
+            }
+
+            return matched >= 3 && matched * 2 >= payload.Count;
+        }
+
+        private static void ReleaseUnused(string path, JObj existing, JObj payload)
+        {
+            OwnedTarget record;
+            if (!Owned.TryGetValue(path, out record)) return;
+
+            List<string> drop = null;
+            foreach (KeyValuePair<string, OriginalValue> pair in record.Keys)
+            {
+                if (payload != null && FindKey(payload, pair.Key) != null) continue;
+
+                RestoreValue(existing, pair.Key, pair.Value);
+                if (drop == null) drop = new List<string>();
+                drop.Add(pair.Key);
+            }
+
+            if (drop == null) return;
+
+            for (int i = 0; i < drop.Count; i++) record.Keys.Remove(drop[i]);
+            if (record.Keys.Count == 0) Owned.Remove(path);
+            _ownedDirty = true;
+        }
+
+        private static void RestoreValue(JObj map, string key, OriginalValue original)
+        {
+            string actual = FindKey(map, key);
+            if (!original.Present)
+            {
+                if (actual != null) map.Remove(actual);
+                return;
+            }
+
+            if (actual != null && !string.Equals(actual, key, StringComparison.Ordinal))
+                map.Remove(actual);
+            map[key] = original.Value;
+        }
+
+        private static string FindKey(JObj map, string key)
+        {
+            if (map == null) return null;
+            foreach (string existing in map.Keys)
+                if (string.Equals(existing, key, StringComparison.OrdinalIgnoreCase))
+                    return existing;
+            return null;
+        }
+
+        private static bool SameValue(object left, object right)
+        {
+            if (left == null || right == null) return left == null && right == null;
+
+            try
+            {
+                return string.Equals(Json.Write(left, false), Json.Write(right, false),
+                    StringComparison.Ordinal);
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        private static void DeleteJournal()
+        {
+            _ownedDirty = false;
+            try
+            {
+                if (File.Exists(JournalPath)) File.Delete(JournalPath);
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        // Explicit undo (Restaurar backup): the journal no longer describes
+        // the files, so the next exit must not write over the restored state.
+        private static void ForgetApplied()
+        {
+            Owned.Clear();
+            _ownedLoaded = true;
+            _ownedDirty = false;
+            DeleteJournal();
+        }
+
+        public static int Release(out List<string> errors)
+        {
+            lock (Gate)
+            {
+                errors = new List<string>();
+
+                // Only touch the locations Discover knows about. The journal is
+                // user-writable data and must not be able to point the cleanup
+                // at an arbitrary file.
+                HashSet<string> paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                List<ClientTarget> targets = Discover();
+                for (int i = 0; i < targets.Count; i++) paths.Add(targets[i].Path);
+
+                int removed = 0;
+                foreach (string path in paths)
+                {
+                    try
+                    {
+                        if (!File.Exists(path)) continue;
+
+                        string text = File.ReadAllText(path);
+                        if (text.Trim().Length == 0) continue;
+
+                        JObj existing;
+                        bool broken = false;
+                        try
+                        {
+                            existing = Json.ParseObject(text);
+                        }
+                        catch (FormatException)
+                        {
+                            string salvage = path + ".broken-" +
+                                DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
+                            File.Copy(path, salvage, true);
+                            errors.Add(path + ": JSON invalido, copia em " +
+                                Path.GetFileName(salvage));
+                            existing = new JObj();
+                            broken = true;
+                        }
+
+                        if (!broken && existing.Count == 0) continue;
+
+                        removed += existing.Count;
+
+                        // Closing is the opposite of applying: the next Roblox
+                        // started without BRStrap must see no flags at all.
+                        Library.WriteAtomic(path, Json.Write(new JObj(), true));
+                        Stamps.Clear();
+                    }
+                    catch (Exception ex)
+                    {
+                        errors.Add(path + ": " + ex.Message);
+                    }
+                }
+
+                Owned.Clear();
+                _ownedLoaded = true;
+                _ownedDirty = false;
+                DeleteJournal();
+                _lastPayload = null;
+                Stamps.Clear();
+                return removed;
+            }
         }
 
         // A flag only counts as changed when it already existed in the file and
@@ -342,11 +836,14 @@ namespace BRStrap.Core
             return Convert.ToString(value, CultureInfo.InvariantCulture);
         }
 
-        private static void Remember(List<ClientTarget> targets)
+        private static void Remember(List<ClientTarget> targets, List<string> written)
         {
             Stamps.Clear();
+            HashSet<string> success = new HashSet<string>(written, StringComparer.OrdinalIgnoreCase);
             for (int i = 0; i < targets.Count; i++)
             {
+                if (!success.Contains(targets[i].Path)) continue;
+
                 try
                 {
                     FileInfo info = new FileInfo(targets[i].Path);
@@ -400,11 +897,18 @@ namespace BRStrap.Core
             lock (Gate)
             {
                 if (_lastPayload == null) return new ApplyResult();
-                return Apply(_lastPayload);
+                // Automatic reapply is restoring the app's own state; it must
+                // not create a backup folder on every retry.
+                return Apply(_lastPayload, false, true, false);
             }
         }
 
         public static List<string> RestoreLatest(out List<string> errors)
+        {
+            lock (Gate) return RestoreLatestLocked(out errors);
+        }
+
+        private static List<string> RestoreLatestLocked(out List<string> errors)
         {
             errors = new List<string>();
             List<string> restored = new List<string>();
@@ -445,7 +949,9 @@ namespace BRStrap.Core
 
                 try
                 {
-                    manifest = Json.ParseObject(File.ReadAllText(manifestPath));
+                    JObj candidate = Json.ParseObject(File.ReadAllText(manifestPath));
+                    if (!ManifestHasContent(folders[f], candidate)) continue;
+                    manifest = candidate;
                     newest = folders[f];
                 }
                 catch (FormatException)
@@ -457,11 +963,15 @@ namespace BRStrap.Core
                 catch (UnauthorizedAccessException)
                 {
                 }
+                catch (Exception)
+                {
+                    // A malformed manifest must not crash the settings page.
+                }
             }
 
             if (manifest == null)
             {
-                errors.Add("nenhum backup com manifest legivel");
+                errors.Add("nenhum backup com flags para restaurar");
                 return restored;
             }
 
@@ -480,6 +990,11 @@ namespace BRStrap.Core
                 string target = item["target"] as string;
                 string backup = item["backup"] as string;
                 if (target == null) continue;
+                if (!IsManagedTarget(target))
+                {
+                    errors.Add("manifesto: alvo invalido");
+                    continue;
+                }
 
                 // Manifests from older builds have no "existed" key.
                 bool existed = !(item["existed"] is bool) || (bool)item["existed"];
@@ -498,7 +1013,24 @@ namespace BRStrap.Core
 
                     if (backup == null) continue;
 
-                    string source = Path.Combine(newest, backup);
+                    string source;
+                    try
+                    {
+                        source = Path.GetFullPath(Path.Combine(newest, backup));
+                    }
+                    catch (Exception)
+                    {
+                        errors.Add("manifesto: backup invalido");
+                        continue;
+                    }
+
+                    string backupRoot = Path.GetFullPath(newest) + Path.DirectorySeparatorChar;
+                    if (!source.StartsWith(backupRoot, StringComparison.OrdinalIgnoreCase))
+                    {
+                        errors.Add("manifesto: backup invalido");
+                        continue;
+                    }
+
                     if (!File.Exists(source))
                     {
                         errors.Add("faltou " + backup);
@@ -508,7 +1040,7 @@ namespace BRStrap.Core
                     string directory = Path.GetDirectoryName(target);
                     if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
                         Directory.CreateDirectory(directory);
-                    File.Copy(source, target, true);
+                    Library.WriteAtomic(target, File.ReadAllText(source));
                     restored.Add(target);
                 }
                 catch (Exception ex)
@@ -517,9 +1049,12 @@ namespace BRStrap.Core
                 }
             }
 
-            // The watcher must not reapply the flags we just undid.
+            // Restoring is an explicit undo: the apply pass must not treat it as
+            // stale and write the flags right back. The exit journal would also
+            // be stale, because the files no longer hold the applied set.
             Stamps.Clear();
             _lastPayload = null;
+            ForgetApplied();
             return restored;
         }
     }
