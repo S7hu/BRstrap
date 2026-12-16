@@ -54,7 +54,6 @@ namespace BRStrap.UI
 
         private TextBlock _heroStatusText;
         private Border _heroStatusDot;
-        private Border _robloxCard;
 
         private Grid _cards;
         private readonly UIElement[] _cardItems = new UIElement[4];
@@ -162,7 +161,6 @@ namespace BRStrap.UI
                 _systemDot.Background = Palette.Bad;
                 _heroStatusText.Text = "Roblox não instalado";
                 _heroStatusDot.Background = Palette.Bad;
-                if (_robloxCard != null) _robloxCard.BorderBrush = Palette.Line;
             }
             else if (running > 0)
             {
@@ -174,7 +172,6 @@ namespace BRStrap.UI
                 _systemDot.Background = Palette.Accent;
                 _heroStatusText.Text = "Roblox rodando";
                 _heroStatusDot.Background = Palette.Accent;
-                if (_robloxCard != null) _robloxCard.BorderBrush = Palette.Accent;
             }
             else
             {
@@ -186,7 +183,6 @@ namespace BRStrap.UI
                 _systemDot.Background = Palette.Muted;
                 _heroStatusText.Text = "Roblox parado";
                 _heroStatusDot.Background = Palette.Muted;
-                if (_robloxCard != null) _robloxCard.BorderBrush = Palette.Line;
             }
 
             bool auto = _state.Settings.AutoReapply;
@@ -404,9 +400,11 @@ namespace BRStrap.UI
             iconBox.Width = 24;
             iconBox.Height = 24;
             iconBox.CornerRadius = new CornerRadius(7);
-            iconBox.Background = Palette.AccentDim;
+            iconBox.Background = roblox ? Palette.PanelAlt : (Brush)Palette.AccentDim;
             iconBox.Margin = new Thickness(0, 0, 8, 0);
-            iconBox.Child = Palette.Icon(icon, 12, Palette.ToolbarPrimary);
+            iconBox.Child = roblox
+                ? (UIElement)RobloxGlyph(15, Palette.Text)
+                : Palette.Icon(icon, 12, Palette.ToolbarPrimary);
             head.Children.Add(iconBox);
             head.Children.Add(Palette.Label(title.ToUpperInvariant(), 9.5, Palette.Muted, FontWeights.SemiBold));
             body.Children.Add(head);
@@ -418,13 +416,33 @@ namespace BRStrap.UI
 
             Border card = Palette.Card(body, new Thickness(14, 12, 14, 12));
             card.CornerRadius = new CornerRadius(10);
-            if (roblox) _robloxCard = card;
 
             // The shine sits above the card and must never eat clicks.
             Grid wrapper = new Grid();
             wrapper.Children.Add(card);
             wrapper.Children.Add(Shine(index, 4));
             return wrapper;
+        }
+
+        // Monochrome Roblox mark: a tilted rounded square with a square hole,
+        // built from geometry so it stays crisp at any size.
+        private static Path RobloxGlyph(double size, Brush fill)
+        {
+            RectangleGeometry outer = new RectangleGeometry(new Rect(2, 2, 20, 20), 3.5, 3.5);
+            RectangleGeometry inner = new RectangleGeometry(new Rect(8.4, 8.4, 7.2, 7.2), 1.4, 1.4);
+            CombinedGeometry mark = new CombinedGeometry(GeometryCombineMode.Exclude, outer, inner);
+            mark.Transform = new RotateTransform(-13.5, 12, 12);
+
+            Path path = new Path();
+            path.Data = mark;
+            path.Fill = fill;
+            path.Stretch = Stretch.Uniform;
+            path.Width = size;
+            path.Height = size;
+            path.HorizontalAlignment = HorizontalAlignment.Center;
+            path.VerticalAlignment = VerticalAlignment.Center;
+            path.IsHitTestVisible = false;
+            return path;
         }
 
         // A soft band of light crosses one card at a time, then the next one.
