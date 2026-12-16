@@ -1317,7 +1317,7 @@ namespace BRStrap.UI
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
             StackPanel text = new StackPanel();
-            text.Children.Add(Palette.Label("aplicar apenas flags preset", 12,
+            text.Children.Add(Palette.Label("Aplicar apenas flags preset", 12,
                 Palette.Text, FontWeights.SemiBold));
 
             TextBlock hint = Palette.Label(
