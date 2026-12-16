@@ -445,18 +445,18 @@ namespace BRStrap.Core
             if (CapOverlayActive(allowed))
                 GlobalSettings.ApplyFlags(payload, Settings.FrameCap);
 
-            // "Otimizacao completa": a fixed set of render flags. A flag set
-            // by hand with the same name wins; preset-only mode still filters
-            // each one like any other flag.
+            // "Otimizacao completa": a fixed set of render flags. It has
+            // priority over a manual flag with the same name while enabled
+            // (the manual value returns when the mode is turned off);
+            // preset-only mode still filters each one like any other flag.
             if (Settings.Optimize)
             {
                 JObj optimization = new JObj();
                 Optimizer.ApplyFlags(optimization);
                 foreach (KeyValuePair<string, object> pair in optimization)
                 {
-                    if (Optimizer.HasEquivalent(payload, pair.Key)) continue;
                     if (!PresetAllows(allowed, pair.Key)) continue;
-                    payload[pair.Key] = pair.Value;
+                    Optimizer.SetValue(payload, pair.Key, pair.Value);
                 }
             }
 
@@ -513,29 +513,28 @@ namespace BRStrap.Core
                 }
             }
 
+            // Optimization flags come before the loaded set so the mode keeps
+            // priority over a manual flag with the same name; Prepare keeps the
+            // first entry of each bare flag name.
+            if (Settings.Optimize)
+            {
+                IList<FlagEntry> extra = Optimizer.Entries();
+                for (int i = 0; i < extra.Count; i++)
+                {
+                    string bare = MemoryEngine.StripPrefix(extra[i].Name);
+                    if (forced.Contains(bare)) continue;
+                    if (!PresetAllows(allowed, extra[i].Name)) continue;
+                    list.Add(extra[i]);
+                    forced.Add(bare);
+                }
+            }
+
             for (int i = 0; i < Loaded.Count; i++)
             {
                 FlagEntry entry = Loaded[i];
                 if (!PresetAllows(allowed, entry.Name)) continue;
                 if (forced.Contains(MemoryEngine.StripPrefix(entry.Name))) continue;
                 list.Add(entry);
-            }
-
-            // Optimization flags go last: a value typed by hand already in
-            // the list wins (MemoryEngine.Prepare keeps the first entry).
-            if (Settings.Optimize)
-            {
-                HashSet<string> present = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                for (int i = 0; i < list.Count; i++)
-                    present.Add(MemoryEngine.StripPrefix(list[i].Name));
-
-                IList<FlagEntry> extra = Optimizer.Entries();
-                for (int i = 0; i < extra.Count; i++)
-                {
-                    if (present.Contains(MemoryEngine.StripPrefix(extra[i].Name))) continue;
-                    if (!PresetAllows(allowed, extra[i].Name)) continue;
-                    list.Add(extra[i]);
-                }
             }
 
             return list;

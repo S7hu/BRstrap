@@ -6,8 +6,9 @@
 //   DFIntTaskSchedulerTargetFps=0
 //   FFlagApplicationFrameRatePolicy=true
 //   FFlagApplicationFrameRateClampToDisplay=false
-// The graphics quality level is managed here too: "Modo Desempenho" lowers it
-// to the minimum and puts the original value back when turned off.
+// The graphics quality settings are managed here too: "Modo Desempenho" lowers
+// them to the minimum/performance mode and puts the original values back when
+// turned off or when the app closes.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -41,26 +42,44 @@ namespace BRStrap.Core
             public string XmlName;
             public string Key;
             public int Fallback;
+            public string Tag;
             public Regex Pattern;
 
-            public ManagedProp(string xmlName, string key, int fallback)
+            public ManagedProp(string xmlName, string key, int fallback, string tag)
             {
                 XmlName = xmlName;
                 Key = key;
                 Fallback = fallback;
+                Tag = tag;
+                // Accept int or token on read so a client that serializes the
+                // property with the other tag does not get a duplicate entry.
                 Pattern = new Regex(
-                    "(<int\\s+name\\s*=\\s*[\\\"']" + Regex.Escape(xmlName) +
-                    "[\\\"']\\s*>)([^<]*)(</int>)",
+                    "(<(?:int|token)\\s+name\\s*=\\s*[\\\"']" + Regex.Escape(xmlName) +
+                    "[\\\"']\\s*>)([^<]*)(</(?:int|token)>)",
                     RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
             }
         }
 
         private static readonly ManagedProp FramerateProp =
-            new ManagedProp("FramerateCap", "framerate", DefaultFramerateCap);
+            new ManagedProp("FramerateCap", "framerate", DefaultFramerateCap, "int");
 
         // The in-game graphics slider. 1 is the lowest level (least detail).
         private static readonly ManagedProp QualityProp =
-            new ManagedProp("GraphicsQualityLevel", "quality", 5);
+            new ManagedProp("GraphicsQualityLevel", "quality", 5, "int");
+
+        // The saved preference the client applies on its next launch and the
+        // performance/balanced/quality trade-off (0 = Performance, 1 = Balanced,
+        // 2 = Quality). Both are XML tokens, not ints.
+        private static readonly ManagedProp SavedQualityProp =
+            new ManagedProp("SavedQualityLevel", "savedQuality", 0, "token");
+
+        private static readonly ManagedProp OptimizationModeProp =
+            new ManagedProp("GraphicsOptimizationMode", "optimizationMode", 1, "token");
+
+        private static readonly ManagedProp[] ManagedProps =
+        {
+            FramerateProp, QualityProp, SavedQualityProp, OptimizationModeProp
+        };
 
         private static readonly object Gate = new object();
 
@@ -189,8 +208,8 @@ namespace BRStrap.Core
             string newline = xml.IndexOf("\r\n", StringComparison.Ordinal) >= 0 ? "\r\n" : "\n";
             string closingIndent = xml.Substring(lineStart, close - lineStart);
             string propIndent = closingIndent + "\t";
-            string line = propIndent + "<int name=\"" + prop.XmlName + "\">" + text +
-                "</int>" + newline;
+            string line = propIndent + "<" + prop.Tag + " name=\"" + prop.XmlName + "\">" + text +
+                "</" + prop.Tag + ">" + newline;
             return xml.Insert(lineStart, line);
         }
 
@@ -228,6 +247,36 @@ namespace BRStrap.Core
         public static string RemoveQualityText(string xml)
         {
             return Remove(xml, QualityProp.Pattern);
+        }
+
+        public static bool TryReadSavedQualityText(string xml, out int level)
+        {
+            return TryRead(xml, SavedQualityProp.Pattern, out level);
+        }
+
+        public static string SetSavedQualityText(string xml, int level)
+        {
+            return Set(xml, SavedQualityProp, level);
+        }
+
+        public static string RemoveSavedQualityText(string xml)
+        {
+            return Remove(xml, SavedQualityProp.Pattern);
+        }
+
+        public static bool TryReadOptimizationModeText(string xml, out int mode)
+        {
+            return TryRead(xml, OptimizationModeProp.Pattern, out mode);
+        }
+
+        public static string SetOptimizationModeText(string xml, int mode)
+        {
+            return Set(xml, OptimizationModeProp, mode);
+        }
+
+        public static string RemoveOptimizationModeText(string xml)
+        {
+            return Remove(xml, OptimizationModeProp.Pattern);
         }
 
         // ---------- backup of the values before BRStrap touched them ----------
@@ -324,10 +373,10 @@ namespace BRStrap.Core
         }
 
         // A backup left by an earlier close is only authoritative while the
-        // XML still holds what BRstrap wrote. If it was already restored, the
-        // next session can capture a fresh baseline; if the user changed the
-        // cap to another normal value in the meantime, that value is the new
-        // original. Values above the Roblox cap are treated as BRstrap residue.
+        // XML still holds what BRstrap wrote. If every property was already
+        // restored, the next session can capture a fresh baseline; a property
+        // the user changed to another normal value drops only its own entry.
+        // Values above the Roblox cap are treated as BRstrap residue.
         public static void ReconcileBackup()
         {
             lock (Gate)
@@ -337,27 +386,60 @@ namespace BRStrap.Core
                     if (!File.Exists(BackupPath)) return;
 
                     JObj root = LoadBackupRoot();
-                    PropBackup cap = ReadBackup(root, FramerateProp);
-                    if (cap == null) return;
                     if (!File.Exists(FilePath)) return;
-
                     string xml = File.ReadAllText(FilePath);
-                    int current;
-                    if (!TryRead(xml, FramerateProp.Pattern, out current)) return;
 
-                    if (current == cap.Value)
+                    bool any = false;
+                    bool keep = false;
+                    bool dropped = false;
+                    for (int i = 0; i < ManagedProps.Length; i++)
+                    {
+                        ManagedProp prop = ManagedProps[i];
+                        PropBackup info = ReadBackup(root, prop);
+                        if (info == null) continue;
+                        any = true;
+
+                        int current;
+                        bool has = TryRead(xml, prop.Pattern, out current);
+                        if (!has)
+                        {
+                            if (!info.HadValue) continue; // absent before and now
+                            keep = true; // original had a value and it is missing
+                            continue;
+                        }
+                        if (info.HadValue && current == info.Value)
+                            continue; // restored to the original value
+                        if (info.Applied >= 0 && current == info.Applied)
+                        {
+                            keep = true; // still holds what BRstrap wrote
+                            continue;
+                        }
+                        if (info.Applied < 0)
+                        {
+                            // Old backups have no "applied" value; keep them
+                            // instead of guessing and losing the real original.
+                            keep = true;
+                            continue;
+                        }
+                        if (prop == FramerateProp && current > DefaultFramerateCap)
+                        {
+                            keep = true; // leftover from an uncap run
+                            continue;
+                        }
+
+                        // Another normal value: the user changed it in the
+                        // meantime, so this property's old baseline is stale.
+                        root.Remove(prop.Key);
+                        dropped = true;
+                    }
+
+                    if (!any) return;
+                    if (!keep)
                     {
                         ForgetBackup();
                         return;
                     }
-                    if (current > DefaultFramerateCap) return;
-                    if (cap.Applied >= 0 && current == cap.Applied) return;
-
-                    // Old backups have no "applied" value; keep them instead of
-                    // guessing and losing the real original.
-                    if (cap.Applied < 0) return;
-
-                    ForgetBackup();
+                    if (dropped) SaveBackupRoot(root);
                 }
                 catch (Exception)
                 {
@@ -408,10 +490,11 @@ namespace BRStrap.Core
         // ---------- live file access ----------
 
         // cap > 0 writes FramerateCap (the effective uncap); optimize lowers the
-        // graphics quality. Turning each one off puts the original value back.
-        // force writes even while Roblox is open (explicit user action); the
-        // watchdog only writes with the client closed so the client cannot
-        // overwrite the XML when it saves its settings on exit.
+        // graphics quality, saves level 1 for the next launch and selects the
+        // Performance optimization mode. Turning each one off puts the original
+        // values back. force writes even while Roblox is open (explicit user
+        // action); the watchdog only writes with the client closed so the
+        // client cannot overwrite the XML when it saves its settings on exit.
         public static bool Sync(int cap, bool optimize, bool force, IList<string> errors)
         {
             lock (Gate)
@@ -434,8 +517,18 @@ namespace BRStrap.Core
                     if (cap > 0) updated = WriteProp(updated, FramerateProp, cap, path, errors);
                     else updated = RestoreProp(updated, FramerateProp, errors);
 
-                    if (optimize) updated = WriteProp(updated, QualityProp, 1, path, errors);
-                    else updated = RestoreProp(updated, QualityProp, errors);
+                    if (optimize)
+                    {
+                        updated = WriteProp(updated, QualityProp, 1, path, errors);
+                        updated = WriteProp(updated, SavedQualityProp, 1, path, errors);
+                        updated = WriteProp(updated, OptimizationModeProp, 0, path, errors);
+                    }
+                    else
+                    {
+                        updated = RestoreProp(updated, QualityProp, errors);
+                        updated = RestoreProp(updated, SavedQualityProp, errors);
+                        updated = RestoreProp(updated, OptimizationModeProp, errors);
+                    }
 
                     if (updated == text) return false;
                     Library.WriteAtomic(path, updated);
@@ -459,19 +552,28 @@ namespace BRStrap.Core
                     if (!force && RobloxClient.Running() != 0) return false;
 
                     JObj root = LoadBackupRoot();
-                    PropBackup cap = ReadBackup(root, FramerateProp);
-                    PropBackup quality = ReadBackup(root, QualityProp);
-                    if (cap == null && quality == null) return false;
-
-                    string path = cap != null && !string.IsNullOrEmpty(cap.Path)
-                        ? cap.Path
-                        : FilePath;
+                    PropBackup[] backups = new PropBackup[ManagedProps.Length];
+                    bool any = false;
+                    string path = null;
+                    for (int i = 0; i < ManagedProps.Length; i++)
+                    {
+                        backups[i] = ReadBackup(root, ManagedProps[i]);
+                        if (backups[i] == null) continue;
+                        any = true;
+                        if (string.IsNullOrEmpty(path) && !string.IsNullOrEmpty(backups[i].Path))
+                            path = backups[i].Path;
+                    }
+                    if (!any) return false;
+                    if (string.IsNullOrEmpty(path)) path = FilePath;
                     if (!File.Exists(path)) return false;
 
                     string text = File.ReadAllText(path);
                     string updated = text;
-                    if (cap != null) updated = RestoreProp(updated, FramerateProp, errors);
-                    if (quality != null) updated = RestoreProp(updated, QualityProp, errors);
+                    for (int i = 0; i < ManagedProps.Length; i++)
+                    {
+                        if (backups[i] == null) continue;
+                        updated = RestoreProp(updated, ManagedProps[i], errors);
+                    }
 
                     if (updated == text) return false;
                     Library.WriteAtomic(path, updated);

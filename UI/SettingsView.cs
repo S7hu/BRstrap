@@ -1365,8 +1365,10 @@ namespace BRStrap.UI
         }
 
         // One toggle that applies the fixed performance set from Optimizer:
-        // low render quality, capped dynamic resolution, no textures, cheaper
-        // shadows and no post FX. The card shows only the option name.
+        // minimal quality/textures, simpler meshes, no grass and a flat sky,
+        // plus the lowest quality levels in GlobalBasicSettings. The card shows
+        // the option name, a short summary and the allowlist limitation for
+        // terrain textures.
         private UIElement OptimizationCard()
         {
             StackPanel body = new StackPanel();
@@ -1380,7 +1382,7 @@ namespace BRStrap.UI
                 Palette.Text, FontWeights.SemiBold));
 
             TextBlock hint = Palette.Label(
-                "conjunto fixo de flags de desempenho e qualidade gráfica no mínimo",
+                "conjunto fixo: qualidade e texturas no mínimo, sem grama, malhas simplificadas e céu cinza",
                 10.5, Palette.Muted, FontWeights.Normal);
             hint.Margin = new Thickness(0, 3, 14, 0);
             hint.TextWrapping = TextWrapping.Wrap;
@@ -1395,12 +1397,22 @@ namespace BRStrap.UI
                 _state.SetOptimize(toggle.IsOn);
                 if (toggle.IsOn)
                     _state.Log("OK", "Modo Desempenho ATIVADO: " + Optimizer.KeyCount +
-                        " flags de desempenho + qualidade gráfica no mínimo");
+                        " flags de desempenho + qualidade/texturas no mínimo");
             };
             Grid.SetColumn(toggle, 1);
             row.Children.Add(toggle);
 
             body.Children.Add(row);
+
+            TextBlock note = Palette.Label(
+                "o chão fica com a textura no mínimo (liso) e a grama some; as flags de " +
+                "terreno que removem 100% da textura saíram da allowlist oficial do Roblox " +
+                "e são ignoradas pelo cliente atual",
+                10, Palette.Muted, FontWeights.Normal);
+            note.Margin = new Thickness(0, 8, 0, 0);
+            note.TextWrapping = TextWrapping.Wrap;
+            body.Children.Add(note);
+
             return Section(IconBolt, "OTIMIZAÇÃO", string.Empty, body);
         }
 

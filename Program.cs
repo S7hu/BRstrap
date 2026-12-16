@@ -808,6 +808,32 @@ namespace BRStrap
             check(qualityRead && qualitySetOk && qualityRemoveOk,
                 "global settings: lê, troca e remove GraphicsQualityLevel");
 
+            string gbsToken = "<roblox><Properties>\n\t\t<token name=\"SavedQualityLevel\">2</token>\n\t\t<token name=\"GraphicsOptimizationMode\">1</token>\n</Properties></roblox>";
+            int savedQuality;
+            int optimizationMode;
+            bool tokenRead = GlobalSettings.TryReadSavedQualityText(gbsToken, out savedQuality) &&
+                             savedQuality == 2 &&
+                             GlobalSettings.TryReadOptimizationModeText(gbsToken, out optimizationMode) &&
+                             optimizationMode == 1;
+            string savedSet = GlobalSettings.SetSavedQualityText(gbsToken, 1);
+            bool savedSetOk = GlobalSettings.TryReadSavedQualityText(savedSet, out savedQuality) &&
+                              savedQuality == 1 &&
+                              savedSet.IndexOf("<token name=\"SavedQualityLevel\">1</token>",
+                                  StringComparison.Ordinal) >= 0;
+            string modeSet = GlobalSettings.SetOptimizationModeText(gbsToken, 0);
+            bool modeSetOk = GlobalSettings.TryReadOptimizationModeText(modeSet, out optimizationMode) &&
+                             optimizationMode == 0 &&
+                             modeSet.IndexOf("<token name=\"GraphicsOptimizationMode\">0</token>",
+                                 StringComparison.Ordinal) >= 0;
+            string gbsTokenAdded = GlobalSettings.SetSavedQualityText(
+                "<roblox><Properties>\n\t</Properties></roblox>", 1);
+            bool tokenAddOk = GlobalSettings.TryReadSavedQualityText(gbsTokenAdded, out savedQuality) &&
+                              savedQuality == 1 &&
+                              gbsTokenAdded.IndexOf("<token name=\"SavedQualityLevel\">1</token>",
+                                  StringComparison.Ordinal) >= 0;
+            check(tokenRead && savedSetOk && modeSetOk && tokenAddOk,
+                "global settings: lê, troca e adiciona tokens de qualidade");
+
 
             // "Otimizacao completa": fixed performance set, manual flag wins,
             // and turning it off strips the managed keys from the file.
@@ -815,23 +841,46 @@ namespace BRStrap
             optSettings.Optimize = true;
             AppState optState = new AppState(catalog, optSettings, false);
             JObj optPayload = optState.Payload();
-            check(optPayload.Has("DFIntDebugDynamicRenderKiloPixels") &&
-                  (long)optPayload["DFIntDebugDynamicRenderKiloPixels"] == 720 &&
-                  optPayload.Has("FFlagDisablePostFx") &&
-                  optPayload["FFlagDisablePostFx"] is bool &&
-                  (bool)optPayload["FFlagDisablePostFx"],
-                "otimização: payload recebe as flags de desempenho");
+            check(optPayload.Has("DFIntDebugFRMQualityLevelOverride") &&
+                  (long)optPayload["DFIntDebugFRMQualityLevelOverride"] == 1 &&
+                  optPayload.Has("DFIntCSGLevelOfDetailSwitchingDistanceL12") &&
+                  (long)optPayload["DFIntCSGLevelOfDetailSwitchingDistanceL12"] == 75 &&
+                  optPayload.Has("FIntFRMMaxGrassDistance") &&
+                  (long)optPayload["FIntFRMMaxGrassDistance"] == 0 &&
+                  optPayload.Has("FIntGrassMovementReducedMotionFactor") &&
+                  (long)optPayload["FIntGrassMovementReducedMotionFactor"] == 0 &&
+                  optPayload.Has("DFFlagTextureQualityOverrideEnabled") &&
+                  optPayload["DFFlagTextureQualityOverrideEnabled"] is bool &&
+                  (bool)optPayload["DFFlagTextureQualityOverrideEnabled"] &&
+                  optPayload.Has("FFlagDebugSkyGray") &&
+                  optPayload["FFlagDebugSkyGray"] is bool &&
+                  (bool)optPayload["FFlagDebugSkyGray"] &&
+                  !optPayload.Has("FFlagDisablePostFx") &&
+                  !optPayload.Has("DFIntDebugDynamicRenderKiloPixels"),
+                "otimização: payload recebe as flags de desempenho atuais");
 
-            optState.Add("DFIntDebugDynamicRenderKiloPixels", "999", FlagType.Number, "import");
-            check((long)optState.Payload()["DFIntDebugDynamicRenderKiloPixels"] == 999,
-                "otimização: flag manual com mesmo nome vence");
+            optState.Add("DFIntCSGLevelOfDetailSwitchingDistanceL12", "999", FlagType.Number, "import");
+            check((long)optState.Payload()["DFIntCSGLevelOfDetailSwitchingDistanceL12"] == 75,
+                "otimização: o modo tem prioridade sobre flag manual com mesmo nome");
+
+            optState.Add("FIntTextureQualityOverride", "3", FlagType.Number, "import");
+            JObj optEquivalent = optState.Payload();
+            check(optEquivalent.Has("DFIntTextureQualityOverride") &&
+                  (long)optEquivalent["DFIntTextureQualityOverride"] == 0 &&
+                  !optEquivalent.Has("FIntTextureQualityOverride"),
+                "otimização: remove equivalente com outro prefixo");
 
             IList<FlagEntry> optEntries = optState.InjectionEntries();
             int optTargets = 0;
+            string optTargetValue = null;
             for (int i = 0; i < optEntries.Count; i++)
-                if (MemoryEngine.StripPrefix(optEntries[i].Name) == "DebugDynamicRenderKiloPixels")
+                if (MemoryEngine.StripPrefix(optEntries[i].Name) == "CSGLevelOfDetailSwitchingDistanceL12")
+                {
                     optTargets++;
-            check(optTargets == 1, "otimização: memória não duplica flag");
+                    optTargetValue = optEntries[i].Value;
+                }
+            check(optTargets == 1 && optTargetValue == "75",
+                "otimização: memória não duplica e usa o valor do modo");
 
             JObj optExisting = new JObj();
             optExisting["DFIntDebugFRMQualityLevelOverride"] = 5L;
@@ -845,8 +894,12 @@ namespace BRStrap
                 "otimização: sem forçar, flag do usuário fica");
 
             check(Optimizer.IsOptimizationKey("DFIntDebugFRMQualityLevelOverride") &&
+                  Optimizer.IsOptimizationKey("FIntFRMMaxGrassDistance") &&
+                  Optimizer.IsOptimizationKey("FFlagDisablePostFx") &&
                   !Optimizer.IsOptimizationKey("DFIntDebugSomething"),
-                "otimização: reconhece as chaves gerenciadas");
+                "otimização: reconhece as chaves atuais e antigas");
+            check(Optimizer.KeyCount == 12,
+                "otimização: conjunto atual tem 12 flags");
 
             check(AppUpdater.CompareVersions("v2.1.0", "2.0") > 0,
                 "atualização: versão maior");

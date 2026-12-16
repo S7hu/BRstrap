@@ -140,22 +140,62 @@ namespace BRStrap.Core
             AddKnown("ApplicationFrameRateClampToDisplay",
                 "Prende (true) ou não (false) o FPS à taxa do monitor. O BRstrap usa false no overlay do framecap.");
             AddKnown("DebugFRMQualityLevelOverride",
-                "Sobrescreve o nível de qualidade gráfica do render. O Modo Desempenho do BRstrap usa 1 (mínimo).");
+                "Sobrescreve o nível de qualidade gráfica do render (1 a 21). O Modo Desempenho do BRstrap " +
+                "usa 1 (mínimo); nos clientes atuais isso também limita a distância de renderização. " +
+                "Está na allowlist oficial.");
             AddKnown("DebugDynamicRenderKiloPixels",
                 "Resolução interna dinâmica em kilopixels. Valores menores renderizam menos pixels e ajudam o FPS; " +
-                "o Modo Desempenho usa 720.");
+                "não está na allowlist atual do Roblox, então o cliente atual ignora.");
             AddKnown("RenderPostFxBasePixelCount",
-                "Base de pixels do pós-processamento; 0 desliga esse orçamento. O Modo Desempenho usa 0.");
+                "Base de pixels do pós-processamento; 0 desliga esse orçamento. Não está na allowlist atual.");
             AddKnown("DisablePostFx",
-                "Desliga os efeitos de pós-processamento. O Modo Desempenho usa true.");
+                "Desliga os efeitos de pós-processamento. Não está na allowlist atual do Roblox.");
             AddKnown("DebugForceMSAASamples",
-                "Força a quantidade de amostras de MSAA. 1 desliga o antialiasing; o Modo Desempenho usa 1.");
+                "Força a quantidade de amostras de MSAA. 1 desliga o antialiasing; o Modo Desempenho usa 1. " +
+                "Está na allowlist oficial.");
             AddKnown("RenderShadowIntensity",
-                "Intensidade das sombras. 0 remove as sombras; o Modo Desempenho usa 0.");
+                "Intensidade das sombras. 0 remove as sombras; não está na allowlist atual do Roblox.");
             AddKnown("TextureQualityOverrideEnabled",
-                "Liga a sobrescrita da qualidade das texturas. O Modo Desempenho usa true.");
+                "Liga a sobrescrita da qualidade das texturas. O Modo Desempenho usa true. Está na allowlist oficial.");
             AddKnown("TextureQualityOverride",
-                "Qualidade das texturas forçada. 0 é o mínimo; o Modo Desempenho usa 0.");
+                "Qualidade das texturas forçada (0 a 3). 0 é o mínimo e deixa o chão liso; o Modo Desempenho usa 0. " +
+                "Está na allowlist oficial.");
+            AddKnown("CSGLevelOfDetailSwitchingDistance",
+                "Distância em studs em que malhas CSG trocam para um nível de detalhe menor; menor dá mais FPS " +
+                "e deixa o visual mais simples. O Modo Desempenho usa 100. Está na allowlist oficial.");
+            AddKnown("CSGLevelOfDetailSwitchingDistanceL12",
+                "Distância de troca de LOD CSG para qualidade 1-2. O Modo Desempenho usa 75. Está na allowlist oficial.");
+            AddKnown("CSGLevelOfDetailSwitchingDistanceL23",
+                "Distância de troca de LOD CSG para qualidade 2-3. O Modo Desempenho usa 100. Está na allowlist oficial.");
+            AddKnown("CSGLevelOfDetailSwitchingDistanceL34",
+                "Distância de troca de LOD CSG para qualidade 3-4. O Modo Desempenho usa 150. Está na allowlist oficial.");
+            AddKnown("FRMMinGrassDistance",
+                "Distância mínima em que a grama do terreno aparece. 0 desliga a grama junto com FRMMaxGrassDistance. " +
+                "O Modo Desempenho usa 0. Está na allowlist oficial.");
+            AddKnown("FRMMaxGrassDistance",
+                "Distância máxima em que a grama do terreno aparece. 0 desliga a grama. O Modo Desempenho usa 0. " +
+                "Está na allowlist oficial.");
+            AddKnown("GrassMovementReducedMotionFactor",
+                "Fator de movimento da grama (0 a 100). 0 para a animação da grama; o Modo Desempenho usa 0. " +
+                "Está na allowlist oficial.");
+            AddKnown("DebugSkyGray",
+                "Troca o céu por um cinza plano e remove as estrelas. O Modo Desempenho usa true; alivia o custo " +
+                "do céu em GPUs fracas. Está na allowlist oficial.");
+            AddKnown("TerrainArraySliceSize",
+                "Tamanho das fatias de dados do terreno; 0 desligava o detalhe/textura do terreno. Ficou fora da " +
+                "allowlist oficial do Roblox (set/2025), então o cliente atual ignora essa flag.");
+            AddKnown("PartTexturePackTable2022",
+                "Tabela de texturas de materiais das peças (pacote 2022); vazia removia as texturas do chão/peças. " +
+                "Fora da allowlist oficial atual do Roblox.");
+            AddKnown("PartTexturePackTablePre2022",
+                "Tabela de texturas de materiais das peças (pacote antigo); vazia removia as texturas. " +
+                "Fora da allowlist oficial atual do Roblox.");
+            AddKnown("TerrainMaterialTable2022",
+                "Tabela de materiais do terreno (2022); vazia removia a textura do terreno. " +
+                "Fora da allowlist oficial atual do Roblox.");
+            AddKnown("TerrainMaterialTablePre2022",
+                "Tabela de materiais do terreno (antiga); vazia removia a textura do terreno. " +
+                "Fora da allowlist oficial atual do Roblox.");
             AddKnown("DebugGraphicsPreferD3D11",
                 "Pede ao cliente para preferir Direct3D 11 como API gráfica, quando disponível.");
             AddKnown("DebugGraphicsPreferVulkan",
@@ -347,7 +387,7 @@ namespace BRStrap.Core
                     AssistantTone.Info));
             else if (s.Optimize)
                 s.Checks.Add(new AssistantCheck("MODOS", modes,
-                    "O Modo Desempenho reduz a qualidade gráfica ao mínimo.", AssistantTone.Info));
+                    "O Modo Desempenho reduz qualidade e texturas ao mínimo, tira a grama e simplifica as malhas.", AssistantTone.Info));
             else
                 s.Checks.Add(new AssistantCheck("MODOS", modes, string.Empty, AssistantTone.Info));
 
@@ -431,7 +471,7 @@ namespace BRStrap.Core
                 return FrameCapAnswer(s);
 
             if (ContainsAny(norm, "modo desempenho", "desempenho", "otimiza", "qualidade grafica",
-                    "melhorar fps", "fps baixo", "travando") ||
+                    "melhorar fps", "fps baixo", "travando", "sem textura", "chao", "grama") ||
                 ContainsWord(norm, "lag"))
                 return OptimizeAnswer(s);
 
@@ -611,7 +651,7 @@ namespace BRStrap.Core
                 "o cliente fecha, enquanto o app estiver aberto.");
             sb.AppendLine("• 0 desliga e restaura o FramerateCap original; ao fechar o BRstrap também restaura.");
             if (s.Optimize)
-                sb.AppendLine("• O Modo Desempenho também está ligado e reduz a qualidade gráfica ao mínimo.");
+                sb.AppendLine("• O Modo Desempenho também está ligado e reduz qualidade, texturas e malhas ao mínimo, sem grama.");
             if (s.PresetOnly)
                 sb.AppendLine("• Atenção: o modo presets bloqueia o framecap. Desligue em Configurações > Aplicação " +
                     "ou carregue um preset com TaskSchedulerTargetFps.");
@@ -634,19 +674,29 @@ namespace BRStrap.Core
                 " · framecap " + (s.FrameCap > 0 ? s.FrameCap.ToString(CultureInfo.InvariantCulture) : "desligado") +
                 " · Roblox " + (s.RobloxRunning > 0 ? "rodando" : "fechado") + ".");
             sb.AppendLine();
-            sb.AppendLine("O Modo Desempenho aplica um conjunto fixo de flags de render e baixa a qualidade gráfica " +
-                "do Roblox ao mínimo no GlobalBasicSettings_13.xml (o valor original fica no backup e volta ao desligar):");
-            sb.AppendLine("• DFIntDebugFRMQualityLevelOverride = 1");
-            sb.AppendLine("• DFIntDebugDynamicRenderKiloPixels = 720");
-            sb.AppendLine("• DFIntRenderPostFxBasePixelCount = 0");
-            sb.AppendLine("• FFlagDisablePostFx = true");
-            sb.AppendLine("• FIntDebugForceMSAASamples = 1");
-            sb.AppendLine("• FIntRenderShadowIntensity = 0");
+            sb.AppendLine("O Modo Desempenho aplica um conjunto fixo de flags de render (todas na allowlist oficial) " +
+                "e baixa a qualidade no GlobalBasicSettings_13.xml para o mínimo e para o modo Performance " +
+                "(GraphicsQualityLevel=1, SavedQualityLevel=1, GraphicsOptimizationMode=0). Os valores originais " +
+                "ficam no backup e voltam ao desligar ou ao fechar o BRstrap:");
+            sb.AppendLine("• DFIntDebugFRMQualityLevelOverride = 1 (qualidade mínima; também limita a distância de renderização)");
+            sb.AppendLine("• DFIntCSGLevelOfDetailSwitchingDistance = 100");
+            sb.AppendLine("• DFIntCSGLevelOfDetailSwitchingDistanceL12 = 75");
+            sb.AppendLine("• DFIntCSGLevelOfDetailSwitchingDistanceL23 = 100");
+            sb.AppendLine("• DFIntCSGLevelOfDetailSwitchingDistanceL34 = 150");
             sb.AppendLine("• DFFlagTextureQualityOverrideEnabled = true");
-            sb.AppendLine("• DFIntTextureQualityOverride = 0");
+            sb.AppendLine("• DFIntTextureQualityOverride = 0 (textura no mínimo; o chão fica liso)");
+            sb.AppendLine("• FIntDebugForceMSAASamples = 1 (sem MSAA)");
+            sb.AppendLine("• FIntFRMMinGrassDistance = 0 e FIntFRMMaxGrassDistance = 0 (sem grama)");
+            sb.AppendLine("• FIntGrassMovementReducedMotionFactor = 0 (grama sem balanço)");
+            sb.AppendLine("• FFlagDebugSkyGray = true (céu cinza plano)");
             sb.AppendLine();
-            sb.AppendLine("Uma flag sua com o mesmo nome vence o conjunto. Desligar remove essas flags do " +
-                "ClientAppSettings; os valores em memória saem no próximo reinício do Roblox.");
+            sb.AppendLine("Chão 100% sem textura: as flags de textura do terreno/chão (FIntTerrainArraySliceSize e " +
+                "FStringTerrainMaterialTable*/FStringPartTexturePackTable*) saíram da allowlist oficial do Roblox " +
+                "em set/2025 e o cliente atual ignora; o BRstrap não usa injeção para contornar isso. O modo deixa " +
+                "a textura no mínimo e remove a grama, que é o mais perto possível dentro da allowlist.");
+            sb.AppendLine("Enquanto o modo está ligado, ele tem prioridade sobre flags suas com o mesmo nome " +
+                "(inclusive outro prefixo/caixa). Desligar remove essas flags do ClientAppSettings e devolve " +
+                "seus valores manuais; os valores em memória saem no próximo reinício do Roblox.");
             if (s.RobloxRunning > 0)
                 sb.Append("Reinicie o Roblox para a mudança de qualidade e o que está em memória valerem.");
             else if (!s.Optimize)
@@ -1226,6 +1276,7 @@ namespace BRStrap.Core
             AddSearch(patterns, folded, "ceu", "Sky");
             AddSearch(patterns, folded, "nuvem", "Cloud");
             AddSearch(patterns, folded, "terreno", "Terrain");
+            AddSearch(patterns, folded, "chao", "Terrain");
             AddSearch(patterns, folded, "efeito", "PostFx");
             AddSearch(patterns, folded, "desempenho", "Performance");
             AddSearch(patterns, folded, "carregamento", "Load");

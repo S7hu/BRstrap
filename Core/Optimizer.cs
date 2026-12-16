@@ -2,6 +2,10 @@
 // quality for frame time. They behave like the framecap overlay: while the
 // option is on they join the payload and the memory pass; turning it off
 // rewrites ClientAppSettings without them (ClientSettings.MergeForWrite).
+//
+// The active keys are on Roblox's official FastFlag allowlist for the Player.
+// Keys outside that list are ignored by the current client, so the old
+// performance keys are kept only in LegacyFlags for cleanup.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -14,17 +18,32 @@ namespace BRStrap.Core
 
         // name, value, kind ("int" or "bool"). The names already carry the
         // engine prefix the client expects; the values are a known-good set
-        // validated on this build.
+        // covered by Roblox's allowlist and tested on current builds.
         private static readonly string[][] Flags =
         {
             new[] { "DFIntDebugFRMQualityLevelOverride", "1", "int" },
-            new[] { "DFIntDebugDynamicRenderKiloPixels", "720", "int" },
-            new[] { "DFIntRenderPostFxBasePixelCount", "0", "int" },
-            new[] { "FIntDebugForceMSAASamples", "1", "int" },
-            new[] { "FIntRenderShadowIntensity", "0", "int" },
+            new[] { "DFIntCSGLevelOfDetailSwitchingDistance", "100", "int" },
+            new[] { "DFIntCSGLevelOfDetailSwitchingDistanceL12", "75", "int" },
+            new[] { "DFIntCSGLevelOfDetailSwitchingDistanceL23", "100", "int" },
+            new[] { "DFIntCSGLevelOfDetailSwitchingDistanceL34", "150", "int" },
             new[] { "DFFlagTextureQualityOverrideEnabled", "true", "bool" },
             new[] { "DFIntTextureQualityOverride", "0", "int" },
-            new[] { "FFlagDisablePostFx", "true", "bool" }
+            new[] { "FIntDebugForceMSAASamples", "1", "int" },
+            new[] { "FIntFRMMinGrassDistance", "0", "int" },
+            new[] { "FIntFRMMaxGrassDistance", "0", "int" },
+            new[] { "FIntGrassMovementReducedMotionFactor", "0", "int" },
+            new[] { "FFlagDebugSkyGray", "true", "bool" }
+        };
+
+        // Keys written by older builds of the performance mode. They are not
+        // on the current allowlist (the client ignores them), but turning the
+        // mode off still strips them from ClientAppSettings.
+        private static readonly string[] LegacyFlags =
+        {
+            "DFIntDebugDynamicRenderKiloPixels",
+            "DFIntRenderPostFxBasePixelCount",
+            "FIntRenderShadowIntensity",
+            "FFlagDisablePostFx"
         };
 
         public static int KeyCount { get { return Flags.Length; } }
@@ -40,6 +59,12 @@ namespace BRStrap.Core
             for (int i = 0; i < Flags.Length; i++)
             {
                 if (string.Equals(bare, MemoryEngine.StripPrefix(Flags[i][0]),
+                        StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+            for (int i = 0; i < LegacyFlags.Length; i++)
+            {
+                if (string.Equals(bare, MemoryEngine.StripPrefix(LegacyFlags[i]),
                         StringComparison.OrdinalIgnoreCase))
                     return true;
             }
@@ -61,17 +86,37 @@ namespace BRStrap.Core
             return false;
         }
 
-        // Added to the payload only for keys the user did not set by hand.
+        // Writes one managed key, replacing any manual flag with the same bare
+        // name (including another prefix/case) so the performance set is really
+        // applied while it is on.
+        public static void SetValue(JObj payload, string name, object value)
+        {
+            if (payload == null || string.IsNullOrEmpty(name)) return;
+
+            string bare = MemoryEngine.StripPrefix(name);
+            List<string> remove = new List<string>();
+            foreach (string key in payload.Keys)
+            {
+                if (string.Equals(MemoryEngine.StripPrefix(key), bare,
+                        StringComparison.OrdinalIgnoreCase))
+                    remove.Add(key);
+            }
+            for (int i = 0; i < remove.Count; i++)
+                payload.Remove(remove[i]);
+            payload[name] = value;
+        }
+
+        // Always writes the fixed performance values; a manual flag with the
+        // same name returns when the mode is turned off.
         public static void ApplyFlags(JObj payload)
         {
             if (payload == null) return;
 
             for (int i = 0; i < Flags.Length; i++)
             {
-                if (HasEquivalent(payload, Flags[i][0])) continue;
-                payload[Flags[i][0]] = IsBool(i)
+                SetValue(payload, Flags[i][0], IsBool(i)
                     ? (object)bool.Parse(Flags[i][1])
-                    : (object)long.Parse(Flags[i][1], CultureInfo.InvariantCulture);
+                    : (object)long.Parse(Flags[i][1], CultureInfo.InvariantCulture));
             }
         }
 

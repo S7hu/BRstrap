@@ -198,21 +198,44 @@ acima vence.
 
 Em **Configurações**, o toggle **Modo Desempenho** aplica um conjunto fixo de
 flags de render voltado a desempenho (os mesmos nomes entram no
-`ClientAppSettings`, na memória e no Modo Rankeada) e baixa a qualidade gráfica
-do Roblox ao mínimo no `GlobalBasicSettings_13.xml` (o valor original fica no
-backup e volta ao desligar):
+`ClientAppSettings`, na memória e no Modo Rankeada) e baixa a qualidade no
+`GlobalBasicSettings_13.xml` para o mínimo e para o modo Performance
+(`GraphicsQualityLevel=1`, `SavedQualityLevel=1`, `GraphicsOptimizationMode=0`;
+os valores originais ficam no backup e voltam ao desligar ou ao fechar o app):
 
-- `DFIntDebugFRMQualityLevelOverride = 1` (qualidade mínima de render)
-- `DFIntDebugDynamicRenderKiloPixels = 720` (resolução interna em 720 kpx: o
-  cliente renderiza abaixo da tela e faz upscale - ganho de FPS com imagem mais suave)
-- `DFIntRenderPostFxBasePixelCount = 0` e `FFlagDisablePostFx = true`
-- `FIntDebugForceMSAASamples = 1` (sem MSAA)
-- `FIntRenderShadowIntensity = 0`
+- `DFIntDebugFRMQualityLevelOverride = 1` (qualidade mínima de render; nos
+  clientes atuais também limita a distância de renderização)
+- `DFIntCSGLevelOfDetailSwitchingDistance = 100`,
+  `DFIntCSGLevelOfDetailSwitchingDistanceL12 = 75`,
+  `DFIntCSGLevelOfDetailSwitchingDistanceL23 = 100` e
+  `DFIntCSGLevelOfDetailSwitchingDistanceL34 = 150` (malhas trocam para LOD
+  menor mais cedo: menos triângulos, visual mais simples)
 - `DFFlagTextureQualityOverrideEnabled = true` e `DFIntTextureQualityOverride = 0`
-  (textura no mínimo: a grama fica lisa e verde, sem detalhe de textura)
+  (textura no mínimo: o chão fica liso, quase sem detalhe)
+- `FIntDebugForceMSAASamples = 1` (sem MSAA)
+- `FIntFRMMinGrassDistance = 0`, `FIntFRMMaxGrassDistance = 0` e
+  `FIntGrassMovementReducedMotionFactor = 0` (sem grama e sem balanço)
+- `FFlagDebugSkyGray = true` (céu cinza plano, sem estrelas)
 
-Uma flag sua com o mesmo nome vence o conjunto. Desligar remove essas flags do
-`ClientAppSettings` (os valores em memória saem no próximo reinício do Roblox).
+Todas as flags ativas do conjunto estão na allowlist oficial do Roblox Player.
+As flags antigas (`DFIntDebugDynamicRenderKiloPixels`,
+`DFIntRenderPostFxBasePixelCount`, `FIntRenderShadowIntensity` e
+`FFlagDisablePostFx`) saíram da allowlist e são ignoradas pelo cliente atual;
+mesmo assim, desligar o modo continua removendo-as do arquivo.
+
+**Chão 100% sem textura:** as flags que zeravam a textura do terreno/peças
+(`FIntTerrainArraySliceSize`, `FStringTerrainMaterialTable2022`,
+`FStringTerrainMaterialTablePre2022`, `FStringPartTexturePackTable2022` e
+`FStringPartTexturePackTablePre2022`) não estão na allowlist oficial desde
+setembro de 2025, então o cliente atual as ignora. O BRstrap não usa injeção
+para contornar a allowlist; o Modo Desempenho chega ao mais perto permitido:
+textura no mínimo, qualidade mínima e sem grama. A explicação também aparece
+no card do modo e na IA local.
+
+Enquanto o modo está ligado, ele tem prioridade sobre flags suas com o mesmo
+nome (inclusive com outro prefixo/caixa). Desligar remove essas flags do
+`ClientAppSettings` e devolve os seus valores manuais (os valores em memória
+saem no próximo reinício do Roblox).
 
 
 ## Monitor de executores
