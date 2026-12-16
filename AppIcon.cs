@@ -29,6 +29,23 @@ namespace BRStrap
             return Load(MarkName);
         }
 
+        // Real icons of the three BR Rankings servers, shown on the support
+        // page instead of coloured initials.
+        public static BitmapSource ServerBlr()
+        {
+            return Load("server-blr.png");
+        }
+
+        public static BitmapSource ServerDr()
+        {
+            return Load("server-dr.png");
+        }
+
+        public static BitmapSource ServerSr()
+        {
+            return Load("server-sr.png");
+        }
+
         public static string Version
         {
             get

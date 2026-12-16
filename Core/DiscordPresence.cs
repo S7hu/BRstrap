@@ -1,6 +1,7 @@
 // Discord Rich Presence over the local IPC pipe. No external packages:
 // the protocol is an 8 byte header (opcode, length) plus UTF-8 JSON.
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Pipes;
@@ -12,8 +13,36 @@ namespace BRStrap.Core
     public sealed class DiscordPresence : IDisposable
     {
         // Public client id used by the app. The activity name is sent in the
-        // payload, so the card still reads BRstrap instead of the app name.
+        // payload, so the card reads INJETOR BR DE FLAGS instead of the app name.
         private const string ClientId = "1522680215409660155";
+
+        // Real icons of the three BR Rankings communities, served by Discord's
+        // own CDN. They do not depend on an external image host and are the
+        // same pictures shown on the support page.
+        private static readonly string[] LogoUrls = new string[]
+        {
+            "https://cdn.discordapp.com/icons/1576664934438277380/" +
+                "3d76670e60247b11e397f80a3a53c656.png?size=512",
+            "https://cdn.discordapp.com/icons/1454985051539378327/" +
+                "dbc8213f26b75447e60a409cdf7ada0f.png?size=512",
+            "https://cdn.discordapp.com/icons/1472183134916186326/" +
+                "c4acab02d04290b1552d4c83d55ad71a.png?size=512"
+        };
+
+        private static readonly string[] LogoNames = new string[]
+        {
+            "BR Rankings | BLR",
+            "DR Rankings | BLR",
+            "SR Rankings | BLR"
+        };
+
+        // Small badge over the server icon. Hosted by jsDelivr, which serves
+        // the repository file as a regular image instead of raw text.
+        private const string BadgeUrl =
+            "https://cdn.jsdelivr.net/gh/S7hu/BRstrap@main/assets/brstrap-badge.png";
+
+        private const string ServerUrl = "https://discord.gg/blrbr";
+        private const string RepoUrl = "https://github.com/S7hu/BRstrap";
 
         private readonly object _sync = new object();
         private readonly object _pipeSync = new object();
@@ -26,8 +55,10 @@ namespace BRStrap.Core
         private volatile bool _closed;
         private long _revision;
         private long _sentRevision = -1;
-        private string _details = "injetor de FFLaGS";
-        private string _state = "iniciando";
+        private string _details = "Roblox rodando";
+        private string _state = "0 flags";
+        private int _logoIndex;
+        private long _logoAt = Now();
 
         public DiscordPresence(bool enabled)
         {
@@ -89,6 +120,7 @@ namespace BRStrap.Core
                 long revision;
                 string details;
                 string state;
+                int logoIndex;
 
                 lock (_sync)
                 {
@@ -96,9 +128,26 @@ namespace BRStrap.Core
                     revision = _revision;
                     details = _details;
                     state = _state;
+                    logoIndex = _logoIndex;
                 }
 
                 if (_closed) break;
+
+                // Rotate the three community icons every ten seconds. It is
+                // the only "animation" Rich Presence supports without an
+                // uploaded animated asset, and it keeps all three servers
+                // visible on the profile card.
+                if (enabled && Now() - _logoAt >= 10)
+                {
+                    lock (_sync)
+                    {
+                        _logoIndex = (_logoIndex + 1) % LogoUrls.Length;
+                        _revision++;
+                        logoIndex = _logoIndex;
+                        revision = _revision;
+                        _logoAt = Now();
+                    }
+                }
 
                 if (!enabled)
                 {
@@ -117,7 +166,7 @@ namespace BRStrap.Core
 
                 if (revision != SentRevision())
                 {
-                    if (!Send(details, state, revision))
+                    if (!Send(details, state, revision, logoIndex))
                     {
                         ClosePipe();
                         Thread.Sleep(1000);
@@ -167,15 +216,18 @@ namespace BRStrap.Core
             return false;
         }
 
-        private bool Send(string details, string state, long revision)
+        private bool Send(string details, string state, long revision, int logoIndex)
         {
             NamedPipeClientStream pipe = Pipe();
             if (pipe == null || _closed) return false;
 
             try
             {
+                if (logoIndex < 0) logoIndex = 0;
+                int slot = logoIndex % LogoUrls.Length;
+
                 JObj activity = new JObj();
-                activity["name"] = "BRstrap";
+                activity["name"] = "INJETOR BR DE FLAGS";
                 activity["type"] = 0L;
                 activity["details"] = details;
                 activity["state"] = state;
@@ -184,10 +236,17 @@ namespace BRStrap.Core
                 timestamps["start"] = _start;
                 activity["timestamps"] = timestamps;
 
-                JObj repository = new JObj();
-                repository["label"] = "GitHub";
-                repository["url"] = "https://github.com/S7hu/BRstrap";
-                activity["buttons"] = new object[] { repository };
+                JObj assets = new JObj();
+                assets["large_image"] = LogoUrls[slot];
+                assets["large_text"] = LogoNames[slot];
+                assets["small_image"] = BadgeUrl;
+                assets["small_text"] = "BRstrap · S7HU";
+                activity["assets"] = assets;
+
+                List<object> buttons = new List<object>();
+                buttons.Add(LinkButton("BR Rankings", ServerUrl));
+                buttons.Add(LinkButton("BRstrap", RepoUrl));
+                activity["buttons"] = buttons;
 
                 JObj args = new JObj();
                 args["pid"] = _pid;
@@ -206,6 +265,14 @@ namespace BRStrap.Core
             {
                 return false;
             }
+        }
+
+        private static JObj LinkButton(string label, string url)
+        {
+            JObj button = new JObj();
+            button["label"] = label;
+            button["url"] = url;
+            return button;
         }
 
         private NamedPipeClientStream Pipe()

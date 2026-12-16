@@ -4,6 +4,9 @@ using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Media.Effects;
+using System.Windows.Media.Imaging;
 using BRStrap.Core;
 
 namespace BRStrap.UI
@@ -162,17 +165,35 @@ namespace BRStrap.UI
             body.Children.Add(CardTitle(IconServer, "SERVIDORES",
                 "entre na comunidade e abra um ticket"));
 
-            body.Children.Add(ServerRow("BLR BR", "discord.gg/blrbr", ServerOne, "B"));
+            body.Children.Add(ServerRow("BR Rankings | BLR", "discord.gg/blrbr", ServerOne,
+                AppIcon.ServerBlr(), Color.FromRgb(0x4A, 0x8C, 0xFF)));
             body.Children.Add(Separator());
-            body.Children.Add(ServerRow("DR Rankings", "discord.gg/drrankings", ServerTwo, "DR"));
+            body.Children.Add(ServerRow("DR Rankings | BLR", "discord.gg/drrankings", ServerTwo,
+                AppIcon.ServerDr(), Color.FromRgb(0xE0, 0x5A, 0x5A)));
             body.Children.Add(Separator());
-            body.Children.Add(ServerRow("Sr Rankings", "discord.gg/9DqaXz3vpQ", ServerThree, "SR"));
+            body.Children.Add(ServerRow("SR Rankings | BLR", "discord.gg/9DqaXz3vpQ", ServerThree,
+                AppIcon.ServerSr(), Color.FromRgb(0x5F, 0xD0, 0xE8)));
 
             return Palette.Card(body, new Thickness(16, 14, 16, 14));
         }
 
-        private UIElement ServerRow(string name, string code, string url, string initial)
+        private UIElement ServerRow(string name, string code, string url,
+            BitmapSource photo, Color accent)
         {
+            // The whole row gets a soft hover plate; the server icon grows a
+            // little and its coloured glow comes up. The movement is only
+            // visual (RenderTransform), so the list never reflows.
+            Border shell = new Border();
+            shell.CornerRadius = new CornerRadius(10);
+            shell.Padding = new Thickness(8, 7, 8, 7);
+            shell.Margin = new Thickness(-8, 0, -8, 0);
+
+            SolidColorBrush plate = new SolidColorBrush(Colors.Transparent);
+            shell.Background = plate;
+
+            TranslateTransform slide = new TranslateTransform(0, 0);
+            shell.RenderTransform = slide;
+
             Grid row = new Grid();
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -181,21 +202,58 @@ namespace BRStrap.UI
             left.Orientation = Orientation.Horizontal;
 
             Border avatar = new Border();
-            avatar.Width = 38;
-            avatar.Height = 38;
-            avatar.CornerRadius = new CornerRadius(9);
-            avatar.Background = Palette.AccentDim;
+            avatar.Width = 40;
+            avatar.Height = 40;
+            avatar.CornerRadius = new CornerRadius(12);
+            avatar.Background = Palette.PanelAlt;
+            avatar.BorderBrush = new SolidColorBrush(Color.FromArgb(125, accent.R, accent.G, accent.B));
+            avatar.BorderThickness = new Thickness(1);
             avatar.Margin = new Thickness(0, 0, 11, 0);
             avatar.VerticalAlignment = VerticalAlignment.Center;
 
-            TextBlock badge = Palette.Label(initial, initial.Length > 1 ? 12 : 16,
-                Palette.Accent, FontWeights.Bold);
-            badge.FontFamily = Palette.Display;
-            badge.HorizontalAlignment = HorizontalAlignment.Center;
-            badge.VerticalAlignment = VerticalAlignment.Center;
-            badge.TextAlignment = TextAlignment.Center;
-            badge.Margin = new Thickness(0, 2, 0, 0);
-            avatar.Child = badge;
+            ScaleTransform grow = new ScaleTransform(1, 1);
+            avatar.RenderTransform = grow;
+            avatar.RenderTransformOrigin = new Point(0.5, 0.5);
+
+            DropShadowEffect glow = new DropShadowEffect();
+            glow.Color = accent;
+            glow.BlurRadius = 14;
+            glow.ShadowDepth = 0;
+            glow.Opacity = 0.28;
+            avatar.Effect = glow;
+
+            if (photo != null)
+            {
+                Image art = new Image();
+                art.Source = photo;
+                art.Stretch = Stretch.UniformToFill;
+                RenderOptions.SetBitmapScalingMode(art, BitmapScalingMode.HighQuality);
+
+                Border shade = new Border();
+                shade.Background = new LinearGradientBrush(
+                    Color.FromArgb(0, 0, 0, 0), Color.FromArgb(115, 0, 0, 0),
+                    new Point(0, 0.42), new Point(0, 1));
+
+                Grid picture = new Grid();
+                picture.Children.Add(art);
+                picture.Children.Add(shade);
+
+                Border frame = new Border();
+                frame.CornerRadius = new CornerRadius(11);
+                frame.ClipToBounds = true;
+                frame.Clip = new RectangleGeometry(new Rect(0, 0, 38, 38), 11, 11);
+                frame.Child = picture;
+                avatar.Child = frame;
+            }
+            else
+            {
+                TextBlock fallback = Palette.Label("BR", 12, Palette.Accent, FontWeights.Bold);
+                fallback.FontFamily = Palette.Display;
+                fallback.HorizontalAlignment = HorizontalAlignment.Center;
+                fallback.VerticalAlignment = VerticalAlignment.Center;
+                avatar.Child = fallback;
+            }
+
             left.Children.Add(avatar);
 
             StackPanel words = new StackPanel();
@@ -226,7 +284,41 @@ namespace BRStrap.UI
 
             Grid.SetColumn(actions, 1);
             row.Children.Add(actions);
-            return row;
+            shell.Child = row;
+
+            shell.MouseEnter += delegate
+            {
+                AnimateColor(plate, Color.FromRgb(0x14, 0x15, 0x18), 120);
+                Animate(slide, TranslateTransform.XProperty, 3, 140);
+                Animate(grow, ScaleTransform.ScaleXProperty, 1.07, 150);
+                Animate(grow, ScaleTransform.ScaleYProperty, 1.07, 150);
+                Animate(glow, DropShadowEffect.OpacityProperty, 0.62, 160);
+            };
+            shell.MouseLeave += delegate
+            {
+                AnimateColor(plate, Colors.Transparent, 180);
+                Animate(slide, TranslateTransform.XProperty, 0, 180);
+                Animate(grow, ScaleTransform.ScaleXProperty, 1, 180);
+                Animate(grow, ScaleTransform.ScaleYProperty, 1, 180);
+                Animate(glow, DropShadowEffect.OpacityProperty, 0.28, 180);
+            };
+
+            return shell;
+        }
+
+        private static void Animate(DependencyObject target, DependencyProperty property,
+            double to, int milliseconds)
+        {
+            DoubleAnimation change = new DoubleAnimation(to, TimeSpan.FromMilliseconds(milliseconds));
+            change.EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut };
+            ((IAnimatable)target).BeginAnimation(property, change);
+        }
+
+        private static void AnimateColor(SolidColorBrush brush, Color to, int milliseconds)
+        {
+            ColorAnimation change = new ColorAnimation(to, TimeSpan.FromMilliseconds(milliseconds));
+            change.EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut };
+            brush.BeginAnimation(SolidColorBrush.ColorProperty, change);
         }
 
         private static UIElement Separator()
