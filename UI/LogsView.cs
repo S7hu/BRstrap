@@ -414,7 +414,7 @@ namespace BRStrap.UI
 
             Button memory = Palette.MakeButton("Flags na memória", false);
             memory.Padding = new Thickness(11, 5, 11, 5);
-            memory.ToolTip = "mostra todas as flags injetadas na memória com data e hora";
+            memory.ToolTip = "mostra todas as flags aplicadas na memória com data e hora";
             memory.Click += delegate { ShowMemoryFlags(); };
             actions.Children.Add(memory);
 
@@ -646,7 +646,7 @@ namespace BRStrap.UI
             List<MemoryFlagRecord> records = MemoryFlagStore.Load();
             if (records.Count == 0)
             {
-                MessageBox.Show("Nenhuma flag foi injetada na memória do Roblox ainda.",
+                MessageBox.Show("Nenhuma flag foi aplicada na memória do Roblox ainda.",
                     "BRstrap", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }

@@ -1,6 +1,8 @@
 // Flags page: custom entry form, saved flag table, import/export, apply.
 using System;
 using System.Collections.Generic;
+using System.Collections.Specialized;
+using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using System.Windows;
@@ -24,6 +26,8 @@ namespace BRStrap.UI
         private readonly TextBox _newValue;
         private readonly ComboBox _newType;
         private readonly ComboBox _typeFilter;
+        private readonly ComboBox _scopeFilter;
+        private readonly TextBox _prefixFilter;
         private readonly ListCollectionView _view;
         private readonly ListBox _list;
         private readonly StackPanel _empty;
@@ -31,9 +35,11 @@ namespace BRStrap.UI
         private readonly TextBlock _statusMemory;
         private readonly TextBlock _statusOffsets;
         private readonly TextBlock _statusCount;
+        private readonly TextBlock _pendingText;
         private readonly TextBlock _statusLine;
         private Button _addButton;
         private Button _importButton;
+        private Button _revertButton;
         private TextBlock _presetNotice;
         private TextBlock _addSub;
         private TextBlock _emptyHint;
@@ -71,6 +77,13 @@ namespace BRStrap.UI
 
             _typeFilter = Palette.MakeCombo("Todos", "String", "Int", "Bool");
             _typeFilter.Width = 112;
+            _scopeFilter = Palette.MakeCombo("Todas", "Marcadas", "Nao marcadas", "So alteradas", "Do preset", "Fora do preset");
+            _scopeFilter.Width = 150;
+            _prefixFilter = Palette.MakeField("prefixo (ex: DFInt)");
+            _prefixFilter.Width = 140;
+            _prefixFilter.FontFamily = Palette.Mono;
+            _pendingText = Palette.Label(string.Empty, 10.5, Palette.Muted, FontWeights.Normal);
+            _pendingText.Margin = new Thickness(10, 0, 0, 0);
 
             UIElement addCard = BuildAddCard();
             Grid.SetRow(addCard, 1);
@@ -78,10 +91,16 @@ namespace BRStrap.UI
 
             _search = Palette.MakeField("buscar nas flags salvas");
             _search.TextChanged += delegate { _view.Refresh(); UpdateStatus(); };
+            _prefixFilter.TextChanged += delegate { _view.Refresh(); UpdateStatus(); };
 
             _view = new ListCollectionView(_state.Loaded);
             _view.Filter = Filter;
             _typeFilter.SelectionChanged += delegate
+            {
+                _view.Refresh();
+                UpdateStatus();
+            };
+            _scopeFilter.SelectionChanged += delegate
             {
                 _view.Refresh();
                 UpdateStatus();
@@ -148,7 +167,69 @@ namespace BRStrap.UI
             Children.Add(_empty);
 
             state.Changed += Refresh;
+            _state.Loaded.CollectionChanged += OnLoadedCollectionChanged;
+            HookLoadedEntries();
             Refresh();
+        }
+
+        private void OnLoadedCollectionChanged(object sender, NotifyCollectionChangedEventArgs e)
+        {
+            if (e.OldItems != null)
+            {
+                for (int i = 0; i < e.OldItems.Count; i++)
+                {
+                    FlagEntry entry = e.OldItems[i] as FlagEntry;
+                    if (entry != null) entry.PropertyChanged -= OnEntryPropertyChanged;
+                }
+            }
+
+            if (e.NewItems != null)
+            {
+                for (int i = 0; i < e.NewItems.Count; i++)
+                {
+                    FlagEntry entry = e.NewItems[i] as FlagEntry;
+                    if (entry != null)
+                    {
+                        entry.PropertyChanged -= OnEntryPropertyChanged;
+                        entry.PropertyChanged += OnEntryPropertyChanged;
+                    }
+                }
+            }
+
+            if (e.Action == NotifyCollectionChangedAction.Reset)
+            {
+                HookLoadedEntries();
+            }
+
+            Refresh();
+        }
+
+        private void HookLoadedEntries()
+        {
+            for (int i = 0; i < _state.Loaded.Count; i++)
+            {
+                FlagEntry entry = _state.Loaded[i];
+                if (entry == null) continue;
+                entry.PropertyChanged -= OnEntryPropertyChanged;
+                entry.PropertyChanged += OnEntryPropertyChanged;
+            }
+        }
+
+        private void OnEntryPropertyChanged(object sender, PropertyChangedEventArgs e)
+        {
+            if (e == null) return;
+            if (e.PropertyName == "Value" || e.PropertyName == "Include" || e.PropertyName == "Type" ||
+                e.PropertyName == "Name" || e.PropertyName == "ValueLocked")
+            {
+                UpdateStatus();
+                if (NeedsPendingRefresh()) _view.Refresh();
+            }
+        }
+
+        private bool NeedsPendingRefresh()
+        {
+            string scope = _scopeFilter == null ? null : _scopeFilter.SelectedItem as string;
+            return string.Equals(scope, "So alteradas", StringComparison.OrdinalIgnoreCase);
         }
 
         public void Refresh()
@@ -199,41 +280,39 @@ namespace BRStrap.UI
             if (_addSub != null)
             {
                 _addSub.Text = locked
-                    ? "modo presets ativo: editar valores, adicionar e importar estão desativados"
-                    : "cria uma entrada personalizada de FastFlag, ou usa o catálogo";
+                    ? "MODO PRESETS ATIVO: valores, adicionar e importar estao desativados. Carregue um preset na pagina Presets ou desative o modo."
+                    : "cria uma entrada personalizada de FastFlag, ou usa o catalogo";
                 _addSub.Foreground = locked ? Palette.Amber : Palette.Muted;
             }
 
             if (_emptyHint != null)
             {
                 _emptyHint.Text = locked
-                    ? "Modo presets ativo: carregue um preset na página Presets."
+                    ? "Modo presets ativo: carregue um preset na pagina Presets."
                     : "Adicione acima, cole um bloco ou importe um JSON.";
             }
         }
 
         private void UpdateStatus()
         {
+            bool locked = _state.Settings.PresetOnly;
             int visible = 0;
-            foreach (object item in _view) if (item != null) visible++;
+            for (int i = 0; i < _state.Loaded.Count; i++)
+                if (Filter(_state.Loaded[i])) visible++;
 
-            bool running = RobloxClient.Running() > 0;
-            _statusRoblox.Text = "Roblox: " + (running ? "rodando" : "parado");
-            _statusRoblox.Foreground = running ? Palette.Accent : Palette.Muted;
-
-            if (running)
+            // The memory badge stays hidden in preset-only mode: the watchdog is
+            // inactive and there is no memory target to report.
+            if (!locked)
             {
                 _statusMemory.Visibility = Visibility.Visible;
-                if (_state.MemoryTotal > 0)
+                if (_state.MemoryRunning)
                 {
-                    _statusMemory.Text = "Memória: " + _state.MemoryApplied.ToString(CultureInfo.InvariantCulture) +
-                                         "/" + _state.MemoryTotal.ToString(CultureInfo.InvariantCulture);
-                    _statusMemory.Foreground = _state.MemoryApplied >= _state.MemoryTotal
-                        ? Palette.Accent : Palette.Warn;
+                    _statusMemory.Text = "Memoria: " + _state.MemoryApplied + "/" + _state.MemoryTotal;
+                    _statusMemory.Foreground = _state.MemoryApplied > 0 ? Palette.Good : Palette.Warn;
                 }
                 else
                 {
-                    _statusMemory.Text = "Memória: pronta";
+                    _statusMemory.Text = "Memoria: pronta";
                     _statusMemory.Foreground = Palette.Muted;
                 }
             }
@@ -246,12 +325,26 @@ namespace BRStrap.UI
             _statusCount.Text = visible.ToString(CultureInfo.InvariantCulture) + " / " +
                                 _state.Loaded.Count.ToString(CultureInfo.InvariantCulture) + " FastFlags";
 
+            int pending = _state.PendingChangesTotal();
+            if (_pendingText != null)
+            {
+                _pendingText.Text = pending > 0
+                    ? pending.ToString(CultureInfo.InvariantCulture) + " mudanca(s) nao aplicada(s)"
+                    : "sem mudancas pendentes";
+                _pendingText.Foreground = pending > 0 ? Palette.Warn : Palette.Muted;
+            }
+            if (_revertButton != null)
+            {
+                _revertButton.IsEnabled = pending > 0;
+                _revertButton.Opacity = pending > 0 ? 1.0 : 0.55;
+            }
+
             if (_statusLine != null)
             {
+                string apply = "Ultima aplicacao: " + _state.LastApplyText;
                 _statusLine.Text = visible == _state.Loaded.Count
-                    ? "última aplicação: " + _state.LastApplyText
-                    : "filtro: " + visible + " de " + _state.Loaded.Count + " · última aplicação: " +
-                      _state.LastApplyText;
+                    ? apply
+                    : "filtro: " + visible + " de " + _state.Loaded.Count + " | " + apply;
             }
         }
 
@@ -260,9 +353,6 @@ namespace BRStrap.UI
             FlagEntry entry = item as FlagEntry;
             if (entry == null) return false;
 
-            string needle = (_search.Text ?? string.Empty).Trim();
-            if (needle.Length == 0 && IsAllTypes()) return true;
-
             if (!IsAllTypes())
             {
                 string type = _typeFilter.SelectedItem as string;
@@ -270,11 +360,28 @@ namespace BRStrap.UI
                     return false;
             }
 
+            string scope = _scopeFilter == null ? null : _scopeFilter.SelectedItem as string;
+            if (!string.IsNullOrEmpty(scope) && !string.Equals(scope, "Todas", StringComparison.OrdinalIgnoreCase))
+            {
+                if (string.Equals(scope, "Marcadas", StringComparison.OrdinalIgnoreCase) && !entry.Include) return false;
+                if (string.Equals(scope, "Nao marcadas", StringComparison.OrdinalIgnoreCase) && entry.Include) return false;
+                if (string.Equals(scope, "So alteradas", StringComparison.OrdinalIgnoreCase) && !_state.IsPending(entry)) return false;
+                if (string.Equals(scope, "Do preset", StringComparison.OrdinalIgnoreCase) && !_state.IsInSavedPresets(entry.Name)) return false;
+                if (string.Equals(scope, "Fora do preset", StringComparison.OrdinalIgnoreCase) && _state.IsInSavedPresets(entry.Name)) return false;
+            }
+
+            string prefix = _prefixFilter == null ? string.Empty : (_prefixFilter.Text ?? string.Empty).Trim();
+            if (prefix.Length > 0 &&
+                entry.Name.IndexOf(prefix, StringComparison.OrdinalIgnoreCase) != 0)
+                return false;
+
+            string needle = (_search.Text ?? string.Empty).Trim();
             if (needle.Length == 0) return true;
 
             return entry.Name.IndexOf(needle, StringComparison.OrdinalIgnoreCase) >= 0 ||
                    entry.Value.IndexOf(needle, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                   entry.TypeLabel.IndexOf(needle, StringComparison.OrdinalIgnoreCase) >= 0;
+                   entry.TypeLabel.IndexOf(needle, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   entry.OriginLabel.IndexOf(needle, StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
         private bool IsAllTypes()
@@ -282,7 +389,6 @@ namespace BRStrap.UI
             string type = _typeFilter == null ? null : _typeFilter.SelectedItem as string;
             return type == null || string.Equals(type, "Todos", StringComparison.OrdinalIgnoreCase);
         }
-
         // ---------- header ----------
 
         private UIElement BuildHeader()
@@ -296,7 +402,7 @@ namespace BRStrap.UI
             right.Children.Add(_statusOffsets);
 
             return Palette.Hero("FastFlags",
-                "fastflags salvas · injeção na memória + ClientAppSettings",
+                "fastflags salvas | aplicacao na memoria + ClientAppSettings",
                 IconFlag, right, 1);
         }
 
@@ -360,8 +466,8 @@ namespace BRStrap.UI
             body.Children.Add(row);
 
             _presetNotice = Palette.Label(
-                "MODO PRESETS ATIVO · valores, adicionar e importar estão desativados. " +
-                "Carregue um preset na página Presets ou desative o modo em Configurações.",
+                "MODO PRESETS ATIVO: valores, adicionar e importar estao desativados. " +
+                "Carregue um preset na pagina Presets ou desative o modo.",
                 10, Palette.Amber, FontWeights.Normal);
             _presetNotice.Margin = new Thickness(0, 7, 0, 0);
             _presetNotice.TextWrapping = TextWrapping.Wrap;
@@ -401,7 +507,7 @@ namespace BRStrap.UI
             for (int i = 0; i < name.Length; i++)
             {
                 if (!char.IsWhiteSpace(name[i])) continue;
-                _state.Log("WARN", "nome da flag não pode ter espaço");
+                _state.Log("WARN", "nome da flag nao pode ter espaco");
                 return;
             }
 
@@ -427,9 +533,13 @@ namespace BRStrap.UI
             Grid bar = new Grid();
             bar.Margin = new Thickness(0, 0, 0, 8);
             bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(280) });
+            bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(260) });
             bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
             bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(112) });
+            bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
+            bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(150) });
+            bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
+            bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(140) });
 
             StackPanel left = new StackPanel();
             left.Orientation = Orientation.Horizontal;
@@ -437,6 +547,7 @@ namespace BRStrap.UI
             left.Children.Add(Palette.Label("FASTFLAGS SALVAS", 10, Palette.Text, FontWeights.SemiBold));
             _statusCount.Margin = new Thickness(8, 0, 0, 0);
             left.Children.Add(_statusCount);
+            if (_pendingText != null) left.Children.Add(_pendingText);
             bar.Children.Add(left);
 
             Grid.SetColumn(_search, 1);
@@ -444,6 +555,12 @@ namespace BRStrap.UI
 
             Grid.SetColumn(_typeFilter, 3);
             bar.Children.Add(_typeFilter);
+
+            Grid.SetColumn(_scopeFilter, 5);
+            bar.Children.Add(_scopeFilter);
+
+            Grid.SetColumn(_prefixFilter, 7);
+            bar.Children.Add(_prefixFilter);
 
             return bar;
         }
@@ -526,10 +643,14 @@ namespace BRStrap.UI
             tools.Children.Add(shortcut);
 
             Button scan = Palette.MakeToolbarButton("Escanear Offsets (Day-0)", Palette.ToolbarKind.Ghost);
-            scan.Margin = new Thickness(0);
+            scan.Margin = new Thickness(0, 0, 6, 0);
             scan.Click += delegate { ScanOffsets(); };
             tools.Children.Add(scan);
 
+            _revertButton = Palette.MakeToolbarButton("Reverter sessao", Palette.ToolbarKind.Ghost);
+            _revertButton.Margin = new Thickness(0);
+            _revertButton.Click += delegate { RevertSession(); };
+            tools.Children.Add(_revertButton);
             utility.Children.Add(tools);
 
             StackPanel danger = new StackPanel();
@@ -791,7 +912,7 @@ namespace BRStrap.UI
             try
             {
                 if (Clipboard.ContainsText()) text = Clipboard.GetText();
-                if (text != null && text.Trim().Length > 0) label = "colado da área de transferência";
+                if (text != null && text.Trim().Length > 0) label = "colado da area de transferencia";
             }
             catch (Exception)
             {
@@ -917,17 +1038,17 @@ namespace BRStrap.UI
             }
             catch (IOException ex)
             {
-                _state.Log("WARN", "não gravou o arquivo: " + ex.Message);
+                _state.Log("WARN", "nao gravou o arquivo: " + ex.Message);
                 return;
             }
             catch (UnauthorizedAccessException ex)
             {
-                _state.Log("WARN", "não gravou o arquivo: " + ex.Message);
+                _state.Log("WARN", "nao gravou o arquivo: " + ex.Message);
                 return;
             }
             catch (System.Security.SecurityException ex)
             {
-                _state.Log("WARN", "não gravou o arquivo: " + ex.Message);
+                _state.Log("WARN", "nao gravou o arquivo: " + ex.Message);
                 return;
             }
 
@@ -977,6 +1098,25 @@ namespace BRStrap.UI
             _state.Clear();
             _state.Save();
             _state.Log("OK", "lista de flags limpa");
+            Refresh();
+        }
+
+        private void RevertSession()
+        {
+            int pending = _state.PendingChangesTotal();
+            if (pending == 0)
+            {
+                _state.Log("INFO", "nenhuma mudanca pendente para reverter");
+                return;
+            }
+
+            MessageBoxResult answer = MessageBox.Show(
+                "Reverter as mudancas desta sessao? Isso restaura flags e preset ativo para o estado carregado ao abrir o BRStrap.",
+                "BRstrap", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (answer != MessageBoxResult.Yes) return;
+
+            int count = _state.RevertToSessionBaseline();
+            _state.Log("OK", "sessao revertida (" + count + " flags)");
             Refresh();
         }
     }

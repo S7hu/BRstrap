@@ -18,9 +18,9 @@ if not exist dist\BRStrap.exe (
 
 if not exist dist mkdir dist
 
-echo [*] building BRstrap-Setup-2.0.exe
-"%CSC%" /nologo /target:winexe /platform:x64 /optimize+ /warn:4 ^
-  /out:dist\BRstrap-Setup-2.0.exe ^
+echo [*] building BRstrap-Setup-3.0.exe
+"%CSC%" /nologo /target:winexe /platform:x64 /optimize+ /debug- /filealign:512 /warn:4 ^
+  /out:dist\BRstrap-Setup-3.0.exe ^
   /win32icon:app.ico ^
   /win32manifest:app.manifest ^
   /resource:dist\BRStrap.exe,BRStrapPayload ^
@@ -40,10 +40,10 @@ if errorlevel 1 (
 )
 
 echo [*] setup selftest
-dist\BRstrap-Setup-2.0.exe --selftest
+dist\BRstrap-Setup-3.0.exe --selftest
 if errorlevel 1 (
     echo [x] setup selftest failed
     exit /b 1
 )
 
-echo [*] done - dist\BRstrap-Setup-2.0.exe
+echo [*] done - dist\BRstrap-Setup-3.0.exe

@@ -316,15 +316,30 @@ namespace BRStrap.Core
             JObj obj = node as JObj;
             if (obj != null)
             {
-                object flags = obj["flags"];
-                if (flags == null) flags = obj["fastflags"];
-                if (flags == null) flags = obj["entries"];
+                bool hasContainer = false;
+                object flags = null;
+                if (obj.Has("flags")) { flags = obj["flags"]; hasContainer = true; }
+                else if (obj.Has("fastflags")) { flags = obj["fastflags"]; hasContainer = true; }
+                else if (obj.Has("entries")) { flags = obj["entries"]; hasContainer = true; }
 
-                List<object> array = flags as List<object>;
-                if (array != null)
+                if (hasContainer)
                 {
-                    for (int i = 0; i < array.Count; i++)
-                        ReadItem(array[i], list, errors, i);
+                    List<object> array = flags as List<object>;
+                    if (array != null)
+                    {
+                        for (int i = 0; i < array.Count; i++)
+                            ReadItem(array[i], list, errors, i);
+                        return;
+                    }
+
+                    JObj mapFlags = flags as JObj;
+                    if (mapFlags != null)
+                    {
+                        ReadNode(mapFlags, list, errors);
+                        return;
+                    }
+
+                    errors.Add("campo flags inválido (esperado lista ou objeto)");
                     return;
                 }
 
@@ -633,7 +648,34 @@ namespace BRStrap.Core
             }
 
             string clean = builder.ToString().Trim();
-            return clean.Length == 0 ? "preset" : clean;
+            if (clean.Length == 0) return "preset";
+            if (IsReservedDeviceName(clean)) return "_" + clean;
+            return clean;
+        }
+
+        // Windows refuses CON.json, NUL.txt, COM1.json etc. even with an
+        // extension, so those names are prefixed instead of becoming an
+        // unopenable preset file.
+        private static bool IsReservedDeviceName(string name)
+        {
+            int dot = name.IndexOf('.');
+            string stem = (dot >= 0 ? name.Substring(0, dot) : name).TrimEnd();
+            if (stem.Length == 0) return false;
+
+            string upper = stem.ToUpperInvariant();
+            if (upper == "CON" || upper == "PRN" || upper == "AUX" || upper == "NUL")
+                return true;
+
+            if (upper.Length == 4 &&
+                (upper.StartsWith("COM", StringComparison.Ordinal) ||
+                 upper.StartsWith("LPT", StringComparison.Ordinal)))
+            {
+                char digit = upper[3];
+                if ((digit >= '1' && digit <= '9') ||
+                    digit == '\u00B9' || digit == '\u00B2' || digit == '\u00B3')
+                    return true;
+            }
+            return false;
         }
 
         public static string ValueText(object value)

@@ -29,7 +29,7 @@ namespace BRStrap
             bool restore = false;
             bool checkUpdate = false;
             bool scan = false;
-            bool inject = false;
+            bool applyMemory = false;
             string getNeedle = null;
             string applyPath = null;
             string listNeedle = null;
@@ -39,33 +39,59 @@ namespace BRStrap
             string shotDialogKind = null;
             string shotDialogPath = null;
             string shotPagePath = null;
+            string shotUpdatePath = null;
             int shotPageIndex = -1;
             bool shotBottom = false;
             int shotHeight = 0;
             long? fps = null;
+            string cliError = null;
 
-            for (int i = 0; i < args.Length; i++)
+            for (int i = 0; i < args.Length && cliError == null; i++)
             {
-                string arg = args[i];
-                switch ((arg ?? string.Empty).ToLowerInvariant())
+                string arg = args[i] ?? string.Empty;
+                switch (arg.ToLowerInvariant())
                 {
                     case "--selftest": selftest = true; break;
                     case "--restore": restore = true; break;
                     case "--checkupdate": checkUpdate = true; break;
                     case "--scan": scan = true; break;
-                    case "--inject": inject = true; break;
-                    case "--get": if (i + 1 < args.Length) getNeedle = args[++i]; break;
-                    case "--apply": if (i + 1 < args.Length) applyPath = args[++i]; break;
-                    case "--list": if (i + 1 < args.Length) listNeedle = args[++i]; break;
-                    case "--offsets": if (i + 1 < args.Length) offsetsPath = args[++i]; break;
-                    case "--shot": if (i + 1 < args.Length) shotPath = args[++i]; break;
-                    case "--shotflags": if (i + 1 < args.Length) shotFlagsPath = args[++i]; break;
+                    case "--apply-memory": applyMemory = true; break;
+                    case "--get":
+                        if (i + 1 >= args.Length) cliError = "--get: faltou o nome da flag";
+                        else getNeedle = args[++i];
+                        break;
+                    case "--apply":
+                        if (i + 1 >= args.Length) cliError = "--apply: faltou o caminho do arquivo";
+                        else applyPath = args[++i];
+                        break;
+                    case "--list":
+                        if (i + 1 >= args.Length) cliError = "--list: faltou o termo de busca";
+                        else listNeedle = args[++i];
+                        break;
+                    case "--offsets":
+                        if (i + 1 >= args.Length) cliError = "--offsets: faltou o caminho do catálogo";
+                        else offsetsPath = args[++i];
+                        break;
+                    case "--shot":
+                        if (i + 1 >= args.Length) cliError = "--shot: faltou o arquivo .png";
+                        else shotPath = args[++i];
+                        break;
+                    case "--shotflags":
+                        if (i + 1 >= args.Length) cliError = "--shotflags: faltou o arquivo .png";
+                        else shotFlagsPath = args[++i];
+                        break;
                     case "--shotdialog":
-                        if (i + 2 < args.Length)
+                        if (i + 2 >= args.Length)
+                            cliError = "--shotdialog: use --shotdialog <add|import|preset|color|memory> <arquivo.png>";
+                        else
                         {
                             shotDialogKind = args[++i];
                             shotDialogPath = args[++i];
                         }
+                        break;
+                    case "--shotupdate":
+                        if (i + 1 >= args.Length) cliError = "--shotupdate: faltou o arquivo .png";
+                        else shotUpdatePath = args[++i];
                         break;
                     case "--shotpage":
                         if (i + 2 < args.Length)
@@ -73,7 +99,8 @@ namespace BRStrap
                             int pageIndex;
                             string pageText = args[++i];
                             if (!int.TryParse(pageText, NumberStyles.Integer,
-                                    CultureInfo.InvariantCulture, out pageIndex) || pageIndex < 0)
+                                    CultureInfo.InvariantCulture, out pageIndex) ||
+                                pageIndex < 0 || pageIndex > 8)
                             {
                                 Report("--shotpage: índice inválido: " + pageText);
                                 return 2;
@@ -89,25 +116,50 @@ namespace BRStrap
                         break;
                     case "--shotbottom": shotBottom = true; break;
                     case "--shotheight":
-                        if (i + 1 < args.Length) int.TryParse(args[++i], out shotHeight);
+                        {
+                            int height;
+                            if (i + 1 >= args.Length ||
+                                !int.TryParse(args[i + 1], NumberStyles.Integer,
+                                    CultureInfo.InvariantCulture, out height) || height <= 0)
+                            {
+                                cliError = "--shotheight: informe uma altura válida (ex.: 1200)";
+                                break;
+                            }
+                            shotHeight = height;
+                            i++;
+                        }
                         break;
                     case "--fps":
-                        long parsed;
-                        if (i + 1 < args.Length && long.TryParse(args[i + 1], NumberStyles.Integer,
-                                CultureInfo.InvariantCulture, out parsed))
                         {
+                            long parsed;
+                            if (i + 1 >= args.Length ||
+                                !long.TryParse(args[i + 1], NumberStyles.Integer,
+                                    CultureInfo.InvariantCulture, out parsed))
+                            {
+                                cliError = "--fps: informe um número inteiro (ex.: 240)";
+                                break;
+                            }
                             fps = parsed;
                             i++;
                         }
                         break;
+                    default:
+                        cliError = "opção desconhecida: " + arg;
+                        break;
                 }
+            }
+
+            if (cliError != null)
+            {
+                Report(cliError);
+                return 2;
             }
 
             if (selftest) return RunSelftest(offsetsPath);
             if (restore) return RunRestore();
             if (checkUpdate) return RunUpdateCheck();
             if (scan) return RunScan(offsetsPath);
-            if (inject) return RunInject(offsetsPath);
+            if (applyMemory) return RunApplyMemory(offsetsPath);
             if (getNeedle != null) return RunGet(getNeedle, offsetsPath);
             if (applyPath != null) return RunApply(applyPath);
             if (listNeedle != null) return RunList(Load(offsetsPath), listNeedle);
@@ -117,6 +169,7 @@ namespace BRStrap
             if (shotPageIndex >= 0 && shotPagePath != null)
                 return RunShot(Load(offsetsPath), shotPagePath, shotPageIndex, shotBottom, shotHeight);
             if (shotDialogKind != null) return RunDialogShot(Load(offsetsPath), shotDialogKind, shotDialogPath);
+            if (shotUpdatePath != null) return RunUpdateShot(Load(offsetsPath), shotUpdatePath);
 
             return RunUi(offsetsPath);
         }
@@ -133,6 +186,7 @@ namespace BRStrap
                 }
 
                 Catalog catalog = Load(offsetsPath);
+                RefreshBuildOffsets(catalog);
                 Application app = new Application();
                 app.ShutdownMode = ShutdownMode.OnMainWindowClose;
 
@@ -189,6 +243,34 @@ namespace BRStrap
             {
                 Report("catálogo: " + ex.Message);
                 return Catalog.Empty();
+            }
+        }
+
+        // The embedded offsets.json is a snapshot of one build. On startup the
+        // installed client is read once per build (the cache is versioned) and
+        // every flag name it exposes joins the catalog for this session, so the
+        // list keeps growing with Roblox instead of ageing with the snapshot.
+        private static void RefreshBuildOffsets(Catalog catalog)
+        {
+            try
+            {
+                ClientInstall install = RobloxClient.Newest();
+                if (install == null) return;
+
+                string version = System.IO.Path.GetFileName(install.Folder);
+                RvaCache cache = RvaCache.Load(version);
+                if (!cache.Full)
+                {
+                    MemoryApplyEngine engine = new MemoryApplyEngine(install.Exe, version);
+                    engine.ScanAll(cache, null);
+                    cache.Save();
+                }
+
+                catalog.MergeBuildScan(cache.Rvas, version);
+            }
+            catch (Exception ex)
+            {
+                Report("catálogo do build: " + ex.Message);
             }
         }
 
@@ -388,25 +470,27 @@ namespace BRStrap
 
             Report("fonte: " + report.Source);
             Report("build: " + report.Version);
-            Report("resolvidas: " + report.Found + "/" + report.Wanted +
-                   " (cache " + report.Cached + ")");
+            Report("nomes no cache: " + report.Recorded + " (+" + report.Added + " agora)");
+            if (report.Wanted > 0)
+                Report("resolvidas: " + report.Found + "/" + report.Wanted +
+                       " (cache " + report.Cached + ")");
 
             for (int i = 0; i < report.MissingNames.Count; i++)
                 Report("ausente: " + report.MissingNames[i]);
             if (report.Missing > report.MissingNames.Count)
                 Report("ausentes: +" + (report.Missing - report.MissingNames.Count));
 
-            return report.Found > 0 ? 0 : 1;
+            return report.Ok ? 0 : 1;
         }
 
-        private static int RunInject(string offsetsPath)
+        private static int RunApplyMemory(string offsetsPath)
         {
             Catalog catalog = Load(offsetsPath);
             AppState state = new AppState(catalog, Settings.Load());
             int loaded = state.LoadSaved();
             Report("flags salvas: " + loaded);
 
-            MemoryReport report = MemoryEngine.Apply(state.InjectionEntries(), true);
+            MemoryReport report = MemoryEngine.Apply(state.MemoryApplyEntries(), true);
             Report("clientes: " + report.Clients);
             Report("aplicadas: " + report.Applied + "/" + report.Total);
             for (int i = 0; i < report.Changes.Count; i++)
@@ -442,7 +526,7 @@ namespace BRStrap
             window.Dispatcher.Invoke(new Action(delegate { }), DispatcherPriority.ApplicationIdle);
 
             // Give the 500 ms watcher one or two ticks so the shot shows the
-            // memory counters instead of the pre-injection placeholder.
+            // memory counters instead of the pre-apply placeholder.
             Pump(window.Dispatcher, TimeSpan.FromMilliseconds(1200));
 
             if (bottom)
@@ -516,6 +600,45 @@ namespace BRStrap
             Dispatcher.PushFrame(frame);
         }
 
+        private static int RunUpdateShot(Catalog catalog, string path)
+        {
+            Application app = new Application();
+            app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+
+            MainWindow window = new MainWindow(catalog, true);
+            window.ShowPage(0);
+            window.ShowUpdateNoticePreview("3.1.0");
+            window.WindowStartupLocation = WindowStartupLocation.Manual;
+            window.Left = -20000;
+            window.Top = 0;
+            window.ShowInTaskbar = false;
+            window.Show();
+            window.UpdateLayout();
+            window.Dispatcher.Invoke(new Action(delegate { }), DispatcherPriority.ApplicationIdle);
+            Pump(window.Dispatcher, TimeSpan.FromMilliseconds(350));
+
+            int width = (int)Math.Ceiling(window.ActualWidth);
+            int height = (int)Math.Ceiling(window.ActualHeight);
+            if (width <= 0 || height <= 0)
+            {
+                width = (int)window.Width;
+                height = (int)window.Height;
+            }
+
+            RenderTargetBitmap bitmap = new RenderTargetBitmap(Math.Max(width, 1), Math.Max(height, 1),
+                96, 96, PixelFormats.Pbgra32);
+            bitmap.Render(window);
+
+            PngBitmapEncoder encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(bitmap));
+            using (FileStream stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.Read))
+                encoder.Save(stream);
+
+            window.Close();
+            app.Shutdown();
+            return 0;
+        }
+
         private static int RunDialogShot(Catalog catalog, string kind, string path)
         {
             Application app = new Application();
@@ -584,7 +707,7 @@ namespace BRStrap
             };
 
             Catalog catalog = Load(offsetsPath);
-            check(catalog.Flags.Count == 15305, "catálogo com " + catalog.Flags.Count + " flags");
+            check(catalog.Flags.Count > 15000, "catalogo com " + catalog.Flags.Count + " flags");
             check(catalog.Source.Length > 0, "fonte " + catalog.Source);
 
             bool sorted = true;
@@ -610,34 +733,75 @@ namespace BRStrap
 
             FlagInfo fps = catalog.Find("TaskSchedulerTargetFps");
             check(fps != null, "TaskSchedulerTargetFps no catálogo");
-            check(fps != null && fps.OffsetHex == "0x81715B0",
-                "offset " + (fps == null ? "?" : fps.OffsetHex));
+            check(fps != null && fps.Offset > 0, "offset " + (fps == null ? "?" : fps.OffsetHex));
 
             FlagInfo probe = fps ?? new FlagInfo { Name = "probe", Offset = 1, Type = FlagType.Number };
             check(probe.Value("240") is long && (long)probe.Value("240") == 240, "valor 240 -> int");
             check(probe.Value("texto") is string, "valor texto -> string");
             check(probe.Value("") is long, "valor vazio -> default do tipo");
 
-            check(ExecutorWatch.NormalizeName("Xeno.exe") == "Xeno",
-                "monitor: normaliza .exe");
-            check(ExecutorWatch.NormalizeName("C:\\Tools\\xeno_injector.exe") == "xeno_injector",
-                "monitor: normaliza caminho");
-            check(ExecutorWatch.NormalizeName("  ") == string.Empty,
-                "monitor: nome vazio");
-            check(ExecutorWatch.BuildNameSet(string.Empty).Contains("Fluxus"),
-                "monitor: lista conhecida");
-            check(ExecutorWatch.BuildNameSet("Xeno, C:\\Tools\\krnl.exe; Solara").Contains("Krnl"),
-                "monitor: extras normalizados");
-            check(ExecutorWatch.SplitNames(" a, b; a ").Length == 2,
-                "monitor: extras sem duplicata");
-            check(ExecutorWatch.LooksLikeExternal("ExternalESP"),
-                "monitor: external por nome");
-            check(ExecutorWatch.LooksLikeExternal("RobloxESP"),
-                "monitor: esp por nome");
-            check(ExecutorWatch.LooksLikeExternal("xeno_injector"),
-                "monitor: injector por nome");
-            check(!ExecutorWatch.LooksLikeExternal("RobloxPlayerBeta"),
-                "monitor: Roblox nao e external");
+            Catalog mergedCatalog = Catalog.Empty();
+            Dictionary<string, long> scannedRvas = new Dictionary<string, long>(StringComparer.Ordinal);
+            scannedRvas["TaskSchedulerTargetFps"] = 0x81715B0;
+            scannedRvas["BRStrapScanProbe"] = 0x1234;
+            int mergedFirst = mergedCatalog.MergeBuildScan(scannedRvas, "test-build");
+            int mergedAgain = mergedCatalog.MergeBuildScan(scannedRvas, "test-build");
+            check(mergedFirst == 2 && mergedAgain == 0 && mergedCatalog.Flags.Count == 2,
+                "offsets: merge do build não duplica");
+            FlagInfo mergedProbe = mergedCatalog.Find("BRStrapScanProbe");
+            check(mergedProbe != null && mergedProbe.Offset == 0x1234 &&
+                  mergedCatalog.BuildScanCount == 2,
+                "offsets: merge do build guarda RVA e contagem");
+            scannedRvas["TaskSchedulerTargetFps"] = 0x2222;
+            mergedCatalog.MergeBuildScan(scannedRvas, "test-build");
+            check(mergedCatalog.Find("TaskSchedulerTargetFps").Offset == 0x2222 &&
+                  mergedCatalog.BuildScanUpdated >= 1,
+                "offsets: merge atualiza RVA existente");
+
+            AppState mergeState = new AppState(Catalog.Empty(), new Settings(), false);
+            RvaCache oldCache = new RvaCache();
+            oldCache.Version = "version-oldbuild";
+            oldCache.Rvas["BRStrapStaleProbe"] = 0x777;
+            int staleAdded = mergeState.MergeBuildOffsets(oldCache, "version-newbuild");
+            check(staleAdded == 0 && mergeState.Catalog.Flags.Count == 0 &&
+                  mergeState.Catalog.BuildScanVersion.Length == 0,
+                "offsets: merge ignora cache de outro build");
+            RvaCache activeCache = new RvaCache();
+            activeCache.Version = "version-newbuild";
+            activeCache.Rvas["BRStrapActiveProbe"] = 0x888;
+            int activeAdded = mergeState.MergeBuildOffsets(activeCache, "newbuild");
+            check(activeAdded == 1 && mergeState.Catalog.Find("BRStrapActiveProbe") != null &&
+                  mergeState.Catalog.BuildScanVersion == "version-newbuild",
+                "offsets: merge aceita cache do build ativo");
+
+            RvaCache parsedEmpty = RvaCache.Parse(
+                "{\"version\":\"version-test\",\"full\":true,\"flags\":{}}");
+            check(parsedEmpty.Version == "version-test" && !parsedEmpty.Full &&
+                  parsedEmpty.Rvas.Count == 0,
+                "offsets: cache vazio não fica marcado como completo");
+            RvaCache parsedFull = RvaCache.Parse(
+                "{\"version\":\"version-test\",\"full\":true,\"flags\":{\"DebugProbe\":\"1A2B\"}}");
+            check(parsedFull.Full && parsedFull.Rvas.Count == 1 &&
+                  parsedFull.Rvas["DebugProbe"] == 0x1A2B,
+                "offsets: cache completo lê RVA em hexadecimal");
+            RvaCache copyA = RvaCache.LoadAny();
+            RvaCache copyB = RvaCache.LoadAny();
+            copyA.Rvas["BRStrapCloneProbe"] = 0x99;
+            copyA.Full = !copyA.Full;
+            check(!copyB.Rvas.ContainsKey("BRStrapCloneProbe") &&
+                  copyB.Full != copyA.Full,
+                "offsets: carga do cache devolve cópia independente");
+            RvaCache blankScan = new RvaCache();
+            MemoryApplyEngine.ResolveSections(new Dictionary<string, long>(StringComparer.Ordinal),
+                null, new byte[64], new byte[64], 0L, 0u, 0u, blankScan, true);
+            check(!blankScan.Full && blankScan.Rvas.Count == 0,
+                "offsets: varredura sem nomes não marca cache completo");
+            check(MemoryApplyEngine.PlausibleFlagName("DebugFRMQualityLevelOverride") &&
+                  !MemoryApplyEngine.PlausibleFlagName("mi_option_reserve_huge_os_pages") &&
+                  !MemoryApplyEngine.PlausibleFlagName("VCS") &&
+                  !MemoryApplyEngine.PlausibleFlagName("com espaço"),
+                "offsets: filtro de nome aceita só flag");
+
 
             FlagInfo toggle = new FlagInfo { Name = "toggle", Offset = 1, Type = FlagType.Toggle };
             check(toggle.Value("TRUE") is bool && (bool)toggle.Value("TRUE"), "valor TRUE -> bool");
@@ -689,6 +853,13 @@ namespace BRStrap
             check(changes.Count == 1 && changes[0].Name == "Owned" &&
                   changes[0].Before == "2" && changes[0].After == "9",
                 "diff: só valor alterado");
+
+            List<FlagChange> caseChanges = new List<FlagChange>();
+            ClientSettings.CollectChanges(caseExisting, casePayload, caseChanges,
+                new HashSet<string>(StringComparer.Ordinal));
+            check(caseChanges.Count == 1 && caseChanges[0].Name == "DFIntRakNetBandwidth" &&
+                  caseChanges[0].Before == "1" && caseChanges[0].After == "2",
+                "diff: chave existente difere só por caixa");
 
             HashSet<string> presetNames = new HashSet<string>(StringComparer.Ordinal);
             presetNames.Add("DFIntTaskSchedulerTargetFps");
@@ -744,7 +915,7 @@ namespace BRStrap
                   !capPayload.Has("FIntTargetRefreshRate"),
                 "cap > 240: flags de uncap forçadas no payload");
 
-            IList<FlagEntry> capEntries = capState.InjectionEntries();
+            IList<FlagEntry> capEntries = capState.MemoryApplyEntries();
             int targetEntries = 0;
             for (int i = 0; i < capEntries.Count; i++)
             {
@@ -836,6 +1007,21 @@ namespace BRStrap
                 "global settings: lê, troca e adiciona tokens de qualidade");
 
 
+            string gbsSelfClosed = "<roblox><Properties>\n\t\t<int name=\"FramerateCap\" /></Properties></roblox>";
+            bool gbsSelfRead = !GlobalSettings.TryReadCapText(gbsSelfClosed, out gbsCap);
+            string gbsSelfSet = GlobalSettings.SetCapText(gbsSelfClosed, 999999);
+            bool gbsSelfSetOk = GlobalSettings.TryReadCapText(gbsSelfSet, out gbsCap) &&
+                                gbsCap == 999999 &&
+                                gbsSelfSet.IndexOf("/>", StringComparison.Ordinal) < 0 &&
+                                gbsSelfSet.IndexOf("FramerateCap", StringComparison.Ordinal) >= 0 &&
+                                gbsSelfSet.IndexOf("FramerateCap", StringComparison.Ordinal) ==
+                                    gbsSelfSet.LastIndexOf("FramerateCap", StringComparison.Ordinal);
+            string gbsSelfRemoved = GlobalSettings.RemoveCapText(gbsSelfClosed);
+            bool gbsSelfRemoveOk = gbsSelfRemoved.IndexOf("FramerateCap",
+                                       StringComparison.Ordinal) < 0;
+            check(gbsSelfRead && gbsSelfSetOk && gbsSelfRemoveOk,
+                "global settings: tag self-closing lida, trocada e removida");
+
             // "Otimizacao completa": fixed performance set, manual flag wins,
             // and turning it off strips the managed keys from the file.
             Settings optSettings = new Settings();
@@ -874,7 +1060,7 @@ namespace BRStrap
                   !optEquivalent.Has("FIntTextureQualityOverride"),
                 "otimização: remove equivalente com outro prefixo");
 
-            IList<FlagEntry> optEntries = optState.InjectionEntries();
+            IList<FlagEntry> optEntries = optState.MemoryApplyEntries();
             int optTargets = 0;
             string optTargetValue = null;
             for (int i = 0; i < optEntries.Count; i++)
@@ -941,6 +1127,17 @@ namespace BRStrap
                 Library.ParseImport("{\"flags\":[{\"name\":\"A\",\"value\":2}]}", out errors);
             check(fromSet.Count == 1 && fromSet[0].Key == "A", "importa conjunto {flags:[...]}");
 
+            List<FlagSeed> nestedFlags = Library.ParseFlags(
+                "{\"flags\":{\"A\":1,\"B\":true}}", out errors);
+            check(nestedFlags.Count == 2 && errors.Count == 0 &&
+                  nestedFlags[0].Name == "A" && nestedFlags[0].Type == FlagType.Number &&
+                  nestedFlags[1].Name == "B" && nestedFlags[1].Type == FlagType.Toggle,
+                "importa mapa de flags dentro de flags");
+            List<FlagSeed> invalidContainer = Library.ParseFlags(
+                "{\"flags\":123}", out errors);
+            check(invalidContainer.Count == 0 && errors.Count == 1,
+                "importa rejeita campo flags inválido");
+
             List<KeyValuePair<string, string>> broken =
                 Library.ParseImport("sem valor\nD=2", out errors);
             check(broken.Count == 1 && errors.Count == 1, "importa e reporta linha torta");
@@ -965,6 +1162,12 @@ namespace BRStrap
             check(arrayOnly.Count == 2, "importa array puro de flags");
 
             check(Library.SafeName("meu/preset:*") == "meu_preset__", "nome de preset saneado");
+            check(Library.SafeName("CON") == "_CON" &&
+                  Library.SafeName("nul.txt") == "_nul.txt" &&
+                  Library.SafeName("COM1") == "_COM1" &&
+                  Library.SafeName("lpt9.foo") == "_lpt9.foo" &&
+                  Library.SafeName("console") == "console",
+                "nome de preset: reservados do Windows saneados");
             check(Library.SafeName(null) == "preset", "nome de preset nulo não quebra");
 
             string tempDir = Path.Combine(Path.GetTempPath(),
@@ -990,7 +1193,7 @@ namespace BRStrap
                 string emptyOffsets = Path.Combine(tempDir, "offsets.json");
                 File.WriteAllText(emptyOffsets, "{}");
                 Catalog fallback = Catalog.Load(emptyOffsets);
-                check(fallback.Flags.Count == 15305 && fallback.LoadWarning.Length > 0,
+                check(fallback.Flags.Count > 15000 && fallback.LoadWarning.Length > 0,
                     "offsets externo vazio cai no embutido");
 
                 string memoryPath = Path.Combine(tempDir, "memory-flags.json");
@@ -1075,8 +1278,41 @@ namespace BRStrap
             check(targets.Count > 0, "alvos: " + targets.Count + " ClientAppSettings");
             check(RobloxClient.Installs().Count > 0, "instalação do Roblox encontrada");
             check(RobloxClient.Newest() != null, "versão mais nova resolvida");
+
+            ClientInstall newestInstall = RobloxClient.Newest();
+            if (newestInstall != null)
+            {
+                string scanVersion = System.IO.Path.GetFileName(newestInstall.Folder);
+                RvaCache scanCache = new RvaCache();
+                scanCache.Version = scanVersion;
+                MemoryApplyEngine scanEngine = new MemoryApplyEngine(newestInstall.Exe, scanVersion);
+                scanEngine.ScanAll(scanCache, null);
+
+                int shared = 0;
+                for (int i = 0; i < catalog.Flags.Count; i++)
+                    if (scanCache.Rvas.ContainsKey(catalog.Flags[i].Name)) shared++;
+
+                check(scanCache.Rvas.Count > 1000,
+                    "offsets: leitura completa do build (" + scanCache.Rvas.Count + " nomes)");
+                check(shared > 1000,
+                    "offsets: " + shared + " nomes do catálogo batem com o build");
+                check(scanCache.Full, "offsets: leitura completa marca o cache");
+            }
             check(VersionCatalog.CompareVersions("0.749.0.1", "0.748.0.9") > 0,
                 "versões: comparação numérica");
+            check(VersionCatalog.CompareVersions("1.2.3", "1.2.3.0") == 0 &&
+                  VersionCatalog.CompareVersions("0.749", "0.749.0.0") == 0 &&
+                  VersionCatalog.CompareVersions("v1.2.3", "1.2.3") == 0 &&
+                  VersionCatalog.CompareVersions("1.2.3.1", "1.2.3") > 0 &&
+                  VersionCatalog.CompareVersions("1.2.3", "1.2.3.1") < 0,
+                "versões: zeros à direita e prefixo v normalizados");
+            check(VersionCatalog.CompareVersions("1.02.beta", "1.2.beta") == 0 &&
+                  VersionCatalog.CompareVersions("1.02.alpha", "1.2.beta") < 0,
+                "versões: fallback textual não quebra zeros à esquerda");
+            check(RobloxClient.SameVersion("version-AbC123", "abc123") &&
+                  !RobloxClient.SameVersion("version-AbC123", "version-other") &&
+                  !RobloxClient.SameVersion("", "version-AbC123"),
+                "versões: SameVersion ignora prefixo e caixa");
             check(RobloxClient.NormalizeVersion("abc") == "version-abc",
                 "versões: prefixo normalizado");
             check(RobloxClient.BareVersion("version-abc") == "abc",
@@ -1133,9 +1369,9 @@ namespace BRStrap
             string capAnswer = assistant.AnswerLocal("o framecap não mudou");
             check(capAnswer.IndexOf("Framecap no BRstrap", StringComparison.Ordinal) >= 0,
                 "ia: fluxo de framecap");
-            string injectAnswer = assistant.AnswerLocal("minhas flags não aplicam");
-            check(injectAnswer.IndexOf("Por que as flags", StringComparison.Ordinal) >= 0,
-                "ia: fluxo de injeção");
+            string applyIssueAnswer = assistant.AnswerLocal("minhas flags nao aplicam");
+            check(applyIssueAnswer.IndexOf("Por que as flags", StringComparison.Ordinal) >= 0,
+                "ia: fluxo de aplicacao");
             string searchAnswer = assistant.AnswerLocal("quais flags de sombra existem?");
             check(searchAnswer.IndexOf("Encontrei", StringComparison.Ordinal) >= 0 &&
                   searchAnswer.IndexOf("Shadow", StringComparison.OrdinalIgnoreCase) >= 0,
@@ -1162,6 +1398,62 @@ namespace BRStrap
                   upscaleAnswer.IndexOf("Upscale", StringComparison.Ordinal) >= 0 &&
                   upscaleAnswer.IndexOf("allowlist", StringComparison.Ordinal) >= 0,
                 "ia: informa que o Modo Desempenho está indisponível e não há flag de upscale");
+            string soundAnswer = assistant.AnswerLocal("quais flags de som existem?");
+            check(soundAnswer.IndexOf("para \"Sound\"", StringComparison.Ordinal) >= 0 &&
+                  soundAnswer.IndexOf("Shadow", StringComparison.Ordinal) < 0,
+                "ia: busca de som não colide com sombra");
+            string lightAnswer = assistant.AnswerLocal("quais flags de luz existem?");
+            check(lightAnswer.IndexOf("para \"Light\"", StringComparison.Ordinal) >= 0 &&
+                  lightAnswer.IndexOf("Highlight", StringComparison.OrdinalIgnoreCase) < 0 &&
+                  lightAnswer.IndexOf("Flight", StringComparison.OrdinalIgnoreCase) < 0,
+                "ia: busca de luz ignora Highlight/Flight");
+            string englishAnswer = assistant.AnswerLocal("quality flags");
+            check(englishAnswer.IndexOf("para \"Quality\"", StringComparison.Ordinal) >= 0,
+                "ia: busca aceita tópico em inglês");
+            string typoAnswer = assistant.AnswerLocal("o que faz DebugFRMQualityLevelOveride?");
+            check(typoAnswer.IndexOf("Pela grafia", StringComparison.Ordinal) >= 0 &&
+                  typoAnswer.IndexOf("DebugFRMQualityLevelOverride", StringComparison.Ordinal) >= 0,
+                "ia: sugere flag parecida quando há erro de grafia");
+            string prefixedTypo = assistant.AnswerLocal("o que faz FFlagDebugFRMQualityLevelOveride?");
+            check(prefixedTypo.IndexOf("não está no offsets.json", StringComparison.Ordinal) >= 0 &&
+                  prefixedTypo.IndexOf("Talvez seja", StringComparison.Ordinal) >= 0 &&
+                  prefixedTypo.IndexOf("DebugFRMQualityLevelOverride", StringComparison.Ordinal) >= 0,
+                "ia: flag com prefixo errado também sugere a correta");
+            assistant.AnswerLocal("o que faz DFIntDebugFRMQualityLevelOverride?");
+            string typeFollow = assistant.AnswerLocal("e o tipo dela?");
+            check(typeFollow.IndexOf("Tipo: int", StringComparison.Ordinal) >= 0 &&
+                  typeFollow.IndexOf("Significa:", StringComparison.Ordinal) >= 0,
+                "ia: follow-up de tipo usa a última flag");
+            string valueFollow = assistant.AnswerLocal("qual valor usar?");
+            check(valueFollow.IndexOf("Flag: DFIntDebugFRMQualityLevelOverride", StringComparison.Ordinal) >= 0 &&
+                  valueFollow.IndexOf("Valor sugerido:", StringComparison.Ordinal) >= 0,
+                "ia: follow-up de valor usa a dica da flag");
+            assistant.ResetContext();
+            string afterReset = assistant.AnswerLocal("e o tipo dela?");
+            check(afterReset.IndexOf("Flag:", StringComparison.Ordinal) < 0,
+                "ia: reset limpa o contexto de follow-up");
+            string installHelp = assistant.AnswerLocal("como instalar o brstrap?");
+            check(installHelp.IndexOf("Instalar e atualizar o BRstrap", StringComparison.Ordinal) >= 0 &&
+                  installHelp.IndexOf("Programs", StringComparison.Ordinal) >= 0,
+                "ia: explica o instalador");
+            string autoAnswer = assistant.AnswerLocal("me explica o auto-reapply");
+            check(autoAnswer.IndexOf("Auto-reapply e aplicar ao abrir", StringComparison.Ordinal) >= 0 &&
+                  autoAnswer.IndexOf("AUTO-REAPPLY", StringComparison.Ordinal) >= 0,
+                "ia: explica auto-reapply e aplicar ao abrir");
+            string openAnswer = assistant.AnswerLocal("como abrir o roblox pelo brstrap?");
+            check(openAnswer.IndexOf("Abrir o Roblox pelo BRstrap", StringComparison.Ordinal) >= 0 &&
+                  openAnswer.IndexOf("Abrir Roblox", StringComparison.Ordinal) >= 0,
+                "ia: explica como abrir o Roblox pelo BRstrap");
+            string uninstallAnswer = assistant.AnswerLocal("como desinstalar o brstrap?");
+            check(uninstallAnswer.IndexOf("Desinstalar o BRstrap", StringComparison.Ordinal) >= 0 &&
+                  uninstallAnswer.IndexOf("Programs", StringComparison.Ordinal) >= 0,
+                "ia: explica como desinstalar");
+            string myFlags = assistant.AnswerLocal("minhas flags");
+            check(myFlags.IndexOf("Suas flags agora", StringComparison.Ordinal) >= 0 &&
+                  myFlags.IndexOf("ativa(s) de", StringComparison.Ordinal) >= 0,
+                "ia: mostra o estado das flags salvas");
+            check(diagAnswer.IndexOf("Checagens:", StringComparison.Ordinal) >= 0,
+                "ia: diagnóstico resume checagens por tom");
             // Regression: applying a colour after every page template has been
             // sealed used to freeze shared brushes and crash with
             // InvalidOperationException. Build the real window, visit every

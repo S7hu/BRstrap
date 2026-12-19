@@ -50,6 +50,15 @@ namespace BRStrap.Core
             return value;
         }
 
+        // "version-abc" and "abc" are the same build; empty never matches.
+        public static bool SameVersion(string a, string b)
+        {
+            string left = BareVersion(a ?? string.Empty);
+            string right = BareVersion(b ?? string.Empty);
+            return left.Length > 0 &&
+                   string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
+        }
+
         public static bool IsValidVersion(string value)
         {
             string guid = NormalizeVersion(value);

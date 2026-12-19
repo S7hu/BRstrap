@@ -105,7 +105,7 @@ namespace BRStrap.Setup
             Version payloadVersion = InstallerCore.PayloadVersion;
 
             check(payload != null && payload.Length > 1000000, "payload do BRstrap embutido");
-            check(payloadVersion != null && payloadVersion.Major >= 2, "versão do payload é 2.0");
+            check(payloadVersion != null && payloadVersion.Major >= 3, "versão do payload é 3.0");
             check(InstallerCore.TargetExe.EndsWith("BRStrap.exe",
                 StringComparison.OrdinalIgnoreCase), "destino do executável");
             check(InstallerCore.TargetDir.IndexOf("Programs",
@@ -114,7 +114,7 @@ namespace BRStrap.Setup
                 StringComparison.OrdinalIgnoreCase), "atalho do Menu Iniciar");
             check(InstallerCore.DesktopLink.EndsWith("BRstrap.lnk",
                 StringComparison.OrdinalIgnoreCase), "atalho da Área de Trabalho");
-            check(Assembly.GetExecutingAssembly().GetName().Version.Major >= 2,
+            check(Assembly.GetExecutingAssembly().GetName().Version.Major >= 3,
                 "versão do instalador");
             check(Palette.Accent != null && Palette.Text != null, "tema carregado");
 
@@ -559,6 +559,16 @@ namespace BRStrap.Setup
 
     internal sealed class SetupWindow : Window
     {
+        private const string IconDownload = "M12 3 V14 M7 9 L12 14 L17 9 M4 18 H20";
+        private const string IconFolder = "M3 6 H9 L11 9 H21 V19 H3 Z";
+        private const string IconShield = "M12 3 L20 6 V12 C20 17 16.5 20 12 21 C7.5 20 4 17 4 12 V6 Z";
+        private const string IconSliders = "M4 6 H13 M17 6 H20 M4 12 H8 M12 12 H20 M4 18 H15 M19 18 H20 " +
+                                           "M15 4 V8 M10 10 V14 M17 16 V20";
+        private const string IconMenu = "M4 4 H11 V11 H4 Z M13 4 H20 V11 H13 Z M4 13 H11 V20 H4 Z " +
+                                        "M13 13 H20 V20 H13 Z";
+        private const string IconDesktop = "M3 5 H21 V16 H3 Z M10 19 H14 M12 16 V19";
+        private const string IconPlay = "M8 5 L19 12 L8 19 Z";
+
         private readonly string _version;
         private readonly ToggleSwitch _startMenu;
         private readonly ToggleSwitch _desktop;
@@ -569,9 +579,11 @@ namespace BRStrap.Setup
         private TextBlock _pathLine;
         private Button _openFolder;
         private Button _install;
+        private TextBlock _installText;
         private Button _launch;
         private Button _uninstall;
         private TextBlock _status;
+        private Border _statusDot;
         private ProgressBar _progress;
 
         private bool _busy;
@@ -587,8 +599,10 @@ namespace BRStrap.Setup
             _launchAfter = new ToggleSwitch(true);
 
             Title = "BRstrap " + _version + " - Instalação";
-            Width = 760;
-            Height = 540;
+            Width = 780;
+            Height = 620;
+            MinWidth = 640;
+            MinHeight = 480;
             WindowStyle = WindowStyle.None;
             ResizeMode = ResizeMode.NoResize;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -634,21 +648,22 @@ namespace BRStrap.Setup
             root.Children.Add(titleBar);
 
             StackPanel body = new StackPanel();
-            body.Margin = new Thickness(24, 18, 24, 16);
-            body.Children.Add(BuildHeading());
+            body.Margin = new Thickness(22, 16, 22, 16);
+
+            body.Children.Add(Palette.Hero("Instalar o BRstrap",
+                "versão " + _version + " · atualiza por cima sem perder dados",
+                IconDownload, Palette.Pill("v" + _version, Palette.Accent, true), 0));
             body.Children.Add(BuildStatusCard());
             body.Children.Add(BuildOptionsCard());
+            body.Children.Add(BuildNote());
 
-            TextBlock note = Palette.Label(
-                "Não precisa de administrador. Atualizações mantêm suas configurações, " +
-                "backups e logs em %LOCALAPPDATA%\\BRStrap.",
-                10, Palette.Muted, FontWeights.Normal);
-            note.TextWrapping = TextWrapping.Wrap;
-            note.Margin = new Thickness(2, 2, 0, 0);
-            body.Children.Add(note);
-
-            Grid.SetRow(body, 1);
-            root.Children.Add(body);
+            ScrollViewer scroller = new ScrollViewer();
+            scroller.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+            scroller.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
+            scroller.Focusable = false;
+            scroller.Content = body;
+            Grid.SetRow(scroller, 1);
+            root.Children.Add(scroller);
 
             UIElement footer = BuildFooter();
             Grid.SetRow(footer, 2);
@@ -762,42 +777,17 @@ namespace BRStrap.Setup
             return template;
         }
 
-        private UIElement BuildHeading()
-        {
-            StackPanel stack = new StackPanel();
-            stack.Margin = new Thickness(0, 0, 0, 14);
-
-            TextBlock kicker = Palette.Label("INSTALAÇÃO", 9.5, Palette.Accent,
-                FontWeights.SemiBold);
-            stack.Children.Add(kicker);
-
-            TextBlock title = Palette.Label("Instalar o BRstrap " + _version, 26,
-                Palette.Text, FontWeights.Bold);
-            title.FontFamily = Palette.Display;
-            title.Margin = new Thickness(0, 2, 0, 0);
-            stack.Children.Add(title);
-
-            TextBlock sub = Palette.Label(
-                "Escolha as opções e clique em instalar. Não precisa de administrador.",
-                11.5, Palette.Muted, FontWeights.Normal);
-            sub.Margin = new Thickness(0, 2, 0, 0);
-            stack.Children.Add(sub);
-
-            return stack;
-        }
-
         private UIElement BuildStatusCard()
         {
             Grid grid = new Grid();
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.05, GridUnitType.Star) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(18) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
             StackPanel left = new StackPanel();
-            left.Children.Add(Palette.Label("VERSÃO INSTALADA", 9, Palette.Accent,
-                FontWeights.SemiBold));
+            left.Children.Add(Eyebrow("VERSÃO INSTALADA"));
 
-            _installedValue = Palette.Label("não instalado", 22, Palette.Text,
+            _installedValue = Palette.Label("não instalado", 24, Palette.Text,
                 FontWeights.Bold);
             _installedValue.FontFamily = Palette.Display;
             _installedValue.Margin = new Thickness(0, 3, 0, 0);
@@ -806,13 +796,19 @@ namespace BRStrap.Setup
             _installedSub = Palette.Label("versão " + _version + " pronta para instalar",
                 10.5, Palette.Muted, FontWeights.Normal);
             _installedSub.TextWrapping = TextWrapping.Wrap;
-            _installedSub.Margin = new Thickness(0, 1, 0, 0);
+            _installedSub.Margin = new Thickness(0, 2, 0, 0);
             left.Children.Add(_installedSub);
             grid.Children.Add(left);
 
+            Border divider = new Border();
+            divider.Width = 1;
+            divider.Background = Palette.Line;
+            divider.Margin = new Thickness(18, 2, 18, 2);
+            Grid.SetColumn(divider, 1);
+            grid.Children.Add(divider);
+
             StackPanel right = new StackPanel();
-            right.Children.Add(Palette.Label("DESTINO", 9, Palette.Accent,
-                FontWeights.SemiBold));
+            right.Children.Add(Eyebrow("DESTINO"));
 
             _pathLine = Palette.MonoLabel(InstallerCore.TargetExe, 10, Palette.Text);
             _pathLine.TextWrapping = TextWrapping.Wrap;
@@ -824,55 +820,110 @@ namespace BRStrap.Setup
             _openFolder.Padding = new Thickness(10, 4, 10, 4);
             _openFolder.Margin = new Thickness(0, 8, 0, 0);
             _openFolder.HorizontalAlignment = HorizontalAlignment.Left;
+            _openFolder.Content = ButtonLine("Abrir pasta", IconFolder, Palette.Text, 11);
             _openFolder.Click += delegate { OpenFolder(); };
             right.Children.Add(_openFolder);
 
             Grid.SetColumn(right, 2);
             grid.Children.Add(right);
 
-            Border card = Palette.Card(grid, new Thickness(16, 13, 16, 13));
+            Border card = Palette.SurfaceCard(grid, new Thickness(16, 13, 16, 13));
             card.Margin = new Thickness(0, 0, 0, 10);
             return card;
+        }
+
+        private static UIElement Eyebrow(string text)
+        {
+            StackPanel line = new StackPanel();
+            line.Orientation = Orientation.Horizontal;
+            Border dot = Palette.Dot(Palette.Accent, 5);
+            dot.Margin = new Thickness(0, 0, 6, 0);
+            line.Children.Add(dot);
+            line.Children.Add(Palette.Label(text, 9, Palette.Accent, FontWeights.SemiBold));
+            return line;
+        }
+
+        private static StackPanel ButtonLine(string text, string iconData, Brush colour, double size)
+        {
+            StackPanel line = new StackPanel();
+            line.Orientation = Orientation.Horizontal;
+            line.VerticalAlignment = VerticalAlignment.Center;
+            line.Children.Add(Palette.Label(text, size, colour, FontWeights.SemiBold));
+            System.Windows.Shapes.Path icon = Palette.Icon(iconData, size - 1, colour);
+            icon.Margin = new Thickness(6, 0, 0, 0);
+            line.Children.Add(icon);
+            return line;
+        }
+
+        private UIElement BuildNote()
+        {
+            Border box = new Border();
+            box.Background = Palette.PanelAlt;
+            box.BorderBrush = Palette.Line;
+            box.BorderThickness = new Thickness(1);
+            box.CornerRadius = new CornerRadius(8);
+            box.Padding = new Thickness(11, 8, 11, 8);
+            box.Margin = new Thickness(0, 2, 0, 0);
+
+            StackPanel line = new StackPanel();
+            line.Orientation = Orientation.Horizontal;
+
+            System.Windows.Shapes.Path icon = Palette.Icon(IconShield, 11, Palette.Accent);
+            icon.Margin = new Thickness(0, 1, 7, 0);
+            icon.VerticalAlignment = VerticalAlignment.Top;
+            line.Children.Add(icon);
+
+            TextBlock note = Palette.Label(
+                "Não precisa de administrador. Atualizações mantêm suas configurações, " +
+                "backups e logs em %LOCALAPPDATA%\\BRStrap.",
+                10, Palette.Muted, FontWeights.Normal);
+            note.TextWrapping = TextWrapping.Wrap;
+            line.Children.Add(note);
+
+            box.Child = line;
+            return box;
         }
 
         private UIElement BuildOptionsCard()
         {
             StackPanel body = new StackPanel();
+            body.Children.Add(Palette.CardHead(IconSliders, "OPÇÕES",
+                "aplicam-se a esta instalação", null));
 
-            Grid head = new Grid();
-            head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-            TextBlock title = Palette.Label("OPÇÕES", 9, Palette.Accent,
-                FontWeights.SemiBold);
-            head.Children.Add(title);
-
-            TextBlock hint = Palette.Label("aplicam-se a esta instalação", 9.5,
-                Palette.Muted, FontWeights.Normal);
-            hint.HorizontalAlignment = HorizontalAlignment.Right;
-            hint.VerticalAlignment = VerticalAlignment.Center;
-            Grid.SetColumn(hint, 1);
-            head.Children.Add(hint);
-            body.Children.Add(head);
-
-            body.Children.Add(OptionRow("Criar atalho no Menu Iniciar",
+            body.Children.Add(OptionRow(IconMenu, "Criar atalho no Menu Iniciar",
                 "aparece na lista de programas do Windows", _startMenu));
-            body.Children.Add(OptionRow("Criar atalho na Área de Trabalho",
+            body.Children.Add(OptionDivider());
+            body.Children.Add(OptionRow(IconDesktop, "Criar atalho na Área de Trabalho",
                 "um atalho extra na sua área de trabalho", _desktop));
-            body.Children.Add(OptionRow("Abrir o BRstrap ao terminar",
+            body.Children.Add(OptionDivider());
+            body.Children.Add(OptionRow(IconPlay, "Abrir o BRstrap ao terminar",
                 "inicia o aplicativo assim que a instalação acabar", _launchAfter));
 
-            Border card = Palette.Card(body, new Thickness(16, 13, 16, 13));
+            Border card = Palette.SurfaceCard(body, new Thickness(16, 13, 16, 13));
             card.Margin = new Thickness(0, 0, 0, 10);
             return card;
         }
 
-        private static UIElement OptionRow(string title, string hint, ToggleSwitch toggle)
+        private static Border OptionDivider()
+        {
+            Border divider = Palette.Divider();
+            divider.Margin = new Thickness(0, 0, 0, 0);
+            return divider;
+        }
+
+        private static UIElement OptionRow(string icon, string title, string hint,
+            ToggleSwitch toggle)
         {
             Grid row = new Grid();
-            row.Margin = new Thickness(0, 10, 0, 0);
+            row.Margin = new Thickness(0, 9, 0, 9);
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            Border box = Palette.IconBox(icon, 26, 12, Palette.AccentDim, Palette.Accent);
+            box.Margin = new Thickness(0, 0, 10, 0);
+            box.VerticalAlignment = VerticalAlignment.Center;
+            row.Children.Add(box);
 
             StackPanel words = new StackPanel();
             words.Children.Add(Palette.Label(title, 12, Palette.Text, FontWeights.SemiBold));
@@ -880,10 +931,11 @@ namespace BRStrap.Setup
             TextBlock sub = Palette.Label(hint, 9.5, Palette.Muted, FontWeights.Normal);
             sub.Margin = new Thickness(0, 1, 0, 0);
             words.Children.Add(sub);
+            Grid.SetColumn(words, 1);
             row.Children.Add(words);
 
             toggle.VerticalAlignment = VerticalAlignment.Center;
-            Grid.SetColumn(toggle, 1);
+            Grid.SetColumn(toggle, 2);
             row.Children.Add(toggle);
             return row;
         }
@@ -903,13 +955,20 @@ namespace BRStrap.Setup
             StackPanel left = new StackPanel();
             left.VerticalAlignment = VerticalAlignment.Center;
 
+            StackPanel statusLine = new StackPanel();
+            statusLine.Orientation = Orientation.Horizontal;
+            _statusDot = Palette.Dot(Palette.Muted, 6);
+            _statusDot.Margin = new Thickness(0, 0, 7, 0);
+            statusLine.Children.Add(_statusDot);
+
             _status = Palette.Label("pronto para instalar", 10.5, Palette.Muted,
                 FontWeights.Normal);
-            left.Children.Add(_status);
+            statusLine.Children.Add(_status);
+            left.Children.Add(statusLine);
 
             _progress = new ProgressBar();
             _progress.Height = 3;
-            _progress.Margin = new Thickness(0, 6, 0, 0);
+            _progress.Margin = new Thickness(0, 7, 0, 0);
             _progress.Background = Palette.PanelAlt;
             _progress.Foreground = Palette.Accent;
             _progress.BorderThickness = new Thickness(0);
@@ -926,19 +985,34 @@ namespace BRStrap.Setup
             _uninstall.FontSize = 11.5;
             _uninstall.Padding = new Thickness(11, 6, 11, 6);
             _uninstall.Foreground = Palette.Bad;
+            _uninstall.BorderBrush = Brushes.Transparent;
+            _uninstall.Background = Brushes.Transparent;
             _uninstall.Click += delegate { UninstallClick(); };
             actions.Children.Add(_uninstall);
 
             _launch = Palette.MakeButton("Abrir BRstrap", false);
             _launch.FontSize = 11.5;
             _launch.Padding = new Thickness(11, 6, 11, 6);
+            _launch.Content = ButtonLine("Abrir BRstrap", IconPlay, Palette.Text, 11.5);
             _launch.Click += delegate { LaunchClick(); };
             actions.Children.Add(_launch);
 
+            _installText = Palette.Label("Instalar agora", 12, Palette.PrimaryButtonText,
+                FontWeights.SemiBold);
+
+            StackPanel installLine = new StackPanel();
+            installLine.Orientation = Orientation.Horizontal;
+            installLine.VerticalAlignment = VerticalAlignment.Center;
+            installLine.Children.Add(_installText);
+            System.Windows.Shapes.Path installIcon = Palette.Icon(IconDownload, 11, Palette.PrimaryButtonText);
+            installIcon.Margin = new Thickness(7, 0, 0, 0);
+            installLine.Children.Add(installIcon);
+
             _install = Palette.MakeButton("Instalar agora", true);
             _install.FontSize = 12;
-            _install.Padding = new Thickness(16, 7, 16, 7);
+            _install.Padding = new Thickness(16, 7, 14, 7);
             _install.Margin = new Thickness(0);
+            _install.Content = installLine;
             _install.Click += delegate { InstallClick(); };
             actions.Children.Add(_install);
 
@@ -960,14 +1034,14 @@ namespace BRStrap.Setup
             {
                 _installedValue.Text = "não instalado";
                 _installedSub.Text = "versão " + payloadText + " pronta para instalar";
-                _install.Content = "Instalar agora";
+                SetInstallLabel("Instalar agora");
                 SetStatus("pronto para instalar", Palette.Muted);
             }
             else if (installed == null)
             {
                 _installedValue.Text = "instalação inválida";
                 _installedSub.Text = "reinstale para corrigir os arquivos";
-                _install.Content = "Reinstalar";
+                SetInstallLabel("Reinstalar");
                 SetStatus("instalação inválida", Palette.Amber);
             }
             else
@@ -977,9 +1051,9 @@ namespace BRStrap.Setup
                 _installedSub.Text = update
                     ? "atualização " + payloadText + " disponível"
                     : "instalação encontrada neste PC";
-                _install.Content = update
+                SetInstallLabel(update
                     ? "Atualizar para " + payloadText
-                    : "Reinstalar";
+                    : "Reinstalar");
                 SetStatus(update ? "atualização disponível" : "instalado",
                     update ? Palette.Amber : Palette.Good);
             }
@@ -991,11 +1065,17 @@ namespace BRStrap.Setup
             _openFolder.IsEnabled = enabled && Directory.Exists(InstallerCore.TargetDir);
         }
 
+        private void SetInstallLabel(string text)
+        {
+            if (_installText != null) _installText.Text = text;
+        }
+
         private void SetStatus(string text, Brush colour)
         {
             if (_status == null) return;
             _status.Text = text;
             _status.Foreground = colour;
+            if (_statusDot != null) _statusDot.Background = colour;
         }
 
         private void SetBusy(bool busy, string text, Brush colour)

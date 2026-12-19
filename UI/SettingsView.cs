@@ -19,6 +19,10 @@ namespace BRStrap.UI
     {
         private readonly AppState _state;
         private readonly Action _presenceChanged;
+        private readonly Action _visualChanged;
+        private ToggleSwitch _presetOnlyToggle;
+        private ToggleSwitch _discordToggle;
+        private bool _syncingToggles;
         private readonly StackPanel _paths;
         private readonly TextBlock _installedValue;
         private readonly TextBlock _installedSub;
@@ -47,6 +51,7 @@ namespace BRStrap.UI
         private const string IconArchive =
             "M4 5 H20 V9 H4 Z M5 9 H19 V20 H5 Z M9 13 H15 V15 H9 Z";
         private const string IconBook = "M4 5 H11 V20 H4 Z M13 5 H20 V20 H13 Z";
+        private const string IconSave = "M5 4 H16 L20 8 V20 H4 V4 Z M8 4 V9 H15 V4 M9 14 H15 V20 H9 Z";
         private const string IconPerson =
             "M12 3 A4 4 0 1 1 11.99 3 Z M4 21 C4 16 8 14 12 14 C16 14 20 16 20 21 Z";
 
@@ -63,11 +68,13 @@ namespace BRStrap.UI
         private string _pendingGuid;
         private string _pendingVersion;
         private DateTime _lastFetchAttempt = DateTime.MinValue;
+        private bool _pendingRobloxUpdateFocus;
 
-        public SettingsView(AppState state, Action presenceChanged)
+        public SettingsView(AppState state, Action presenceChanged, Action visualChanged)
         {
             _state = state;
             _presenceChanged = presenceChanged;
+            _visualChanged = visualChanged;
 
             _versionCombo = Palette.MakeCombo();
             _versionCombo.SelectionChanged += delegate
@@ -156,6 +163,7 @@ namespace BRStrap.UI
                 "merge em cada ClientAppSettings; o arquivo antigo vai para o backup", _paths));
 
             stack.Children.Add(BackupCard());
+            stack.Children.Add(ProfileCard());
             stack.Children.Add(CatalogCard());
             stack.Children.Add(AboutCard());
 
@@ -175,6 +183,17 @@ namespace BRStrap.UI
             LoadVersions(false);
             RefreshChoiceLabels();
             UpdateInstallButton();
+
+            if (_presetOnlyToggle != null || _discordToggle != null)
+            {
+                _syncingToggles = true;
+                try
+                {
+                    if (_presetOnlyToggle != null) _presetOnlyToggle.IsOn = _state.Settings.PresetOnly;
+                    if (_discordToggle != null) _discordToggle.IsOn = _state.Settings.DiscordPresence;
+                }
+                finally { _syncingToggles = false; }
+            }
 
             _paths.Children.Clear();
 
@@ -232,7 +251,7 @@ namespace BRStrap.UI
             title.FontFamily = Palette.Display;
             words.Children.Add(title);
 
-            TextBlock sub = Palette.Label("versões do Roblox, aplicação, caminhos, backups e catálogo",
+            TextBlock sub = Palette.Label("versões do Roblox, aplicacao, caminhos, backups e catálogo",
                 11.5, Palette.Muted, FontWeights.Normal);
             sub.Margin = new Thickness(0, 2, 0, 0);
             words.Children.Add(sub);
@@ -577,6 +596,77 @@ namespace BRStrap.UI
             return bar;
         }
 
+        public void FocusRobloxUpdate()
+        {
+            _pendingRobloxUpdateFocus = true;
+            Refresh();
+            LoadVersions(true);
+            TrySelectLatestForUpdate();
+
+            try
+            {
+                _versionCombo.Focus();
+                _versionCombo.BringIntoView();
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private void TrySelectLatestForUpdate()
+        {
+            if (!_pendingRobloxUpdateFocus) return;
+            if (_choices.Count == 0) return;
+
+            ClientInstall active = RobloxClient.Newest();
+            RobloxVersion target = null;
+
+            for (int i = 0; i < _choices.Count; i++)
+            {
+                RobloxVersion item = _choices[i];
+                if (item == null || string.IsNullOrEmpty(item.Guid)) continue;
+                if (active != null && SameVersion(active.Name, item.Guid)) continue;
+                target = item;
+                break;
+            }
+
+            if (target == null) target = _choices[0];
+
+            int index = -1;
+            for (int i = 0; i < _choices.Count; i++)
+            {
+                if (SameVersion(_choices[i].Guid, target.Guid)) { index = i; break; }
+            }
+            if (index < 0) index = 0;
+
+            _updatingCombo = true;
+            _versionCombo.SelectedIndex = index;
+            _updatingCombo = false;
+            _versionInputDirty = false;
+            SyncInputToSelection();
+            UpdateInstallButton();
+
+            if (active != null && !SameVersion(active.Name, target.Guid))
+            {
+                _versionStatus.Text = "Atualizacao do Roblox disponivel: " + target.Guid +
+                    " (" + (target.Version ?? "latest") + "). Instale/selecione para atualizar. " +
+                    "O cache de offsets sera recriado automaticamente para o build instalado (compativel com a versao dos offsets).";
+                _versionStatus.Foreground = Palette.Amber;
+            }
+            else if (active == null)
+            {
+                _versionStatus.Text = "Roblox nao instalado. Selecione uma versao para instalar.";
+                _versionStatus.Foreground = Palette.Amber;
+            }
+            else
+            {
+                _versionStatus.Text = "Roblox ja esta na versao selecionada: " + target.Guid + ".";
+                _versionStatus.Foreground = Palette.Good;
+            }
+
+            _pendingRobloxUpdateFocus = false;
+        }
+
         private void LoadVersions(bool force)
         {
             if (_fetchingVersions || _installingVersion) return;
@@ -868,7 +958,7 @@ namespace BRStrap.UI
 
             Refresh();
             _versionStatus.Text = "BRstrap vai usar " + normalized +
-                " ao abrir e injetar no Roblox.";
+                " ao abrir e aplicar no Roblox.";
             _versionStatus.Foreground = Palette.Good;
         }
 
@@ -1324,26 +1414,27 @@ namespace BRStrap.UI
 
             TextBlock hint = Palette.Label(
                 "quando ligado, apenas flags que existem em algum preset salvo são " +
-                "aplicadas; as demais são ignoradas na injeção e no ClientAppSettings",
+                "aplicadas; as demais sao ignoradas na aplicacao e no ClientAppSettings",
                 10.5, Palette.Muted, FontWeights.Normal);
             hint.Margin = new Thickness(0, 3, 14, 0);
             hint.TextWrapping = TextWrapping.Wrap;
             text.Children.Add(hint);
             row.Children.Add(text);
 
-            ToggleSwitch toggle = new ToggleSwitch(_state.Settings.PresetOnly);
-            toggle.HorizontalAlignment = HorizontalAlignment.Right;
-            toggle.VerticalAlignment = VerticalAlignment.Center;
-            toggle.Changed += delegate
+            _presetOnlyToggle = new ToggleSwitch(_state.Settings.PresetOnly);
+            _presetOnlyToggle.HorizontalAlignment = HorizontalAlignment.Right;
+            _presetOnlyToggle.VerticalAlignment = VerticalAlignment.Center;
+            _presetOnlyToggle.Changed += delegate
             {
-                _state.Settings.PresetOnly = toggle.IsOn;
+                if (_syncingToggles) return;
+                _state.Settings.PresetOnly = _presetOnlyToggle.IsOn;
                 _state.Settings.Save();
                 _state.RefreshViews();
 
                 int presets = Library.Presets().Length;
-                if (toggle.IsOn)
+                if (_presetOnlyToggle.IsOn)
                 {
-                    _state.Log("INFO", "modo presets ATIVADO: só flags preset serão " +
+                    _state.Log("INFO", "modo presets ATIVADO: so flags preset serao " +
                         "aplicadas; editar valores, adicionar e importar bloqueados");
                     if (presets == 0)
                         _state.Log("WARN", "modo presets: nenhum preset salvo; carregue ou " +
@@ -1355,11 +1446,11 @@ namespace BRStrap.UI
                         "podem ser aplicadas; adicionar e importar liberados");
                 }
             };
-            Grid.SetColumn(toggle, 1);
-            row.Children.Add(toggle);
+            Grid.SetColumn(_presetOnlyToggle, 1);
+            row.Children.Add(_presetOnlyToggle);
 
             body.Children.Add(row);
-            return Section(IconSliders, "APLICAÇÃO",
+            return Section(IconSliders, "APLICACAO",
                 "controle o que entra no Roblox e no ClientAppSettings", body);
         }
 
@@ -1376,32 +1467,165 @@ namespace BRStrap.UI
                 Palette.Text, FontWeights.SemiBold));
 
             TextBlock hint = Palette.Label(
-                "mostra \"INJETOR BR DE FLAGS\" no seu perfil enquanto o app estiver aberto. " +
-                "O Discord vê só a contagem de flags; a lista completa fica na página FastFlags.",
+                "mostra \"BRStrap\" no seu perfil enquanto o app estiver aberto. " +
+                "O Discord ve so a contagem de flags; a lista completa fica na pagina FastFlags.",
                 10.5, Palette.Muted, FontWeights.Normal);
             hint.Margin = new Thickness(0, 3, 14, 0);
             hint.TextWrapping = TextWrapping.Wrap;
             text.Children.Add(hint);
             row.Children.Add(text);
 
-            ToggleSwitch toggle = new ToggleSwitch(_state.Settings.DiscordPresence);
-            toggle.HorizontalAlignment = HorizontalAlignment.Right;
-            toggle.VerticalAlignment = VerticalAlignment.Center;
-            toggle.Changed += delegate
+            _discordToggle = new ToggleSwitch(_state.Settings.DiscordPresence);
+            _discordToggle.HorizontalAlignment = HorizontalAlignment.Right;
+            _discordToggle.VerticalAlignment = VerticalAlignment.Center;
+            _discordToggle.Changed += delegate
             {
-                _state.Settings.DiscordPresence = toggle.IsOn;
+                if (_syncingToggles) return;
+                _state.Settings.DiscordPresence = _discordToggle.IsOn;
                 _state.Settings.Save();
                 if (_presenceChanged != null) _presenceChanged();
 
                 _state.Log("INFO", "discord: atividade " +
-                    (toggle.IsOn ? "ligada" : "desligada"));
+                    (_discordToggle.IsOn ? "ligada" : "desligada"));
             };
-            Grid.SetColumn(toggle, 1);
-            row.Children.Add(toggle);
+            Grid.SetColumn(_discordToggle, 1);
+            row.Children.Add(_discordToggle);
 
             body.Children.Add(row);
 
             return Section(IconChat, "DISCORD", string.Empty, body);
+        }
+
+        private UIElement ProfileCard()
+        {
+            StackPanel body = new StackPanel();
+
+            TextBlock hint = Palette.Label(
+                "Exporta/importa um perfil completo (flags, configuracoes, preset ativo e frame cap) em um unico JSON. " +
+                "Copiar diagnostico inclui versao, Roblox, offsets e erros recentes (sem dados pessoais).",
+                10.5, Palette.Muted, FontWeights.Normal);
+            hint.TextWrapping = TextWrapping.Wrap;
+            hint.Margin = new Thickness(0, 0, 0, 10);
+            body.Children.Add(hint);
+
+            WrapPanel actions = new WrapPanel();
+            actions.Margin = new Thickness(0, 0, 0, 0);
+
+            Button export = Palette.MakeButton("Exportar perfil (.json)", false);
+            export.Margin = new Thickness(0, 0, 8, 8);
+            export.Click += delegate { ExportProfile(); };
+            actions.Children.Add(export);
+
+            Button import = Palette.MakeButton("Importar perfil (.json)", false);
+            import.Margin = new Thickness(0, 0, 8, 8);
+            import.Click += delegate { ImportProfile(); };
+            actions.Children.Add(import);
+
+            Button diag = Palette.MakeButton("Copiar diagnostico", true);
+            diag.Margin = new Thickness(0, 0, 8, 8);
+            diag.Click += delegate { CopyDiagnostics(); };
+            actions.Children.Add(diag);
+
+            body.Children.Add(actions);
+            return Section(IconSave, "PERFIL / DIAGNOSTICO",
+                "backup rapido do seu setup e texto pronto para suporte", body);
+        }
+
+        private void ExportProfile()
+        {
+            Microsoft.Win32.SaveFileDialog dialog = new Microsoft.Win32.SaveFileDialog();
+            dialog.Title = "Exportar perfil BRStrap";
+            dialog.Filter = "JSON (*.json)|*.json";
+            dialog.FileName = "brstrap-profile.json";
+            if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
+
+            try
+            {
+                File.WriteAllText(dialog.FileName, Json.Write(_state.ExportProfile(), true));
+            }
+            catch (Exception ex)
+            {
+                _state.Log("WARN", "nao exportou perfil: " + ex.Message);
+                return;
+            }
+
+            _state.Log("OK", "perfil exportado: " + Path.GetFileName(dialog.FileName));
+        }
+
+        private void ImportProfile()
+        {
+            Microsoft.Win32.OpenFileDialog dialog = new Microsoft.Win32.OpenFileDialog();
+            dialog.Title = "Importar perfil BRStrap";
+            dialog.Filter = "JSON (*.json)|*.json|Todos (*.*)|*.*";
+            if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
+
+            string text;
+            try
+            {
+                text = File.ReadAllText(dialog.FileName);
+            }
+            catch (Exception ex)
+            {
+                _state.Log("WARN", "nao leu perfil: " + ex.Message);
+                return;
+            }
+
+            string error;
+            int imported = _state.ImportProfile(text, out error);
+            if (!string.IsNullOrEmpty(error))
+            {
+                _state.Log("WARN", "perfil invalido: " + error);
+                MessageBox.Show(Window.GetWindow(this), error, "Importar perfil",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            ApplyImportedProfileSettings();
+            _state.Log("OK", "perfil importado: " + imported + " flags (" + Path.GetFileName(dialog.FileName) + ")");
+            Refresh();
+        }
+
+        private void CopyDiagnostics()
+        {
+            string text = _state.BuildDiagnosticsText();
+            try
+            {
+                Clipboard.SetText(text);
+            }
+            catch (Exception ex)
+            {
+                _state.Log("WARN", "nao copiou diagnostico: " + ex.Message);
+                return;
+            }
+
+            _state.Log("OK", "diagnostico copiado para a area de transferencia");
+        }
+
+        private void ApplyImportedProfileSettings()
+        {
+            try
+            {
+                string accent = _state.Settings.AccentColor;
+                if (string.IsNullOrEmpty(accent)) Palette.ResetAccent();
+                else Palette.ApplyAccent(accent);
+
+                string secondary = _state.Settings.SecondaryColor;
+                if (string.IsNullOrEmpty(secondary)) Palette.ResetSecondary();
+                else Palette.ApplySecondary(secondary);
+            }
+            catch (Exception) { }
+
+            try
+            {
+                if (_visualChanged != null) _visualChanged();
+            }
+            catch (Exception) { }
+
+            try
+            {
+                if (_presenceChanged != null) _presenceChanged();
+            }
+            catch (Exception) { }
         }
 
         private UIElement BackupCard()
@@ -1409,11 +1633,11 @@ namespace BRStrap.UI
             StackPanel body = new StackPanel();
             body.Orientation = Orientation.Horizontal;
 
-            Button restore = Palette.MakeButton("Restaurar último backup", true);
+            Button restore = Palette.MakeButton("Restaurar ultimo backup", true);
             restore.Click += delegate
             {
                 MessageBoxResult answer = MessageBox.Show(Window.GetWindow(this),
-                    "Restaurar o último backup sobrescreve o ClientAppSettings atual. Continuar?",
+                    "Restaurar o ultimo backup sobrescreve o ClientAppSettings atual. Continuar?",
                     "Restaurar backup", MessageBoxButton.YesNo, MessageBoxImage.Question);
                 if (answer != MessageBoxResult.Yes) return;
 
@@ -1491,7 +1715,7 @@ namespace BRStrap.UI
             body.Children.Add(open);
 
             return Section(IconBook, "CATÁLOGO",
-                "só o offsets.json que veio junto; nada inventado", body);
+                "s offsets.json que veio junto; nada inventado", body);
         }
 
         private UIElement AboutCard()

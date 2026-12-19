@@ -1,8 +1,10 @@
 // Home hub: status cards, quick access, live controls, actions, console.
 using System;
 using System.Globalization;
+using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Shapes;
@@ -30,8 +32,8 @@ namespace BRStrap.UI
         private readonly TextBlock _robloxSub;
         private readonly TextBlock _offsetsValue;
         private readonly TextBlock _offsetsSub;
-        private readonly TextBlock _injectedValue;
-        private readonly TextBlock _injectedSub;
+        private readonly TextBlock _appliedValue;
+        private readonly TextBlock _appliedSub;
         private readonly TextBlock _autoText;
         private readonly Border _autoDot;
         private readonly TextBox _cap;
@@ -55,18 +57,37 @@ namespace BRStrap.UI
         private TextBlock _heroStatusText;
         private Border _heroStatusDot;
 
+        private bool _updateCheckQueued;
+
         private Grid _cards;
         private readonly UIElement[] _cardItems = new UIElement[4];
         private Grid _quick;
         private readonly Button[] _quickTiles = new Button[4];
 
-        public DashboardView(AppState state, Action<int> navigate, Action openFlags)
+        private readonly Border _updateBanner;
+        private readonly TextBlock _updateTitle;
+        private readonly TextBlock _updateSub;
+        private AppRelease _updateRelease;
+        private string _dismissedUpdateVersion = string.Empty;
+
+        private readonly Border _robloxUpdateBanner;
+        private readonly TextBlock _robloxUpdateTitle;
+        private readonly TextBlock _robloxUpdateSub;
+        private RobloxVersion _robloxUpdateLatest;
+        private string _dismissedRobloxUpdateVersion = string.Empty;
+        private bool _robloxUpdateCheckQueued;
+        private DateTime _lastRobloxUpdateCheck = DateTime.MinValue;
+        private readonly Action _requestRobloxUpdate;
+
+        public DashboardView(AppState state, Action<int> navigate, Action openFlags, Action requestRobloxUpdate)
         {
             _state = state;
             _navigate = navigate;
             _openFlags = openFlags;
+            _requestRobloxUpdate = requestRobloxUpdate;
 
             Margin = new Thickness(20, 14, 20, 12);
+            RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -77,14 +98,28 @@ namespace BRStrap.UI
             _robloxSub = Palette.Label("verificando", 11, Palette.Muted, FontWeights.Normal);
             _offsetsValue = Big("0");
             _offsetsSub = Palette.Label(string.Empty, 11, Palette.Muted, FontWeights.Normal);
-            _injectedValue = Big("0");
-            _injectedSub = Palette.Label("nunca", 11, Palette.Muted, FontWeights.Normal);
+            _appliedValue = Big("0");
+            _appliedSub = Palette.Label("nunca", 11, Palette.Muted, FontWeights.Normal);
             _autoText = Palette.Label(string.Empty, 12, Palette.Text, FontWeights.Normal);
             _autoDot = Palette.Dot(Palette.Accent, 7);
             _cap = Palette.MakeField("0");
             _cap.Width = 96;
             _cap.FontFamily = Palette.Mono;
             _cap.Text = state.Settings.FrameCap.ToString(CultureInfo.InvariantCulture);
+
+            _updateTitle = Palette.Label("Nova atualizacao disponivel", 12.5, Palette.Text, FontWeights.SemiBold);
+            _updateTitle.FontFamily = Palette.Display;
+            _updateSub = Palette.Label(string.Empty, 10.5, Palette.Muted, FontWeights.Normal);
+            _updateSub.TextWrapping = TextWrapping.Wrap;
+            _updateSub.Margin = new Thickness(0, 2, 0, 0);
+            _updateBanner = BuildUpdateBanner();
+
+            _robloxUpdateTitle = Palette.Label("Atualizacao do Roblox disponivel", 12.5, Palette.Text, FontWeights.SemiBold);
+            _robloxUpdateTitle.FontFamily = Palette.Display;
+            _robloxUpdateSub = Palette.Label(string.Empty, 10.5, Palette.Muted, FontWeights.Normal);
+            _robloxUpdateSub.TextWrapping = TextWrapping.Wrap;
+            _robloxUpdateSub.Margin = new Thickness(0, 2, 0, 0);
+            _robloxUpdateBanner = BuildRobloxUpdateBanner();
 
             _tileFlagsBadge = Palette.MonoLabel("0", 9.5, Palette.Muted);
             _tilePresetsBadge = Palette.MonoLabel("0", 9.5, Palette.Muted);
@@ -110,42 +145,58 @@ namespace BRStrap.UI
             _consoleScroll.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
             _consoleScroll.Content = BuildLogList();
 
+            RowDefinitions.Clear();
+            RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+
             UIElement header = BuildHeader();
             Grid.SetRow(header, 0);
             Children.Add(header);
 
+            Grid.SetRow(_updateBanner, 1);
+            Children.Add(_updateBanner);
+
+            Grid.SetRow(_robloxUpdateBanner, 2);
+            Children.Add(_robloxUpdateBanner);
+
             UIElement cards = BuildCards();
-            Grid.SetRow(cards, 1);
+            Grid.SetRow(cards, 3);
             Children.Add(cards);
 
             Grid actions = BuildActions();
-            Grid.SetRow(actions, 2);
+            Grid.SetRow(actions, 4);
             Children.Add(actions);
 
             UIElement main = BuildMain();
-            Grid.SetRow(main, 3);
+            Grid.SetRow(main, 5);
             Children.Add(main);
 
             state.LogAdded += delegate { ScrollConsole(); };
             Refresh();
+            QueueUpdateCheck();
+            QueueRobloxUpdateCheck(false);
         }
 
         public void Refresh()
         {
             _flagsValue.Text = _state.Loaded.Count.ToString(CultureInfo.InvariantCulture);
             _offsetsValue.Text = _state.Catalog.Flags.Count.ToString(CultureInfo.InvariantCulture);
-            _offsetsSub.Text = _state.Catalog.External ? "arquivo externo" : "catálogo embutido";
-            _injectedValue.Text = _state.Injected.ToString(CultureInfo.InvariantCulture);
-            _injectedSub.Text = _state.LastApplyText;
+            _offsetsSub.Text = _state.Catalog.External ? "arquivo externo" : "catalogo embutido";
+            _appliedValue.Text = _state.AppliedCount.ToString(CultureInfo.InvariantCulture);
+            _appliedSub.Text = _state.LastApplyText;
 
             if (_state.MemoryRunning && _state.MemoryTotal > 0)
             {
-                _injectedValue.Text = _state.MemoryApplied.ToString(CultureInfo.InvariantCulture);
-                _injectedSub.Text = "de " + _state.MemoryTotal.ToString(CultureInfo.InvariantCulture) +
+                _appliedValue.Text = _state.MemoryApplied.ToString(CultureInfo.InvariantCulture);
+                _appliedSub.Text = "de " + _state.MemoryTotal.ToString(CultureInfo.InvariantCulture) +
                                     " na memória";
             }
 
-            _injectedValue.Foreground = _state.MemoryRunning && _state.MemoryApplied > 0
+            _appliedValue.Foreground = _state.MemoryRunning && _state.MemoryApplied > 0
                 ? (Brush)Palette.Accent : Palette.Text;
 
             int running = RobloxClient.Running();
@@ -212,6 +263,8 @@ namespace BRStrap.UI
             _systemCatalog.Text = _state.Catalog.Flags.Count.ToString("N0", CultureInfo.InvariantCulture) +
                                   " · " + (_state.Catalog.External ? "externo" : "embutido");
             _systemVersion.Text = AppIcon.Version;
+
+            QueueRobloxUpdateCheck(false);
         }
 
         // ---------- header ----------
@@ -341,7 +394,7 @@ namespace BRStrap.UI
                 Palette.Label("no conjunto atual", 11, Palette.Muted, FontWeights.Normal), 0);
             _cardItems[1] = StatCard(IconChip, "roblox", _robloxValue, _robloxSub, 1, true);
             _cardItems[2] = StatCard(IconBolt, "offsets", _offsetsValue, _offsetsSub, 2);
-            _cardItems[3] = StatCard(IconPlay, "injetadas", _injectedValue, _injectedSub, 3);
+            _cardItems[3] = StatCard(IconPlay, "aplicadas", _appliedValue, _appliedSub, 3);
 
             for (int i = 0; i < _cardItems.Length; i++) _cards.Children.Add(_cardItems[i]);
             LayoutCards(false);
@@ -957,7 +1010,7 @@ namespace BRStrap.UI
                 CultureInfo.InvariantCulture, out value) || value < 0 ||
                 (value > 0 && value < 15))
             {
-                _state.Log("WARN", "framerate cap inválido: 0 para desligar, ou 15 ou mais");
+                _state.Log("WARN", "framerate cap invalido: 0 para desligar, ou 15 ou mais");
                 return;
             }
 
@@ -965,7 +1018,7 @@ namespace BRStrap.UI
             {
                 _state.SetFrameCap(0);
                 _state.Log("OK", "framerate cap desligado: GlobalBasicSettings restaurado" +
-                    (RobloxClient.Running() > 0 ? " · reinicie o Roblox" : string.Empty));
+                    (RobloxClient.Running() > 0 ? " • reinicie o Roblox" : string.Empty));
                 Refresh();
                 return;
             }
@@ -974,8 +1027,356 @@ namespace BRStrap.UI
             if (result == null) return;
             _state.Log("OK", "framerate cap definido em " + value +
                 (value > 240 ? " (sem clamp de 240: flags de FPS + GlobalBasicSettings)" : string.Empty) +
-                (RobloxClient.Running() > 0 ? " · reinicie o Roblox para aplicar o novo teto" : string.Empty));
+                (RobloxClient.Running() > 0 ? " • reinicie o Roblox para aplicar o novo teto" : string.Empty));
             Refresh();
+        }
+
+        // ---------- update banner ----------
+
+        private Border BuildUpdateBanner()
+        {
+            Border shell = new Border();
+            shell.Margin = new Thickness(0, 0, 0, 10);
+            shell.Padding = new Thickness(14, 10, 10, 10);
+            shell.CornerRadius = new CornerRadius(10);
+            shell.Background = Palette.Panel;
+            shell.BorderBrush = Palette.Accent;
+            shell.BorderThickness = new Thickness(1);
+            shell.Visibility = Visibility.Collapsed;
+
+            Grid grid = new Grid();
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            Border iconBox = new Border();
+            iconBox.Width = 34;
+            iconBox.Height = 34;
+            iconBox.CornerRadius = new CornerRadius(9);
+            iconBox.Background = Palette.AccentDim;
+            iconBox.BorderBrush = Palette.Line;
+            iconBox.BorderThickness = new Thickness(1);
+            iconBox.VerticalAlignment = VerticalAlignment.Top;
+            iconBox.Margin = new Thickness(0, 2, 12, 0);
+            iconBox.Child = Palette.Icon(
+                "M12 3 A9 9 0 1 0 21 12 M21 3 V9 H15", 16, Palette.ToolbarPrimary);
+            grid.Children.Add(iconBox);
+
+            StackPanel words = new StackPanel();
+            words.VerticalAlignment = VerticalAlignment.Center;
+            words.Margin = new Thickness(0, 0, 12, 0);
+            words.Children.Add(_updateTitle);
+            words.Children.Add(_updateSub);
+            Grid.SetColumn(words, 1);
+            grid.Children.Add(words);
+
+            Button update = Palette.MakeButton("Atualizar", true);
+            update.Margin = new Thickness(0, 0, 8, 0);
+            update.VerticalAlignment = VerticalAlignment.Top;
+            update.MinWidth = 110;
+            update.Click += delegate
+            {
+                _updateBanner.Visibility = Visibility.Collapsed;
+                _navigate(7);
+            };
+            Grid.SetColumn(update, 2);
+            grid.Children.Add(update);
+
+            TextBlock close = Palette.Label("X", 11, Palette.Muted, FontWeights.SemiBold);
+            close.FontFamily = Palette.Display;
+            close.Cursor = Cursors.Hand;
+            close.Padding = new Thickness(6, 2, 6, 2);
+            close.VerticalAlignment = VerticalAlignment.Top;
+            close.HorizontalAlignment = HorizontalAlignment.Right;
+            close.ToolTip = "Fechar";
+            close.MouseLeftButtonUp += delegate
+            {
+                if (_updateRelease != null)
+                    _dismissedUpdateVersion = (_updateRelease.Version ?? _updateRelease.Tag ?? string.Empty).Trim();
+                _updateBanner.Visibility = Visibility.Collapsed;
+            };
+            Grid.SetColumn(close, 3);
+            grid.Children.Add(close);
+
+            shell.Child = grid;
+            return shell;
+        }
+
+        private void QueueUpdateCheck()
+        {
+            // Programado: quando houver release nova no GitHub, mostra aviso na Home.
+            // Segue a configuracao de verificacao automatica (nao posta nada).
+            if (_updateCheckQueued) return;
+            if (!_state.Settings.AutoUpdateCheck) return;
+            _updateCheckQueued = true;
+
+            Thread thread = new Thread(delegate()
+            {
+                AppRelease release = null;
+                try
+                {
+                    release = AppUpdater.FetchLatest();
+                }
+                catch (Exception)
+                {
+                    return;
+                }
+
+                try
+                {
+                    Dispatcher.BeginInvoke(new Action(delegate()
+                    {
+                        ApplyUpdateRelease(release);
+                    }));
+                }
+                catch (Exception)
+                {
+                    // Janela fechada durante a consulta.
+                }
+            });
+            thread.IsBackground = true;
+            thread.Start();
+        }
+
+        private void ApplyUpdateRelease(AppRelease release)
+        {
+            if (release == null) return;
+
+            string version = (release.Version ?? string.Empty).Trim();
+            if (version.Length == 0) version = (release.Tag ?? string.Empty).Trim();
+            if (version.StartsWith("v", StringComparison.OrdinalIgnoreCase))
+                version = version.Substring(1);
+            if (version.Length == 0) return;
+
+            int cmp = AppUpdater.CompareVersions(version, AppIcon.Version);
+            if (cmp <= 0) return;
+            if (string.Equals(_dismissedUpdateVersion, version, StringComparison.OrdinalIgnoreCase)) return;
+
+            _updateRelease = release;
+            _updateTitle.Text = "Atualizacao disponivel";
+            _updateSub.Text = "BRstrap v" + version + " esta disponivel no GitHub. Clique em Atualizar para instalar.";
+            _updateBanner.Visibility = Visibility.Visible;
+            _state.Log("INFO", "atualizacao disponivel: v" + version + " (instalada: v" + AppIcon.Version + ")");
+        }
+
+        internal void ShowUpdateNotice(string version)
+        {
+            AppRelease release = new AppRelease();
+            release.Version = (version ?? string.Empty).Trim();
+            release.Tag = release.Version.StartsWith("v", StringComparison.OrdinalIgnoreCase)
+                ? release.Version : "v" + release.Version;
+            release.PageUrl = AppUpdater.ReleasesPage;
+            _updateRelease = release;
+            _dismissedUpdateVersion = string.Empty;
+            _updateTitle.Text = "Atualizacao disponivel";
+            _updateSub.Text = "BRstrap v" + release.Version + " esta disponivel no GitHub. Clique em Atualizar para instalar.";
+            _updateBanner.Visibility = Visibility.Visible;
+        }
+
+        // ---------- Roblox update banner ----------
+
+        private Border BuildRobloxUpdateBanner()
+        {
+            Border shell = new Border();
+            shell.Margin = new Thickness(0, 0, 0, 10);
+            shell.Padding = new Thickness(14, 10, 10, 10);
+            shell.CornerRadius = new CornerRadius(10);
+            shell.Background = Palette.Panel;
+            shell.BorderBrush = Palette.Amber;
+            shell.BorderThickness = new Thickness(1);
+            shell.Visibility = Visibility.Collapsed;
+
+            Grid grid = new Grid();
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            Border iconBox = new Border();
+            iconBox.Width = 34;
+            iconBox.Height = 34;
+            iconBox.CornerRadius = new CornerRadius(9);
+            iconBox.Background = Palette.PanelAlt;
+            iconBox.BorderBrush = Palette.Line;
+            iconBox.BorderThickness = new Thickness(1);
+            iconBox.VerticalAlignment = VerticalAlignment.Top;
+            iconBox.Margin = new Thickness(0, 2, 12, 0);
+            iconBox.Child = Palette.Icon(IconChip, 16, Palette.Amber);
+            grid.Children.Add(iconBox);
+
+            StackPanel words = new StackPanel();
+            words.VerticalAlignment = VerticalAlignment.Center;
+            words.Margin = new Thickness(0, 0, 12, 0);
+            words.Children.Add(_robloxUpdateTitle);
+            words.Children.Add(_robloxUpdateSub);
+            Grid.SetColumn(words, 1);
+            grid.Children.Add(words);
+
+            Button update = Palette.MakeButton("Atualizar", true);
+            update.Margin = new Thickness(0, 0, 8, 0);
+            update.VerticalAlignment = VerticalAlignment.Top;
+            update.MinWidth = 110;
+            update.Click += delegate
+            {
+                if (_requestRobloxUpdate != null) _requestRobloxUpdate();
+            };
+            Grid.SetColumn(update, 2);
+            grid.Children.Add(update);
+
+            TextBlock close = Palette.Label("X", 11, Palette.Muted, FontWeights.SemiBold);
+            close.FontFamily = Palette.Display;
+            close.Cursor = Cursors.Hand;
+            close.Padding = new Thickness(6, 2, 6, 2);
+            close.VerticalAlignment = VerticalAlignment.Top;
+            close.HorizontalAlignment = HorizontalAlignment.Right;
+            close.ToolTip = "Fechar";
+            close.MouseLeftButtonUp += delegate
+            {
+                if (_robloxUpdateLatest != null)
+                    _dismissedRobloxUpdateVersion = (_robloxUpdateLatest.Guid ?? string.Empty).Trim();
+                _robloxUpdateBanner.Visibility = Visibility.Collapsed;
+            };
+            Grid.SetColumn(close, 3);
+            grid.Children.Add(close);
+
+            shell.Child = grid;
+            return shell;
+        }
+
+        private void QueueRobloxUpdateCheck(bool force)
+        {
+            if (_robloxUpdateCheckQueued) return;
+
+            DateTime now = DateTime.UtcNow;
+            if (!force && (now - _lastRobloxUpdateCheck) < TimeSpan.FromMinutes(10))
+                return;
+
+            _robloxUpdateCheckQueued = true;
+            _lastRobloxUpdateCheck = now;
+
+            Thread thread = new Thread(delegate()
+            {
+                VersionCatalogResult result = null;
+                try
+                {
+                    result = VersionCatalog.Refresh(4);
+                    if (result == null || result.Versions.Count == 0)
+                        result = VersionCatalog.Cached(4);
+                }
+                catch (Exception)
+                {
+                    try { result = VersionCatalog.Cached(4); } catch (Exception) { }
+                }
+
+                RobloxVersion latest = null;
+                if (result != null && result.Versions.Count > 0)
+                    latest = result.Versions[0];
+
+                try
+                {
+                    Dispatcher.BeginInvoke(new Action(delegate()
+                    {
+                        _robloxUpdateCheckQueued = false;
+                        ApplyRobloxUpdateLatest(latest);
+                    }));
+                }
+                catch (Exception)
+                {
+                    _robloxUpdateCheckQueued = false;
+                }
+            });
+            thread.IsBackground = true;
+            thread.Start();
+        }
+
+        private void ApplyRobloxUpdateLatest(RobloxVersion latest)
+        {
+            ClientInstall installed = RobloxClient.Newest();
+            if (latest == null || string.IsNullOrEmpty(latest.Guid))
+            {
+                _robloxUpdateBanner.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            string latestGuid = RobloxClient.NormalizeVersion(latest.Guid);
+            if (installed == null)
+            {
+                // Sem Roblox instalado: nao e "desatualizado", e instalacao inicial.
+                _robloxUpdateBanner.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            string installedGuid = installed.Name;
+            bool outdated = !RobloxClient.SameVersion(installedGuid, latestGuid);
+            if (!outdated)
+            {
+                _robloxUpdateBanner.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            if (string.Equals(_dismissedRobloxUpdateVersion, latestGuid, StringComparison.OrdinalIgnoreCase))
+                return;
+
+            string offsetsVersion;
+            int offsetsCount;
+            bool offsetsCacheExists;
+            ReadOffsetsCache(out offsetsVersion, out offsetsCount, out offsetsCacheExists);
+
+            bool offsetsMatchLatest = offsetsVersion.Length > 0 &&
+                RobloxClient.SameVersion(offsetsVersion, latestGuid);
+            bool offsetsMatchInstalled = offsetsVersion.Length > 0 &&
+                RobloxClient.SameVersion(offsetsVersion, installedGuid);
+
+            string compat;
+            if (offsetsMatchLatest)
+            {
+                compat = "Offsets compativeis com a versao mais recente.";
+            }
+            else if (offsetsMatchInstalled)
+            {
+                compat = "Apos atualizar, o cache de offsets sera recriado para o novo build (compativel com a versao dos offsets).";
+            }
+            else if (offsetsVersion.Length == 0)
+            {
+                compat = "O cache de offsets sera criado/recriado automaticamente para o build instalado.";
+            }
+            else
+            {
+                compat = "Apos atualizar, o cache de offsets sera recriado para o novo build para manter compatibilidade.";
+            }
+
+            _robloxUpdateLatest = latest;
+            _robloxUpdateTitle.Text = "Atualizacao do Roblox disponivel";
+            _robloxUpdateSub.Text = "Instalada: " + installedGuid + "  |  Disponivel: " + latestGuid +
+                " (" + (latest.Version ?? "latest") + "). " + compat +
+                " Clique em Atualizar para instalar a versao compativel.";
+            _robloxUpdateBanner.Visibility = Visibility.Visible;
+
+            _state.Log("INFO", "roblox: atualizacao disponivel " + installedGuid + " -> " + latestGuid +
+                (offsetsMatchLatest ? " (offsets compativeis)" : " (offsets serao sincronizados)"));
+        }
+
+        private static void ReadOffsetsCache(out string version, out int count, out bool exists)
+        {
+            version = string.Empty;
+            count = 0;
+            exists = false;
+            try
+            {
+                string path = RvaCache.CachePath;
+                exists = System.IO.File.Exists(path);
+                if (!exists) return;
+                JObj root = Json.ParseObject(System.IO.File.ReadAllText(path));
+                version = root["version"] as string ?? string.Empty;
+                JObj flags = root["flags"] as JObj;
+                if (flags != null) count = flags.Count;
+            }
+            catch (Exception)
+            {
+                version = string.Empty;
+                count = 0;
+            }
         }
 
         // ---------- actions ----------

@@ -1,5 +1,5 @@
-// Persistent ledger of flags injected into Roblox memory: one row per flag
-// with the value and date/time of its last successful injection.
+// Persistent ledger of flags applied to Roblox memory: one row per flag
+// with the value and date/time of its last successful apply.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

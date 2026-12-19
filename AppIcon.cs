@@ -1,5 +1,4 @@
-// Icon, wordmark, and version metadata pulled from the assembly.
-using System;
+﻿using System;
 using System.IO;
 using System.Reflection;
 using System.Windows.Media.Imaging;
@@ -55,6 +54,23 @@ namespace BRStrap
                 if (version.Build > 0) text += "." + version.Build;
                 if (version.Revision > 0) text += "." + version.Revision;
                 return text;
+            }
+        }
+
+        public static System.Drawing.Icon TrayIcon()
+        {
+            try
+            {
+                using (Stream stream = Open(IconName))
+                {
+                    if (stream == null) return System.Drawing.SystemIcons.Application;
+                    // The embedded .ico contains multiple sizes; 32px reads well in the tray.
+                    return new System.Drawing.Icon(stream, 32, 32);
+                }
+            }
+            catch (Exception)
+            {
+                return System.Drawing.SystemIcons.Application;
             }
         }
 

@@ -66,6 +66,11 @@ namespace BRStrap.UI
         private DiscordPresence _presence;
         private bool _maximizeHooked;
 
+        private System.Windows.Forms.NotifyIcon _tray;
+        private System.Windows.Forms.ContextMenuStrip _trayMenu;
+        private bool _exitRequested;
+        private Window _backgroundNotice;
+
         private readonly Button[] _nav;
         private readonly Path[] _glyphs;
         private readonly TextBlock[] _navLabels;
@@ -129,14 +134,18 @@ namespace BRStrap.UI
             chrome.CornerRadius = new CornerRadius(0);
             chrome.UseAeroCaptionButtons = false;
             WindowChrome.SetWindowChrome(this, chrome);
-            StateChanged += delegate { UpdateMaximizeGlyph(); };
 
-            _dashboard = new DashboardView(_state, Show, delegate { Show(1); });
+            _dashboard = new DashboardView(_state, Show, delegate { Show(1); },
+                delegate
+                {
+                    Show(5);
+                    _settings.FocusRobloxUpdate();
+                });
             _flags = new FlagsView(_state);
             _presets = new PresetsView(_state);
             _customization = new CustomizationView(_state, ApplyBackdrop, ApplyGlass,
                 ApplyWindowLayout);
-            _settings = new SettingsView(_state, ApplyDiscordPresence);
+            _settings = new SettingsView(_state, ApplyDiscordPresence, ApplyImportedProfileVisuals);
             _logs = new LogsView(_state);
             _support = new SupportView(_state);
             _update = new UpdateView(_state, _preview);
@@ -185,7 +194,11 @@ namespace BRStrap.UI
             Content = _root;
             ApplyBackdrop();
             SourceInitialized += delegate { ApplyWindowGlass(); };
-            Loaded += delegate { InstallMaximizeHook(); };
+            Loaded += delegate
+            {
+                InstallMaximizeHook();
+                PlayStartupAnimation();
+            };
 
             _toastTimer = new DispatcherTimer();
             _toastTimer.Interval = TimeSpan.FromSeconds(5.5);
@@ -205,7 +218,7 @@ namespace BRStrap.UI
                 if (!Dispatcher.CheckAccess()) return;
                 _dashboard.Refresh();
             };
-            _state.MemoryInjected += ShowInjectionToast;
+            _state.MemoryAppliedEvent += ShowApplyToast;
 
             if (!_preview)
             {
@@ -274,10 +287,33 @@ namespace BRStrap.UI
                 _state.Log("OK", "conjunto: " + restored + " flags carregadas de " + ClientSettings.SetPath);
             else
                 _state.Log("INFO", "conjunto: vazio (" + ClientSettings.SetPath + ")");
+            _state.CaptureSessionBaseline();
             _dashboard.Refresh();
 
             Show(0);
             RefreshChrome();
+
+            StateChanged += delegate
+            {
+                UpdateMaximizeGlyph();
+                if (!_preview && !_closing && !_exitRequested && WindowState == WindowState.Minimized)
+                    MinimizeToTray();
+            };
+
+            Closing += delegate(object sender, System.ComponentModel.CancelEventArgs e)
+            {
+                if (_preview || _exitRequested || _closing) return;
+                try
+                {
+                    if (System.Windows.Application.Current != null &&
+                        System.Windows.Application.Current.Dispatcher.HasShutdownStarted)
+                        return;
+                }
+                catch (Exception) { }
+
+                e.Cancel = true;
+                MinimizeToTray();
+            };
 
             Closed += delegate
             {
@@ -289,6 +325,7 @@ namespace BRStrap.UI
                     if (_backdropPlayer != null) _backdropPlayer.Stop();
                     if (_presence != null) _presence.Dispose();
                     if (_assistant != null) _assistant.Close();
+                    DisposeTray();
                 }
                 catch (Exception)
                 {
@@ -358,6 +395,39 @@ namespace BRStrap.UI
                 // Never let a cleanup/apply failure stop the window from opening.
                 _state.Log("WARN", "ao abrir: " + ex.Message);
             }
+        }
+
+        private void PlayStartupAnimation()
+        {
+            try
+            {
+                if (_root == null) return;
+
+                _root.Opacity = 0;
+                ScaleTransform scale = new ScaleTransform(0.965, 0.965);
+                TranslateTransform slide = new TranslateTransform(0, 28);
+                TransformGroup group = new TransformGroup();
+                group.Children.Add(scale);
+                group.Children.Add(slide);
+                _root.RenderTransformOrigin = new Point(0.5, 0.5);
+                _root.RenderTransform = group;
+
+                DoubleAnimation fade = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(420));
+                fade.EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut };
+                _root.BeginAnimation(UIElement.OpacityProperty, fade);
+
+                DoubleAnimation sx = new DoubleAnimation(0.965, 1.0, TimeSpan.FromMilliseconds(460));
+                sx.EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut };
+                DoubleAnimation sy = new DoubleAnimation(0.965, 1.0, TimeSpan.FromMilliseconds(460));
+                sy.EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut };
+                scale.BeginAnimation(ScaleTransform.ScaleXProperty, sx);
+                scale.BeginAnimation(ScaleTransform.ScaleYProperty, sy);
+
+                DoubleAnimation move = new DoubleAnimation(28, 0, TimeSpan.FromMilliseconds(460));
+                move.EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut };
+                slide.BeginAnimation(TranslateTransform.YProperty, move);
+            }
+            catch (Exception) { }
         }
 
         private void ReleaseAppliedState()
@@ -438,6 +508,29 @@ namespace BRStrap.UI
             Top = area.Top + Math.Max(0, (area.Height - Height) / 2);
         }
 
+
+        private void ApplyImportedProfileVisuals()
+        {
+            try
+            {
+                ApplyWindowLayout();
+            }
+            catch (Exception ex)
+            {
+                _state.Log("WARN", "perfil: falha ao aplicar layout: " + ex.Message);
+            }
+
+            try
+            {
+                ApplyGlass();
+            }
+            catch (Exception ex)
+            {
+                _state.Log("WARN", "perfil: falha ao aplicar visual: " + ex.Message);
+            }
+
+            RefreshChrome();
+        }
         // Work area of the monitor the window is on; SystemParameters.WorkArea
         // is always the primary one and would drag the window back there.
         private Rect WorkArea()
@@ -534,7 +627,7 @@ namespace BRStrap.UI
             controls.HorizontalAlignment = HorizontalAlignment.Right;
 
             controls.Children.Add(CaptionButton("minimizar", "M 0,5 L 10,5", hover,
-                delegate { SystemCommands.MinimizeWindow(this); }));
+                delegate { MinimizeToTray(); }));
 
             _maxGlyph = CaptionPath("M 0.5,0.5 L 9.5,0.5 L 9.5,9.5 L 0.5,9.5 Z");
             _restoreGlyph = CaptionPath("M 0,2.5 L 7.5,2.5 L 7.5,10 L 0,10 Z M 2.5,0 L 10,0 L 10,7.5 L 7.5,7.5");
@@ -1279,7 +1372,7 @@ namespace BRStrap.UI
             {
                 string details = install == null ? "Roblox não instalado"
                     : running > 0 ? "Roblox rodando" : "Roblox parado";
-                int flags = _state.Injected > 0 ? _state.Injected : _state.Loaded.Count;
+                int flags = _state.AppliedCount > 0 ? _state.AppliedCount : _state.Loaded.Count;
                 _presence.SetState(details, flags + (flags == 1 ? " flag" : " flags"));
             }
 
@@ -1330,7 +1423,7 @@ namespace BRStrap.UI
             line.Children.Add(_toastIcon);
 
             StackPanel words = new StackPanel();
-            _toastEyebrow = Palette.Label("INJEÇÃO CONCLUÍDA", 10, Palette.Accent, FontWeights.SemiBold);
+            _toastEyebrow = Palette.Label("APLICAÇÃO CONCLUÍDA", 10, Palette.Accent, FontWeights.SemiBold);
             words.Children.Add(_toastEyebrow);
 
             _toastHeadline = Palette.Label("0 flags injetadas na memória", 16,
@@ -1386,7 +1479,7 @@ namespace BRStrap.UI
             return shell;
         }
 
-        private void ShowInjectionToast(MemoryReport report)
+        private void ShowApplyToast(MemoryReport report)
         {
             if (_toast == null || report == null) return;
 
@@ -1396,7 +1489,7 @@ namespace BRStrap.UI
             // Outline and progress bar follow the primary button colour. The
             // icon keeps the semantic green check or partial warning.
             _toast.BorderBrush = Palette.Accent;
-            _toastEyebrow.Text = full ? "INJEÇÃO CONCLUÍDA" : "INJEÇÃO PARCIAL";
+            _toastEyebrow.Text = full ? "APLICAÇÃO CONCLUÍDA" : "APLICAÇÃO PARCIAL";
             _toastEyebrow.Foreground = Palette.Accent;
             _toastIcon.Background = full ? Palette.GoodDim : Palette.AccentDim;
             _toastTick.Text = full ? "✓" : "!";
@@ -1413,9 +1506,9 @@ namespace BRStrap.UI
                 new GridLength(1.0 - fraction, GridUnitType.Star);
 
             _toastHeadline.Text = full
-                ? report.Applied.ToString(CultureInfo.InvariantCulture) + " flags injetadas na memória"
+                ? report.Applied.ToString(CultureInfo.InvariantCulture) + " flags aplicadas na memória"
                 : report.Applied.ToString(CultureInfo.InvariantCulture) + " de " +
-                  report.Total.ToString(CultureInfo.InvariantCulture) + " flags injetadas na memória";
+                  report.Total.ToString(CultureInfo.InvariantCulture) + " flags aplicadas na memória";
             _toastSub.Text = ToastDetail(report, full);
 
             _toast.BeginAnimation(UIElement.OpacityProperty, null);
@@ -1489,6 +1582,327 @@ namespace BRStrap.UI
             _toast.Visibility = Visibility.Collapsed;
         }
 
+        private void MinimizeToTray()
+        {
+            if (_preview || _closing) return;
+            EnsureTray();
+            ShowInTaskbar = false;
+            Hide();
+            ShowBackgroundNotice();
+        }
+
+                private void ShowBackgroundNotice()
+        {
+            if (_tray == null) return;
+
+            try
+            {
+                ShowTrayNoticeWindow();
+            }
+            catch (Exception)
+            {
+                try
+                {
+                    _tray.BalloonTipTitle = "BRstrap ainda est\u00E1 aberto";
+                    _tray.BalloonTipText = "O BRstrap continua em segundo plano. Clique no \u00EDcone para abrir, ou use o menu do \u00EDcone para fechar.";
+                    _tray.BalloonTipIcon = System.Windows.Forms.ToolTipIcon.Info;
+                    _tray.ShowBalloonTip(4000);
+                }
+                catch (Exception) { }
+            }
+        }
+
+        private void ShowTrayNoticeWindow()
+        {
+            if (_preview || _closing) return;
+
+            Window old = _backgroundNotice;
+            _backgroundNotice = null;
+            if (old != null)
+            {
+                try { old.Close(); } catch (Exception) { }
+            }
+
+            SolidColorBrush bg = new SolidColorBrush(Color.FromRgb(0x14, 0x15, 0x18));
+            SolidColorBrush border = new SolidColorBrush(Color.FromRgb(0x2C, 0x2F, 0x36));
+            SolidColorBrush text = new SolidColorBrush(Color.FromRgb(0xF3, 0xF4, 0xF6));
+            SolidColorBrush muted = new SolidColorBrush(Color.FromRgb(0xA8, 0xAD, 0xB7));
+            Brush accent = Palette.Accent;
+            Brush accentDim = Palette.AccentDim;
+            SolidColorBrush closeFg = new SolidColorBrush(Color.FromRgb(0x9A, 0x9F, 0xA8));
+            SolidColorBrush closeHover = new SolidColorBrush(Color.FromRgb(0x2A, 0x2D, 0x33));
+            bg.Freeze();
+            border.Freeze();
+            text.Freeze();
+            muted.Freeze();
+            closeFg.Freeze();
+            closeHover.Freeze();
+
+            Color accentColor = Palette.Accent.Color;
+            SolidColorBrush accentBorder = new SolidColorBrush(Color.FromArgb(90, accentColor.R, accentColor.G, accentColor.B));
+            accentBorder.Freeze();
+
+            Border shell = new Border();
+            shell.Background = bg;
+            shell.BorderBrush = border;
+            shell.BorderThickness = new Thickness(1);
+            shell.CornerRadius = new CornerRadius(14);
+            shell.Padding = new Thickness(0);
+            shell.Margin = new Thickness(16);
+            shell.SnapsToDevicePixels = true;
+            shell.Effect = new DropShadowEffect
+            {
+                Color = Colors.Black,
+                BlurRadius = 30,
+                ShadowDepth = 8,
+                Opacity = 0.40,
+                Direction = 270
+            };
+
+            Grid root = new Grid();
+            root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(4) });
+            root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+            Border accentBar = new Border();
+            accentBar.Background = accent;
+            accentBar.CornerRadius = new CornerRadius(14, 0, 0, 14);
+            root.Children.Add(accentBar);
+
+            Grid content = new Grid();
+            content.Margin = new Thickness(16, 16, 14, 15);
+            content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            Grid.SetColumn(content, 1);
+            root.Children.Add(content);
+
+            Border iconWrap = new Border();
+            iconWrap.Width = 42;
+            iconWrap.Height = 42;
+            iconWrap.CornerRadius = new CornerRadius(11);
+            iconWrap.Background = accentDim;
+            iconWrap.BorderBrush = accentBorder;
+            iconWrap.BorderThickness = new Thickness(1);
+            iconWrap.VerticalAlignment = VerticalAlignment.Top;
+            iconWrap.Margin = new Thickness(0, 1, 14, 0);
+
+            Image mark = new Image();
+            mark.Source = AppIcon.Mark();
+            mark.Width = 24;
+            mark.Height = 16;
+            mark.Stretch = Stretch.Uniform;
+            mark.HorizontalAlignment = HorizontalAlignment.Center;
+            mark.VerticalAlignment = VerticalAlignment.Center;
+            mark.SnapsToDevicePixels = true;
+            RenderOptions.SetBitmapScalingMode(mark, BitmapScalingMode.HighQuality);
+            iconWrap.Child = mark;
+            content.Children.Add(iconWrap);
+
+            StackPanel words = new StackPanel();
+            words.VerticalAlignment = VerticalAlignment.Center;
+
+            TextBlock eyebrow = new TextBlock();
+            eyebrow.Text = "BRSTRAP";
+            eyebrow.FontFamily = Palette.Ui;
+            eyebrow.FontSize = 10;
+            eyebrow.FontWeight = FontWeights.SemiBold;
+            eyebrow.Foreground = accent;
+            words.Children.Add(eyebrow);
+
+            TextBlock title = new TextBlock();
+            title.Text = "Ainda rodando em segundo plano";
+            title.FontFamily = Palette.Ui;
+            title.FontSize = 17;
+            title.FontWeight = FontWeights.SemiBold;
+            title.Foreground = text;
+            title.Margin = new Thickness(0, 3, 0, 0);
+            title.TextWrapping = TextWrapping.Wrap;
+            words.Children.Add(title);
+
+            TextBlock body = new TextBlock();
+            body.Text = "O BRstrap continua ativo na bandeja.\nClique aqui para abrir ou use o menu do \u00EDcone para fechar.";
+            body.FontFamily = Palette.Ui;
+            body.FontSize = 12.5;
+            body.Foreground = muted;
+            body.Margin = new Thickness(0, 6, 0, 0);
+            body.TextWrapping = TextWrapping.Wrap;
+            body.LineHeight = 19;
+            words.Children.Add(body);
+
+            Grid.SetColumn(words, 1);
+            content.Children.Add(words);
+
+            Border close = new Border();
+            close.Width = 28;
+            close.Height = 28;
+            close.CornerRadius = new CornerRadius(7);
+            close.Background = Brushes.Transparent;
+            close.VerticalAlignment = VerticalAlignment.Top;
+            close.HorizontalAlignment = HorizontalAlignment.Right;
+            close.Margin = new Thickness(10, -2, -2, 0);
+            close.Cursor = Cursors.Hand;
+
+            TextBlock closeText = new TextBlock();
+            closeText.Text = "\u00D7";
+            closeText.FontFamily = Palette.Ui;
+            closeText.FontSize = 16;
+            closeText.Foreground = closeFg;
+            closeText.HorizontalAlignment = HorizontalAlignment.Center;
+            closeText.VerticalAlignment = VerticalAlignment.Center;
+            closeText.Margin = new Thickness(0, -1, 0, 0);
+            close.Child = closeText;
+            Grid.SetColumn(close, 2);
+            content.Children.Add(close);
+
+            shell.Child = root;
+
+            Window notice = new Window();
+            notice.WindowStyle = WindowStyle.None;
+            notice.ResizeMode = ResizeMode.NoResize;
+            notice.AllowsTransparency = true;
+            notice.Background = Brushes.Transparent;
+            notice.ShowInTaskbar = false;
+            notice.ShowActivated = false;
+            notice.Topmost = true;
+            notice.SizeToContent = SizeToContent.WidthAndHeight;
+            notice.MaxWidth = 430;
+            notice.MinWidth = 390;
+            notice.Content = shell;
+            notice.Opacity = 0;
+
+            DispatcherTimer hideTimer = new DispatcherTimer();
+            hideTimer.Interval = TimeSpan.FromMilliseconds(5200);
+            hideTimer.Tick += delegate
+            {
+                hideTimer.Stop();
+                try { notice.Close(); } catch (Exception) { }
+            };
+
+            close.MouseEnter += delegate { close.Background = closeHover; };
+            close.MouseLeave += delegate { close.Background = Brushes.Transparent; };
+            close.MouseLeftButtonUp += delegate(object sender, MouseButtonEventArgs e)
+            {
+                e.Handled = true;
+                try { hideTimer.Stop(); } catch (Exception) { }
+                try { notice.Close(); } catch (Exception) { }
+            };
+            shell.MouseLeftButtonUp += delegate(object sender, MouseButtonEventArgs e)
+            {
+                if (close.IsMouseOver) return;
+                try { hideTimer.Stop(); } catch (Exception) { }
+                try { notice.Close(); } catch (Exception) { }
+                try { ShowFromTray(); } catch (Exception) { }
+            };
+            notice.Closed += delegate
+            {
+                try { hideTimer.Stop(); } catch (Exception) { }
+                if (object.ReferenceEquals(_backgroundNotice, notice)) _backgroundNotice = null;
+            };
+
+            _backgroundNotice = notice;
+            notice.Show();
+            notice.UpdateLayout();
+
+            Rect work = WorkArea();
+            notice.Left = work.Right - notice.ActualWidth - 8;
+            notice.Top = work.Bottom - notice.ActualHeight - 8;
+
+            DoubleAnimation fade = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180));
+            fade.EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut };
+            notice.BeginAnimation(UIElement.OpacityProperty, fade);
+            hideTimer.Start();
+        }
+
+        private void ShowFromTray()
+        {
+            if (_closing) return;
+            try
+            {
+                Window notice = _backgroundNotice;
+                _backgroundNotice = null;
+                if (notice != null)
+                {
+                    try { notice.Close(); } catch (Exception) { }
+                }
+
+                Show();
+                ShowInTaskbar = true;
+                if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+                Activate();
+                UpdateMaximizeGlyph();
+            }
+            catch (Exception) { }
+        }
+        private void ExitFromTray()
+        {
+            if (_closing) return;
+            _exitRequested = true;
+            try { DisposeTray(); } catch (Exception) { }
+            try { Close(); }
+            catch (Exception)
+            {
+                try { System.Windows.Application.Current.Shutdown(); } catch (Exception) { }
+            }
+        }
+
+        private void EnsureTray()
+        {
+            if (_tray != null || _preview) return;
+
+            _trayMenu = new System.Windows.Forms.ContextMenuStrip();
+            _trayMenu.ShowImageMargin = false;
+
+            System.Windows.Forms.ToolStripMenuItem openItem = new System.Windows.Forms.ToolStripMenuItem("Abrir BRstrap");
+            openItem.Font = new System.Drawing.Font(openItem.Font, System.Drawing.FontStyle.Bold);
+            openItem.Click += delegate { Dispatcher.BeginInvoke(new Action(ShowFromTray)); };
+            _trayMenu.Items.Add(openItem);
+
+            _trayMenu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
+
+            System.Windows.Forms.ToolStripMenuItem closeItem = new System.Windows.Forms.ToolStripMenuItem("Fechar BRstrap");
+            closeItem.Click += delegate { Dispatcher.BeginInvoke(new Action(ExitFromTray)); };
+            _trayMenu.Items.Add(closeItem);
+
+            _tray = new System.Windows.Forms.NotifyIcon();
+            _tray.Icon = AppIcon.TrayIcon();
+            _tray.Text = "BRstrap " + AppIcon.Version;
+            _tray.Visible = true;
+            _tray.ContextMenuStrip = _trayMenu;
+            _tray.DoubleClick += delegate { Dispatcher.BeginInvoke(new Action(ShowFromTray)); };
+            _tray.BalloonTipClicked += delegate { Dispatcher.BeginInvoke(new Action(ShowFromTray)); };
+        }
+
+        private void DisposeTray()
+        {
+            System.Windows.Forms.NotifyIcon tray = _tray;
+            System.Windows.Forms.ContextMenuStrip menu = _trayMenu;
+            Window notice = _backgroundNotice;
+            _tray = null;
+            _trayMenu = null;
+            _backgroundNotice = null;
+
+            try { if (notice != null) notice.Close(); } catch (Exception) { }
+
+            try
+            {
+                if (tray != null)
+                {
+                    tray.Visible = false;
+                    System.Drawing.Icon icon = tray.Icon;
+                    tray.Icon = null;
+                    tray.Dispose();
+                    if (icon != null) icon.Dispose();
+                }
+            }
+            catch (Exception) { }
+
+            try
+            {
+                if (menu != null) menu.Dispose();
+            }
+            catch (Exception) { }
+        }
+
         private void Show(int page)
         {
             _page = page;
@@ -1555,6 +1969,12 @@ namespace BRStrap.UI
         public void ShowPage(int page)
         {
             Show(page);
+        }
+
+        // Test hook: preview the dashboard update banner without touching GitHub.
+        internal void ShowUpdateNoticePreview(string version)
+        {
+            _dashboard.ShowUpdateNotice(version);
         }
     }
 }

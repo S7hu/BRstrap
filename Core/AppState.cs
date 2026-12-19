@@ -190,14 +190,14 @@ namespace BRStrap.Core
         public readonly ObservableCollection<FlagEntry> Loaded = new ObservableCollection<FlagEntry>();
         public readonly ObservableCollection<LogRow> Logs = new ObservableCollection<LogRow>();
 
-        public int Injected;
+        public int AppliedCount;
         public string LastApplyText = "nunca";
 
         // Name of the preset currently loaded in the list, if any. Used to
         // write a clear old -> new entry when the user switches presets.
         public string ActivePreset { get; private set; }
 
-        // Direct injection counters, refreshed by the manual apply and the
+        // Direct apply counters, refreshed by the manual apply and the
         // auto-reapply timer. MemoryRunning is false while the client is closed.
         public int MemoryApplied;
         public int MemoryTotal;
@@ -206,9 +206,10 @@ namespace BRStrap.Core
         private int _lastRunning;
         private int _autoTickCount;
         private int _burstPass;
-        private bool _announceNextInjection;
+        private bool _announceNextApply;
         private DateTime _clientSeen = DateTime.MinValue;
         private DateTime _lastMemorySweep = DateTime.MinValue;
+        private DateTime _buildCacheStamp = DateTime.MinValue;
         private string _lastMemorySignature = string.Empty;
         private readonly HashSet<string> _memoryRecordedFlags =
             new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -217,8 +218,22 @@ namespace BRStrap.Core
         private DateTime _presetFlagsAt = DateTime.MinValue;
         private readonly bool _persistLogs;
         private bool _setLoadFailed;
-        private readonly ExecutorWatch _executorWatch;
-        private bool _executorConfigured;
+
+        private sealed class FlagSnapshot
+        {
+            public string Name = string.Empty;
+            public string Value = string.Empty;
+            public FlagType Type;
+            public bool Include = true;
+            public string Origin = "custom";
+        }
+
+        private readonly Dictionary<string, FlagSnapshot> _sessionBase =
+            new Dictionary<string, FlagSnapshot>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, FlagSnapshot> _appliedBase =
+            new Dictionary<string, FlagSnapshot>(StringComparer.OrdinalIgnoreCase);
+        private string _sessionPreset = string.Empty;
+        private string _appliedPreset = string.Empty;
 
         // Burst schedule used after the client appears: 500/1000/2000/4000 ms,
         // then the configured reapply interval.
@@ -226,7 +241,7 @@ namespace BRStrap.Core
 
         public event Action Changed;
         public event Action LogAdded;
-        internal event Action<MemoryReport> MemoryInjected;
+        internal event Action<MemoryReport> MemoryAppliedEvent;
 
         public AppState(Catalog catalog, Settings settings)
             : this(catalog, settings, true)
@@ -239,7 +254,6 @@ namespace BRStrap.Core
             Settings = settings;
             SessionStarted = DateTime.Now;
             _persistLogs = persistLogs;
-            _executorWatch = new ExecutorWatch(Log);
             RobloxClient.SetPreferred(settings.PreferredVersion);
         }
 
@@ -355,13 +369,13 @@ namespace BRStrap.Core
                 for (int i = 0; i < Loaded.Count; i++)
                 {
                     if (!string.Equals(Loaded[i].Name, name, StringComparison.OrdinalIgnoreCase)) continue;
-                    Log("WARN", "modo presets: alteração de flags está bloqueada; " +
-                        "carregue um preset na página Presets");
+                    Log("WARN", "modo presets: alteracao de flags esta bloqueada; " +
+                        "carregue um preset na pagina Presets");
                     return Loaded[i];
                 }
 
-                Log("WARN", "modo presets: adicionar flags está bloqueado; " +
-                    "carregue um preset na página Presets");
+                Log("WARN", "modo presets: adicionar flags esta bloqueado; " +
+                    "carregue um preset na pagina Presets");
                 return null;
             }
 
@@ -586,8 +600,8 @@ namespace BRStrap.Core
         }
 
         // Loaded entries allowed by preset-only mode plus the FPS overlay, for
-        // CLI injection.
-        public IList<FlagEntry> InjectionEntries()
+        // CLI apply.
+        public IList<FlagEntry> MemoryApplyEntries()
         {
             return MemoryEntries();
         }
@@ -600,8 +614,8 @@ namespace BRStrap.Core
         {
             if (Settings.PresetOnly)
             {
-                Log("WARN", "modo presets: framerate cap está bloqueado; " +
-                    "carregue um preset na página Presets");
+                Log("WARN", "modo presets: framerate cap esta bloqueado; " +
+                    "carregue um preset na pagina Presets");
                 return null;
             }
 
@@ -678,8 +692,8 @@ namespace BRStrap.Core
             }
 
             if (!quiet)
-                Log("INFO", "injeção: " + payload.Count +
-                    " flags marcadas · memória primeiro, arquivos depois");
+                Log("INFO", "aplicacao: " + payload.Count +
+                    " flags marcadas · memoria primeiro, arquivos depois");
 
             // Memory first: the running client sees the values now; the file
             // covers the next launch.
@@ -698,31 +712,31 @@ namespace BRStrap.Core
             if (!quiet)
             {
                 for (int i = 0; i < memory.Messages.Count; i++)
-                    Log("WARN", "memória: " + memory.Messages[i]);
+                    Log("WARN", "memoria: " + memory.Messages[i]);
 
                 if (memory.ClientRunning)
                 {
                     if (memory.Applied > 0)
-                        Log("OK", "memória: " + memory.Applied + "/" + memory.Total +
-                            " flags injetadas · " + memory.Clients + " cliente(s)" +
+                        Log("OK", "memoria: " + memory.Applied + "/" + memory.Total +
+                            " flags aplicadas · " + memory.Clients + " cliente(s)" +
                             PidText(memory));
 
                     if (memory.Failed > 0 || memory.Missing > 0)
-                        Log("WARN", "memória: " + memory.Failed + " falharam, " +
+                        Log("WARN", "memoria: " + memory.Failed + " falharam, " +
                             memory.Missing + " ausentes, " + memory.Skipped + " ignoradas" +
                             MissingText(memory));
                 }
                 else
                 {
-                    Log("INFO", "Roblox fechado: a injeção em memória entra quando o cliente abrir");
+                    Log("INFO", "Roblox fechado: a aplicacao em memoria entra quando o cliente abrir");
                 }
             }
 
             if (memory.ClientRunning && memory.Applied > 0)
             {
-                _announceNextInjection = false;
-                Action<MemoryReport> injected = MemoryInjected;
-                if (injected != null) injected(memory);
+                _announceNextApply = false;
+                Action<MemoryReport> appliedEvt = MemoryAppliedEvent;
+                if (appliedEvt != null) appliedEvt(memory);
             }
 
             ApplyResult result = ClientSettings.Apply(payload);
@@ -730,7 +744,7 @@ namespace BRStrap.Core
             result.Changes.Clear();
             result.Changes.AddRange(changes);
 
-            Injected = payload.Count;
+            AppliedCount = payload.Count;
             LastApplyText = DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
 
             for (int i = 0; i < result.Errors.Count; i++) Log("WARN", result.Errors[i]);
@@ -752,6 +766,7 @@ namespace BRStrap.Core
                 Log("WARN", "Aplicado com " + result.Errors.Count + " erro(s)");
 
             Save();
+            MarkAppliedBaseline();
             Notify();
             return result;
         }
@@ -780,9 +795,9 @@ namespace BRStrap.Core
 
         // Records each successfully applied flag in the persistent memory
         // ledger. On the first pass for a Roblox client (or a manual apply),
-        // every injected flag gets the current date/time; later auto-reapply
+        // every applied flag gets the current date/time; later auto-reapply
         // ticks only refresh flags whose value actually changed or that were
-        // newly injected, so the table shows meaningful dates and does not
+        // newly applied, so the table shows meaningful dates and does not
         // rewrite the file every second.
         private void RecordMemoryFlags(MemoryReport report, bool forceAll)
         {
@@ -823,7 +838,7 @@ namespace BRStrap.Core
             }
             catch (Exception ex)
             {
-                Log("WARN", "memória: histórico não salvo: " + ex.Message);
+                Log("WARN", "memoria: historico nao salvo: " + ex.Message);
             }
         }
 
@@ -874,21 +889,7 @@ namespace BRStrap.Core
             _autoTickCount++;
             if ((_autoTickCount % 4) == 1) AutoTickFiles();
             AutoTickMemory();
-            AutoTickExecutorWatch();
-        }
-
-        // The watcher is configured on the first tick, not in the constructor:
-        // the selftest creates AppState objects and must not read processes.
-        // It is always on while the app is open: local, visible in the log, and
-        // limited to this machine.
-        private void AutoTickExecutorWatch()
-        {
-            if (!_executorConfigured)
-            {
-                _executorConfigured = true;
-                _executorWatch.Configure(true, string.Empty);
-            }
-            _executorWatch.Tick();
+            if ((_autoTickCount % 20) == 3) AutoTickBuildOffsets();
         }
 
         private void AutoTickFiles()
@@ -942,13 +943,13 @@ namespace BRStrap.Core
                 {
                     _lastRunning = 0;
                     _burstPass = 0;
-                    _announceNextInjection = false;
+                    _announceNextApply = false;
                     MemoryRunning = false;
                     MemoryApplied = 0;
                     _lastMemorySignature = string.Empty;
                     _memoryRecordedFlags.Clear();
                     _memoryRecordedPids = string.Empty;
-                    Log("INFO", "memória: Roblox fechou; injeção em memória pausada");
+                    Log("INFO", "memoria: Roblox fechou; aplicacao em memoria pausada");
                     Notify();
                 }
                 return;
@@ -962,9 +963,9 @@ namespace BRStrap.Core
             {
                 _clientSeen = now;
                 _burstPass = 0;
-                _announceNextInjection = true;
+                _announceNextApply = true;
                 _lastMemorySweep = DateTime.MinValue;
-                Log("INFO", "memória: Roblox detectado; injeção sincronizada iniciada");
+                Log("INFO", "memoria: Roblox detectado; aplicacao sincronizada iniciada");
                 Notify();
             }
 
@@ -1001,16 +1002,16 @@ namespace BRStrap.Core
             _lastMemorySignature = signature;
             Notify();
 
-            if (_announceNextInjection && report.ClientRunning && report.Applied > 0)
+            if (_announceNextApply && report.ClientRunning && report.Applied > 0)
             {
-                _announceNextInjection = false;
-                Action<MemoryReport> injected = MemoryInjected;
-                if (injected != null) injected(report);
+                _announceNextApply = false;
+                Action<MemoryReport> appliedEvt = MemoryAppliedEvent;
+                if (appliedEvt != null) appliedEvt(report);
             }
 
             if (!report.ClientRunning)
             {
-                Log("WARN", "memória: " + (report.Error ?? "cliente não acessível"));
+                Log("WARN", "memoria: " + (report.Error ?? "cliente nao acessível"));
                 return;
             }
 
@@ -1018,11 +1019,11 @@ namespace BRStrap.Core
                 Log("INFO", "valor alterado: " + report.Changes[i].Text);
 
             if (report.Applied > 0)
-                Log("OK", "memória: " + report.Applied + "/" + report.Total +
+                Log("OK", "memoria: " + report.Applied + "/" + report.Total +
                     " reaplicadas em " + report.Clients + " cliente(s)" + PidText(report));
 
             if (report.Failed > 0 || report.Missing > 0)
-                Log("WARN", "memória: " + report.Failed + " falharam, " +
+                Log("WARN", "memoria: " + report.Failed + " falharam, " +
                     report.Missing + " ausentes" + MissingText(report));
         }
 
@@ -1030,7 +1031,7 @@ namespace BRStrap.Core
         {
             if (_setLoadFailed && Loaded.Count == 0)
             {
-                Log("WARN", "conjunto salvo ilegível: não sobrescrevi " + ClientSettings.SetPath);
+                Log("WARN", "conjunto salvo ilegivel: nao sobrescrevi " + ClientSettings.SetPath);
                 return;
             }
 
@@ -1048,15 +1049,15 @@ namespace BRStrap.Core
             }
             catch (IOException ex)
             {
-                Log("WARN", "não salvou o conjunto: " + ex.Message);
+                Log("WARN", "nao salvou o conjunto: " + ex.Message);
             }
             catch (UnauthorizedAccessException ex)
             {
-                Log("WARN", "não salvou o conjunto: " + ex.Message);
+                Log("WARN", "nao salvou o conjunto: " + ex.Message);
             }
             catch (System.Security.SecurityException ex)
             {
-                Log("WARN", "não salvou o conjunto: " + ex.Message);
+                Log("WARN", "nao salvou o conjunto: " + ex.Message);
             }
         }
 
@@ -1066,8 +1067,8 @@ namespace BRStrap.Core
             List<FlagSeed> saved = Library.LoadSetDetailed(ClientSettings.SetPath, out failed);
             _setLoadFailed = failed;
             if (failed)
-                Log("WARN", "conjunto: não consegui ler " + ClientSettings.SetPath +
-                    " (o arquivo não será sobrescrito)");
+                Log("WARN", "conjunto: nao consegui ler " + ClientSettings.SetPath +
+                    " (o arquivo nao sera sobrescrito)");
 
             for (int i = 0; i < saved.Count; i++)
             {
@@ -1084,7 +1085,7 @@ namespace BRStrap.Core
                 Library.LoadSetDetailed(Library.PresetPath(name));
             if (saved.Count == 0)
             {
-                Log("WARN", "preset vazio ou ilegível: " + name);
+                Log("WARN", "preset vazio ou ilegivel: " + name);
                 return;
             }
 
@@ -1139,17 +1140,17 @@ namespace BRStrap.Core
             }
             catch (IOException ex)
             {
-                Log("WARN", "não salvou o preset: " + ex.Message);
+                Log("WARN", "nao salvou o preset: " + ex.Message);
                 return false;
             }
             catch (UnauthorizedAccessException ex)
             {
-                Log("WARN", "não salvou o preset: " + ex.Message);
+                Log("WARN", "nao salvou o preset: " + ex.Message);
                 return false;
             }
             catch (System.Security.SecurityException ex)
             {
-                Log("WARN", "não salvou o preset: " + ex.Message);
+                Log("WARN", "nao salvou o preset: " + ex.Message);
                 return false;
             }
         }
@@ -1159,6 +1160,425 @@ namespace BRStrap.Core
         {
             ApplyValueLock();
             Notify();
+        }
+
+        // Pulls the per-build offset scan into the live catalog so the flag
+        // pages offer every flag the installed client exposes and the shown
+        // RVA is the one from the current build.
+        public int MergeBuildOffsets()
+        {
+            try
+            {
+                ClientInstall active = RobloxClient.Newest();
+                string activeVersion = active == null ? string.Empty : active.Name;
+                return MergeBuildOffsets(RvaCache.LoadAny(), activeVersion);
+            }
+            catch (Exception)
+            {
+                return 0;
+            }
+        }
+
+        // Applies a scanned cache only when it belongs to the active build. An
+        // offsets.json left behind by a failed scan after a Roblox update must
+        // not overwrite the catalog RVAs with another build's addresses.
+        internal int MergeBuildOffsets(RvaCache cache, string activeVersion)
+        {
+            try
+            {
+                if (cache == null || cache.Version.Length == 0 || cache.Rvas.Count == 0) return 0;
+                if (!RobloxClient.SameVersion(activeVersion, cache.Version)) return 0;
+
+                int updatedBefore = Catalog.BuildScanUpdated;
+                int added = Catalog.MergeBuildScan(cache.Rvas, cache.Version);
+                if (added > 0)
+                    Log("INFO", "catálogo: +" + added + " flags do build " + cache.Version);
+                if (added > 0 || Catalog.BuildScanUpdated != updatedBefore) RefreshViews();
+                return added;
+            }
+            catch (Exception)
+            {
+                return 0;
+            }
+        }
+
+        // The memory pass rewrites offsets.json whenever it scans a build.
+        // Watching the file stamp keeps the catalog in sync without parsing
+        // the cache every tick.
+        private void AutoTickBuildOffsets()
+        {
+            try
+            {
+                string path = RvaCache.CachePath;
+                if (!File.Exists(path)) return;
+
+                DateTime stamp = File.GetLastWriteTimeUtc(path);
+                if (stamp == _buildCacheStamp) return;
+                _buildCacheStamp = stamp;
+                MergeBuildOffsets();
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private static FlagSnapshot Snap(FlagEntry entry)
+        {
+            return new FlagSnapshot
+            {
+                Name = entry == null ? string.Empty : (entry.Name ?? string.Empty),
+                Value = entry == null ? string.Empty : (entry.Value ?? string.Empty),
+                Type = entry == null ? FlagType.Text : entry.Type,
+                Include = entry != null && entry.Include,
+                Origin = entry == null ? "custom" : (entry.Origin ?? "custom")
+            };
+        }
+
+        private static FlagSnapshot Snap(FlagSeed seed)
+        {
+            return new FlagSnapshot
+            {
+                Name = seed == null ? string.Empty : (seed.Name ?? string.Empty),
+                Value = seed == null ? string.Empty : (seed.Value ?? string.Empty),
+                Type = seed == null ? FlagType.Text : seed.Type,
+                Include = seed != null && seed.Enabled,
+                Origin = seed == null ? "custom" : (seed.Origin ?? "custom")
+            };
+        }
+
+        private void CaptureSnapshot(Dictionary<string, FlagSnapshot> target)
+        {
+            target.Clear();
+            for (int i = 0; i < Loaded.Count; i++)
+            {
+                FlagEntry entry = Loaded[i];
+                if (entry == null || string.IsNullOrEmpty(entry.Name)) continue;
+                target[entry.Name] = Snap(entry);
+            }
+        }
+
+        private static void CaptureSnapshot(Dictionary<string, FlagSnapshot> target, IList<FlagSeed> seeds)
+        {
+            target.Clear();
+            if (seeds == null) return;
+            for (int i = 0; i < seeds.Count; i++)
+            {
+                FlagSeed seed = seeds[i];
+                if (seed == null || string.IsNullOrEmpty(seed.Name)) continue;
+                target[seed.Name] = Snap(seed);
+            }
+        }
+
+        private static bool SameSnapshot(FlagSnapshot a, FlagSnapshot b)
+        {
+            if (a == null || b == null) return a == b;
+            return string.Equals(a.Name ?? string.Empty, b.Name ?? string.Empty, StringComparison.OrdinalIgnoreCase) &&
+                   string.Equals(a.Value ?? string.Empty, b.Value ?? string.Empty, StringComparison.Ordinal) &&
+                   a.Type == b.Type &&
+                   a.Include == b.Include;
+        }
+
+        public int PendingChangesCount()
+        {
+            Dictionary<string, FlagSnapshot> baseline = _appliedBase.Count > 0 ? _appliedBase : _sessionBase;
+            int changes = 0;
+
+            for (int i = 0; i < Loaded.Count; i++)
+            {
+                FlagEntry entry = Loaded[i];
+                if (entry == null || string.IsNullOrEmpty(entry.Name)) continue;
+                FlagSnapshot before;
+                if (!baseline.TryGetValue(entry.Name, out before) || !SameSnapshot(before, Snap(entry)))
+                    changes++;
+            }
+
+            foreach (KeyValuePair<string, FlagSnapshot> pair in baseline)
+            {
+                if (Find(pair.Key) == null) changes++;
+            }
+
+            string baselinePreset = _appliedBase.Count > 0 ? _appliedPreset : _sessionPreset;
+            if (!string.Equals(ActivePreset ?? string.Empty, baselinePreset ?? string.Empty, StringComparison.OrdinalIgnoreCase))
+                changes++;
+
+            return changes;
+        }
+
+        public void CaptureSessionBaseline()
+        {
+            CaptureSnapshot(_sessionBase);
+            _sessionPreset = ActivePreset ?? string.Empty;
+            if (_appliedBase.Count == 0)
+            {
+                CaptureSnapshot(_appliedBase);
+                _appliedPreset = _sessionPreset;
+            }
+        }
+
+        public void CaptureAppliedBaseline()
+        {
+            CaptureSnapshot(_appliedBase);
+            _appliedPreset = ActivePreset ?? string.Empty;
+        }
+
+        public int RevertToSessionBaseline()
+        {
+            Loaded.Clear();
+            foreach (KeyValuePair<string, FlagSnapshot> pair in _sessionBase)
+            {
+                FlagSnapshot snap = pair.Value;
+                if (snap == null || string.IsNullOrEmpty(snap.Name)) continue;
+                AddCore(snap.Name, snap.Value, snap.Type, snap.Origin, snap.Include, true);
+            }
+
+            ActivePreset = string.IsNullOrEmpty(_sessionPreset) ? null : _sessionPreset;
+            ApplyValueLock();
+            ForgetPresets();
+            CaptureSnapshot(_appliedBase);
+            _appliedPreset = ActivePreset ?? string.Empty;
+            Save();
+            Notify();
+            return Loaded.Count;
+        }
+
+        public void MarkAppliedBaseline()
+        {
+            CaptureAppliedBaseline();
+        }
+
+        public bool IsPending(FlagEntry entry)
+        {
+            if (entry == null || string.IsNullOrEmpty(entry.Name)) return false;
+            Dictionary<string, FlagSnapshot> baseline = _appliedBase.Count > 0 ? _appliedBase : _sessionBase;
+            FlagSnapshot before;
+            if (!baseline.TryGetValue(entry.Name, out before)) return true;
+            return !SameSnapshot(before, Snap(entry));
+        }
+
+        public bool IsInSavedPresets(string name)
+        {
+            return PresetAllows(PresetFlagNames(), name);
+        }
+
+        public int PendingChangesTotal()
+        {
+            return PendingChangesCount();
+        }
+
+        public JObj ExportProfile()
+        {
+            JObj root = new JObj();
+            root["kind"] = "brstrap-profile";
+            root["version"] = (long)1;
+            root["exportedAt"] = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+            root["appVersion"] = BRStrap.AppIcon.Version;
+            root["activePreset"] = ActivePreset ?? string.Empty;
+
+            JObj settings = new JObj();
+            settings["frameCap"] = (long)Settings.FrameCap;
+            settings["autoReapply"] = Settings.AutoReapply;
+            settings["intervalSeconds"] = (long)Settings.IntervalSeconds;
+            settings["autoApplyOnLaunch"] = Settings.AutoApplyOnLaunch;
+            settings["presetOnly"] = Settings.PresetOnly;
+            settings["optimize"] = Settings.Optimize;
+            settings["autoUpdateCheck"] = Settings.AutoUpdateCheck;
+            settings["lightLogs"] = Settings.LightLogs;
+            settings["glass"] = Settings.Glass;
+            settings["discordPresence"] = Settings.DiscordPresence;
+            settings["preferredVersion"] = Settings.PreferredVersion ?? string.Empty;
+            settings["accentColor"] = Settings.AccentColor ?? string.Empty;
+            settings["secondaryColor"] = Settings.SecondaryColor ?? string.Empty;
+            settings["backgroundImage"] = Settings.BackgroundImage ?? string.Empty;
+            settings["backgroundDim"] = (long)Settings.BackgroundDim;
+            settings["windowLayout"] = Settings.WindowLayout ?? "horizontal";
+            root["settings"] = settings;
+
+            List<object> flags = new List<object>();
+            for (int i = 0; i < Loaded.Count; i++)
+            {
+                FlagEntry entry = Loaded[i];
+                JObj item = new JObj();
+                item["name"] = entry.Name;
+                item["value"] = entry.Value ?? string.Empty;
+                item["type"] = Catalog.TypeName(entry.Type);
+                item["enabled"] = entry.Include;
+                item["origin"] = entry.Origin ?? "custom";
+                flags.Add(item);
+            }
+            root["flags"] = flags;
+            return root;
+        }
+
+        public int ImportProfile(string text, out string error)
+        {
+            error = null;
+            JObj root;
+            try
+            {
+                root = Json.ParseObject(text);
+            }
+            catch (FormatException ex)
+            {
+                error = "JSON invalido: " + ex.Message;
+                return 0;
+            }
+
+            object settingsObj = root["settings"];
+            JObj settings = settingsObj as JObj;
+            object flagsObj = root["flags"];
+            List<object> flagsList = flagsObj as List<object>;
+
+            if (settings == null && flagsList == null)
+            {
+                error = "arquivo nao parece um perfil do BRStrap";
+                return 0;
+            }
+
+            if (settings != null)
+            {
+                object cap = settings["frameCap"];
+                if (cap is long)
+                {
+                    long value = (long)cap;
+                    if (value >= 0 && value <= int.MaxValue) Settings.FrameCap = (int)value;
+                }
+                if (settings["autoReapply"] is bool) Settings.AutoReapply = (bool)settings["autoReapply"];
+                if (settings["autoApplyOnLaunch"] is bool) Settings.AutoApplyOnLaunch = (bool)settings["autoApplyOnLaunch"];
+                if (settings["presetOnly"] is bool) Settings.PresetOnly = (bool)settings["presetOnly"];
+                if (settings["autoUpdateCheck"] is bool)
+                    Settings.AutoUpdateCheck = (bool)settings["autoUpdateCheck"] && AppUpdater.AutoSyncEnabled;
+                if (settings["lightLogs"] is bool) Settings.LightLogs = (bool)settings["lightLogs"];
+                if (settings["glass"] is bool) Settings.Glass = (bool)settings["glass"];
+                if (settings["discordPresence"] is bool) Settings.DiscordPresence = (bool)settings["discordPresence"];
+
+                string preferred = settings["preferredVersion"] as string;
+                if (preferred != null) Settings.PreferredVersion = preferred.Trim();
+                string accent = settings["accentColor"] as string;
+                if (accent != null) Settings.AccentColor = accent.Trim();
+                string secondary = settings["secondaryColor"] as string;
+                if (secondary != null) Settings.SecondaryColor = secondary.Trim();
+                string bg = settings["backgroundImage"] as string;
+                if (bg != null) Settings.BackgroundImage = bg.Trim();
+                object dim = settings["backgroundDim"];
+                if (dim is long)
+                {
+                    long value = (long)dim;
+                    if (value >= 0 && value <= 90) Settings.BackgroundDim = (int)value;
+                }
+                string layout = settings["windowLayout"] as string;
+                if (!string.IsNullOrEmpty(layout))
+                {
+                    layout = layout.Trim().ToLowerInvariant();
+                    if (layout == "vertical" || layout == "horizontal") Settings.WindowLayout = layout;
+                }
+                object interval = settings["intervalSeconds"];
+                if (interval is long)
+                {
+                    long value = (long)interval;
+                    if (value >= 1 && value <= 60) Settings.IntervalSeconds = (int)value;
+                }
+
+                Settings.Save();
+                RobloxClient.SetPreferred(Settings.PreferredVersion);
+            }
+
+            int imported = 0;
+            if (flagsList != null)
+            {
+                Loaded.Clear();
+                for (int i = 0; i < flagsList.Count; i++)
+                {
+                    JObj item = flagsList[i] as JObj;
+                    if (item == null) continue;
+                    string name = item["name"] as string;
+                    if (string.IsNullOrEmpty(name)) continue;
+                    string value = Library.ValueText(item["value"]);
+                    FlagType type = Catalog.ParseType(item["type"] as string, name, value);
+                    bool enabled = true;
+                    if (item["enabled"] is bool) enabled = (bool)item["enabled"];
+                    string origin = item["origin"] as string;
+                    if (string.IsNullOrEmpty(origin)) origin = "import";
+                    AddCore(name, value, type, origin, enabled, true);
+                    imported++;
+                }
+            }
+
+            string activePreset = root["activePreset"] as string;
+            ActivePreset = string.IsNullOrEmpty(activePreset) ? null : activePreset.Trim();
+
+            ApplyValueLock();
+            ForgetPresets();
+            Save();
+            Notify();
+            return imported;
+        }
+
+        public string BuildDiagnosticsText()
+        {
+            StringBuilder sb = new StringBuilder();
+            sb.AppendLine("BRstrap Diagnostico");
+            sb.AppendLine("Versao: " + BRStrap.AppIcon.Version);
+            sb.AppendLine("Data/Hora: " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture));
+            sb.AppendLine("Windows: " + Environment.OSVersion);
+
+            ClientInstall install = RobloxClient.Newest();
+            int running = RobloxClient.Running();
+            sb.AppendLine("Roblox ativo: " + (install == null ? "nao encontrado" : ("version-" + install.Version)));
+            sb.AppendLine("Roblox rodando: " + (running > 0 ? (running + " processo(s)") : (running == 0 ? "nao" : "desconhecido")));
+            sb.AppendLine("Alvos ClientSettings: " + ClientSettings.Describe());
+
+            sb.AppendLine("Catalogo: " + Catalog.Flags.Count.ToString("N0", CultureInfo.InvariantCulture) +
+                " flags (" + (Catalog.External ? "externo" : "embutido") + ")");
+            if (!string.IsNullOrEmpty(Catalog.BuildScanVersion))
+                sb.AppendLine("Scan build: " + Catalog.BuildScanVersion + " (" + Catalog.BuildScanCount + " entradas, " + Catalog.BuildScanUpdated + " atualizadas)");
+
+            sb.AppendLine("Flags carregadas: " + Loaded.Count);
+            sb.AppendLine("Flags marcadas: " + Included);
+            sb.AppendLine("Preset ativo: " + (string.IsNullOrEmpty(ActivePreset) ? "(nenhum)" : ActivePreset));
+            sb.AppendLine("Ultima aplicacao: " + (LastApplyText ?? "nunca"));
+            sb.AppendLine("Mudancas pendentes: " + PendingChangesTotal());
+            sb.AppendLine("FrameCap: " + Settings.FrameCap);
+            sb.AppendLine("AutoReapply: " + (Settings.AutoReapply ? "on" : "off") + " (" + Settings.IntervalSeconds + "s)");
+            sb.AppendLine("AutoApplyOnLaunch: " + (Settings.AutoApplyOnLaunch ? "on" : "off"));
+            sb.AppendLine("PresetOnly: " + (Settings.PresetOnly ? "on" : "off"));
+            sb.AppendLine("Glass: " + (Settings.Glass ? "on" : "off"));
+            sb.AppendLine("DiscordPresence: " + (Settings.DiscordPresence ? "on" : "off"));
+
+            sb.AppendLine();
+            sb.AppendLine("Erros/avisos recentes:");
+            int added = 0;
+            for (int i = Logs.Count - 1; i >= 0 && added < 12; i--)
+            {
+                LogRow row = Logs[i];
+                if (row == null) continue;
+                if (row.Level != "WARN" && row.Level != "ERR" && row.Level != "ERROR") continue;
+                string line = "[" + row.Time + "] " + row.Level + " " + (row.Text ?? string.Empty);
+                sb.Insert(sb.Length, SanitizeDiagnostic(line));
+                sb.AppendLine();
+                added++;
+            }
+            if (added == 0) sb.AppendLine("(nenhum)");
+
+            return sb.ToString();
+        }
+
+        private static string SanitizeDiagnostic(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return string.Empty;
+            string result = text;
+            try
+            {
+                string profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+                if (!string.IsNullOrEmpty(profile))
+                    result = result.Replace(profile, "%USERPROFILE%");
+                string local = ClientSettings.LocalAppData;
+                if (!string.IsNullOrEmpty(local))
+                    result = result.Replace(local, "%LOCALAPPDATA%");
+            }
+            catch (Exception)
+            {
+            }
+            return result;
         }
 
         // Keeps every loaded entry in sync with the preset-only switch, even

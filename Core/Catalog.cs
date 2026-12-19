@@ -93,6 +93,9 @@ namespace BRStrap.Core
         public string Source = string.Empty;
         public bool External;
         public string LoadWarning = string.Empty;
+        public int BuildScanCount;
+        public int BuildScanUpdated;
+        public string BuildScanVersion = string.Empty;
 
         public static Catalog Load(string explicitPath)
         {
@@ -209,6 +212,61 @@ namespace BRStrap.Core
                 if (string.Equals(Flags[i].Name, name, StringComparison.Ordinal))
                     return Flags[i];
             return null;
+        }
+
+        // Merges the names read from the installed client on top of the shipped
+        // catalog. The per-build cache is rebuilt when Roblox updates, so the
+        // extra flags always follow the current build. Nothing is written to
+        // offsets.json: the merge lives for this session only.
+        public int MergeBuildScan(IDictionary<string, long> rvas, string version)
+        {
+            if (!string.IsNullOrEmpty(version)) BuildScanVersion = version;
+            if (rvas == null || rvas.Count == 0) return 0;
+
+            Dictionary<string, FlagInfo> byName =
+                new Dictionary<string, FlagInfo>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < Flags.Count; i++) byName[Flags[i].Name] = Flags[i];
+
+            int added = 0;
+            int updated = 0;
+            foreach (KeyValuePair<string, long> pair in rvas)
+            {
+                if (string.IsNullOrEmpty(pair.Key) || pair.Value <= 0) continue;
+
+                FlagInfo existing;
+                if (byName.TryGetValue(pair.Key, out existing))
+                {
+                    // The shipped RVA may be from another build: the scan is
+                    // the current one, so it wins while this build is active.
+                    if (existing.Offset != pair.Value)
+                    {
+                        existing.Offset = pair.Value;
+                        updated++;
+                    }
+                    continue;
+                }
+
+                FlagInfo info = new FlagInfo
+                {
+                    Name = pair.Key,
+                    Offset = pair.Value,
+                    Type = GuessType(pair.Key)
+                };
+                Flags.Add(info);
+                byName[pair.Key] = info;
+                added++;
+            }
+
+            if (added > 0)
+            {
+                Flags.Sort(delegate (FlagInfo a, FlagInfo b)
+                {
+                    return string.CompareOrdinal(a.Name, b.Name);
+                });
+            }
+            BuildScanCount += added;
+            BuildScanUpdated += updated;
+            return added;
         }
 
         // The file stores bare names (prefix stripped), so the type comes off the

@@ -803,6 +803,8 @@ namespace BRStrap.Core
 
         // A flag only counts as changed when it already existed in the file and
         // the value really differs. New keys are additions, not changes.
+        // Roblox treats flag names case-insensitively, so the existing key
+        // is looked up the same way MergeForWrite matches it.
         internal static void CollectChanges(JObj existing, JObj payload,
             IList<FlagChange> changes, HashSet<string> seen)
         {
@@ -810,12 +812,13 @@ namespace BRStrap.Core
 
             foreach (KeyValuePair<string, object> pair in payload)
             {
-                if (!existing.Has(pair.Key)) continue;
+                string existingKey = FindKey(existing, pair.Key);
+                if (existingKey == null) continue;
 
-                string before = ValueText(existing[pair.Key]);
+                string before = ValueText(existing[existingKey]);
                 string after = ValueText(pair.Value);
                 if (string.Equals(before, after, StringComparison.Ordinal)) continue;
-                if (seen != null && !seen.Add(pair.Key)) continue;
+                if (seen != null && !seen.Add(existingKey)) continue;
 
                 changes.Add(new FlagChange
                 {

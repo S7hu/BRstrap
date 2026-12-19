@@ -12,8 +12,7 @@ namespace BRStrap.Core
 {
     public sealed class DiscordPresence : IDisposable
     {
-        // Public client id used by the app. The activity name is sent in the
-        // payload, so the card reads INJETOR BR DE FLAGS instead of the app name.
+        // Public client id used by the app.
         private const string ClientId = "1522680215409660155";
 
         // Real icons of the three BR Rankings communities, served by Discord's
@@ -227,7 +226,7 @@ namespace BRStrap.Core
                 int slot = logoIndex % LogoUrls.Length;
 
                 JObj activity = new JObj();
-                activity["name"] = "INJETOR BR DE FLAGS";
+                activity["name"] = "BRstrap";
                 activity["type"] = 0L;
                 activity["details"] = details;
                 activity["state"] = state;

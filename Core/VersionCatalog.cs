@@ -131,38 +131,65 @@ namespace BRStrap.Core
             return result;
         }
 
+        // Tags come as "v2.0.0" or "2.0"; missing segments and zero padding
+        // (1.2.3 vs 1.2.3.0) are the same version.
+        private static string NormalizeVersion(string version)
+        {
+            if (string.IsNullOrEmpty(version)) return string.Empty;
+            string text = version.Trim();
+            if (text.Length > 1 && (text[0] == 'v' || text[0] == 'V') && char.IsDigit(text[1]))
+                text = text.Substring(1);
+            return text;
+        }
+
         public static int CompareVersions(string a, string b)
         {
-            if (string.Equals(a, b, StringComparison.OrdinalIgnoreCase)) return 0;
-            if (string.IsNullOrEmpty(a)) return -1;
-            if (string.IsNullOrEmpty(b)) return 1;
+            string leftText = NormalizeVersion(a);
+            string rightText = NormalizeVersion(b);
+            if (leftText.Length == 0 && rightText.Length == 0) return 0;
+            if (leftText.Length == 0) return -1;
+            if (rightText.Length == 0) return 1;
+            if (string.Equals(leftText, rightText, StringComparison.OrdinalIgnoreCase)) return 0;
 
-            string[] left = a.Split('.');
-            string[] right = b.Split('.');
+            string[] left = leftText.Split('.');
+            string[] right = rightText.Split('.');
             int length = Math.Max(left.Length, right.Length);
 
             for (int i = 0; i < length; i++)
             {
+                string ls = i < left.Length ? left[i].Trim() : string.Empty;
+                string rs = i < right.Length ? right[i].Trim() : string.Empty;
+                if (ls.Length == 0 && rs.Length == 0) continue;
+
                 long l = 0, r = 0;
-                bool ln = i < left.Length && long.TryParse(left[i], NumberStyles.Integer,
+                bool ln = ls.Length > 0 && long.TryParse(ls, NumberStyles.Integer,
                     CultureInfo.InvariantCulture, out l);
-                bool rn = i < right.Length && long.TryParse(right[i], NumberStyles.Integer,
+                bool rn = rs.Length > 0 && long.TryParse(rs, NumberStyles.Integer,
                     CultureInfo.InvariantCulture, out r);
 
                 if (ln && rn)
                 {
                     if (l != r) return l < r ? -1 : 1;
                 }
+                else if (ln && rs.Length == 0)
+                {
+                    // Missing segment counts as zero.
+                    if (l != 0) return l < 0 ? -1 : 1;
+                }
+                else if (rn && ls.Length == 0)
+                {
+                    if (r != 0) return 0 < r ? -1 : 1;
+                }
                 else
                 {
-                    string ls = i < left.Length ? left[i] : string.Empty;
-                    string rs = i < right.Length ? right[i] : string.Empty;
                     int cmp = string.Compare(ls, rs, StringComparison.OrdinalIgnoreCase);
                     if (cmp != 0) return cmp < 0 ? -1 : 1;
                 }
             }
 
-            return string.Compare(a, b, StringComparison.OrdinalIgnoreCase);
+            // Every segment compared equal (numeric padding, missing trailing
+            // zeroes and case-only text differences do not order versions).
+            return 0;
         }
 
         private static List<RobloxVersion> ParseHistory(string text, int count)
@@ -261,7 +288,7 @@ namespace BRStrap.Core
             ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
 
             HttpWebRequest request = (HttpWebRequest)WebRequest.Create(url);
-            request.UserAgent = "BRstrap/2.0";
+            request.UserAgent = "BRstrap/3.0";
             request.Timeout = 15000;
             request.ReadWriteTimeout = 15000;
             request.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;

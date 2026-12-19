@@ -53,9 +53,14 @@ namespace BRStrap.Core
                 Tag = tag;
                 // Accept int or token on read so a client that serializes the
                 // property with the other tag does not get a duplicate entry.
+                // Self-closing tags count as the same property (no value yet)
+                // so Set replaces them instead of inserting a duplicate.
+                string name = Regex.Escape(xmlName);
+                string value = "[\\\"']" + name + "[\\\"']";
                 Pattern = new Regex(
-                    "(<(?:int|token)\\s+name\\s*=\\s*[\\\"']" + Regex.Escape(xmlName) +
-                    "[\\\"']\\s*>)([^<]*)(</(?:int|token)>)",
+                    "(?<normal>(?<open><(?<tag>int|token)\\s+name\\s*=\\s*" + value +
+                    "\\s*>)(?<value>[^<]*)(?<close></\\k<tag>>))" +
+                    "|(?<self><(?<selftag>int|token)\\s+name\\s*=\\s*" + value + "\\s*/>)",
                     RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
             }
         }
@@ -181,9 +186,9 @@ namespace BRStrap.Core
             if (string.IsNullOrEmpty(xml)) return false;
 
             Match match = pattern.Match(xml);
-            if (!match.Success) return false;
+            if (!match.Success || !match.Groups["value"].Success) return false;
 
-            return int.TryParse(match.Groups[2].Value.Trim(), NumberStyles.Integer,
+            return int.TryParse(match.Groups["value"].Value.Trim(), NumberStyles.Integer,
                 CultureInfo.InvariantCulture, out value);
         }
 
@@ -196,7 +201,14 @@ namespace BRStrap.Core
             {
                 return prop.Pattern.Replace(xml, delegate(Match match)
                 {
-                    return match.Groups[1].Value + text + match.Groups[3].Value;
+                    if (match.Groups["normal"].Success)
+                        return match.Groups["open"].Value + text + match.Groups["close"].Value;
+
+                    string tag = match.Groups["selftag"].Value;
+                    string open = match.Groups["self"].Value;
+                    int slash = open.LastIndexOf('/');
+                    open = open.Substring(0, slash).TrimEnd() + ">";
+                    return open + text + "</" + tag + ">";
                 });
             }
 
@@ -392,12 +404,14 @@ namespace BRStrap.Core
                     bool any = false;
                     bool keep = false;
                     bool dropped = false;
+                    int remaining = 0;
                     for (int i = 0; i < ManagedProps.Length; i++)
                     {
                         ManagedProp prop = ManagedProps[i];
                         PropBackup info = ReadBackup(root, prop);
                         if (info == null) continue;
                         any = true;
+                        remaining++;
 
                         int current;
                         bool has = TryRead(xml, prop.Pattern, out current);
@@ -430,12 +444,27 @@ namespace BRStrap.Core
                         // Another normal value: the user changed it in the
                         // meantime, so this property's old baseline is stale.
                         root.Remove(prop.Key);
+                        remaining--;
                         dropped = true;
                     }
 
                     if (!any) return;
+                    if (remaining == 0)
+                    {
+                        ForgetBackup();
+                        return;
+                    }
                     if (!keep)
                     {
+                        // The XML may already look restored, but a running
+                        // client can still write back the values BRstrap had
+                        // in memory when it exits. Keep the original baseline
+                        // until the client is closed.
+                        if (RobloxClient.Running() != 0)
+                        {
+                            if (dropped) SaveBackupRoot(root);
+                            return;
+                        }
                         ForgetBackup();
                         return;
                     }

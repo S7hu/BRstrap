@@ -346,7 +346,7 @@ namespace BRStrap.UI
             titles.Children.Add(Palette.Label("Flags na memória", 17,
                 Palette.Text, FontWeights.Bold));
             TextBlock sub = Palette.Label(
-                "todas as flags injetadas na memória do Roblox, com data e hora",
+                "todas as flags aplicadas na memória do Roblox, com data e hora",
                 11, Palette.Muted, FontWeights.Normal);
             sub.Margin = new Thickness(0, 2, 0, 0);
             titles.Children.Add(sub);
@@ -415,7 +415,7 @@ namespace BRStrap.UI
             ScrollViewer.SetHorizontalScrollBarVisibility(_list, ScrollBarVisibility.Disabled);
             ScrollViewer.SetVerticalScrollBarVisibility(_list, ScrollBarVisibility.Auto);
 
-            _empty = Palette.Label("nenhuma flag foi injetada na memória ainda",
+            _empty = Palette.Label("nenhuma flag foi aplicada na memória ainda",
                 11.5, Palette.Muted, FontWeights.Normal);
             _empty.HorizontalAlignment = HorizontalAlignment.Center;
             _empty.VerticalAlignment = VerticalAlignment.Center;
@@ -501,7 +501,7 @@ namespace BRStrap.UI
 
             if (_all.Count == 0)
             {
-                _empty.Text = "nenhuma flag foi injetada na memória ainda";
+                _empty.Text = "nenhuma flag foi aplicada na memória ainda";
                 _empty.Visibility = Visibility.Visible;
             }
             else if (shown.Count == 0)
@@ -520,7 +520,7 @@ namespace BRStrap.UI
             if (_shown.Count == 0)
             {
                 MessageBox.Show(_all.Count == 0
-                        ? "Nenhuma flag foi injetada na memória do Roblox ainda."
+                        ? "Nenhuma flag foi aplicada na memória do Roblox ainda."
                         : "Nenhuma flag corresponde à busca; limpe a busca para exportar o histórico.",
                     "BRstrap", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;

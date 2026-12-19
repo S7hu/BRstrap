@@ -1,4 +1,4 @@
-// Direct injection: finds the flag table inside the running client (or the
+// Memory apply: finds the flag table inside the running client (or the
 // installed exe for a scan), writes typed values into the process, and caches
 // the RVA per build.
 using System;
@@ -83,15 +83,15 @@ namespace BRStrap.Core
         private const int ProcessVmWrite = 0x0020;
         private const int ProcessQueryInformation = 0x0400;
 
-        [DllImport("kernel32.dll", SetLastError = true)]
-        private static extern IntPtr OpenProcess(int access, bool inherit, int pid);
+        [DllImport("kernel32.dll", SetLastError = true, EntryPoint = "OpenProcess")]
+        private static extern IntPtr OpenProcessHandle(int access, bool inherit, int pid);
 
-        [DllImport("kernel32.dll", SetLastError = true)]
-        private static extern bool ReadProcessMemory(IntPtr handle, IntPtr address,
+        [DllImport("kernel32.dll", SetLastError = true, EntryPoint = "ReadProcessMemory")]
+        private static extern bool ReadRemoteMemory(IntPtr handle, IntPtr address,
             byte[] buffer, IntPtr size, out IntPtr read);
 
-        [DllImport("kernel32.dll", SetLastError = true)]
-        private static extern bool WriteProcessMemory(IntPtr handle, IntPtr address,
+        [DllImport("kernel32.dll", SetLastError = true, EntryPoint = "WriteProcessMemory")]
+        private static extern bool WriteRemoteMemory(IntPtr handle, IntPtr address,
             byte[] buffer, IntPtr size, out IntPtr written);
 
         [DllImport("kernel32.dll", SetLastError = true)]
@@ -115,11 +115,11 @@ namespace BRStrap.Core
         {
             Process process = Process.GetProcessById(pid);
             int access = ProcessVmOperation | ProcessVmRead | ProcessVmWrite | ProcessQueryInformation;
-            IntPtr handle = OpenProcess(access, false, pid);
+            IntPtr handle = OpenProcessHandle(access, false, pid);
             if (handle == IntPtr.Zero)
             {
                 process.Dispose();
-                throw new InvalidOperationException("OpenProcess falhou (" +
+                throw new InvalidOperationException("Falha ao abrir processo (" +
                     Marshal.GetLastWin32Error().ToString(CultureInfo.InvariantCulture) + ")");
             }
 
@@ -141,8 +141,8 @@ namespace BRStrap.Core
         {
             byte[] buffer = new byte[size];
             IntPtr read;
-            if (!ReadProcessMemory(_handle, new IntPtr(address), buffer, new IntPtr(size), out read))
-                throw new InvalidOperationException("ReadProcessMemory 0x" +
+            if (!ReadRemoteMemory(_handle, new IntPtr(address), buffer, new IntPtr(size), out read))
+                throw new InvalidOperationException("Leitura 0x" +
                     address.ToString("X", CultureInfo.InvariantCulture) + " (" +
                     Marshal.GetLastWin32Error().ToString(CultureInfo.InvariantCulture) + ")");
 
@@ -156,8 +156,8 @@ namespace BRStrap.Core
         public void Write(long address, byte[] data)
         {
             IntPtr written;
-            if (!WriteProcessMemory(_handle, new IntPtr(address), data, new IntPtr(data.Length), out written))
-                throw new InvalidOperationException("WriteProcessMemory 0x" +
+            if (!WriteRemoteMemory(_handle, new IntPtr(address), data, new IntPtr(data.Length), out written))
+                throw new InvalidOperationException("Escrita 0x" +
                     address.ToString("X", CultureInfo.InvariantCulture) + " (" +
                     Marshal.GetLastWin32Error().ToString(CultureInfo.InvariantCulture) + ")");
 
@@ -178,13 +178,23 @@ namespace BRStrap.Core
     }
 
     // Per-build cache: maps each build to the RVAs resolved by the scanner.
-    // %LOCALAPPDATA%\BRStrap\offsets.json -> { version, flags: { name: "RVA" } }
+    // %LOCALAPPDATA%\BRStrap\offsets.json -> { version, full, flags: { name: "RVA" } }
     internal sealed class RvaCache
     {
         public string Version = string.Empty;
+        public bool Full;
         public bool Changed;
         public readonly Dictionary<string, long> Rvas =
             new Dictionary<string, long>(StringComparer.Ordinal);
+
+        // Last parsed file kept in memory, keyed by the file identity that
+        // produced it. The per-second memory pass clones this snapshot instead
+        // of reading and parsing the whole JSON file again.
+        private static readonly object SnapshotGate = new object();
+        private static RvaCache _snapshot;
+        private static string _snapshotPath = string.Empty;
+        private static long _snapshotLength = -1;
+        private static DateTime _snapshotStamp = DateTime.MinValue;
 
         public static string CachePath
         {
@@ -193,35 +203,145 @@ namespace BRStrap.Core
 
         public static RvaCache Load(string version)
         {
-            RvaCache cache = new RvaCache();
-            cache.Version = version ?? string.Empty;
+            string wanted = version ?? string.Empty;
+            RvaCache snapshot = GetSnapshot();
+            if (!string.Equals(snapshot.Version, wanted, StringComparison.Ordinal))
+            {
+                RvaCache empty = new RvaCache();
+                empty.Version = wanted;
+                return empty;
+            }
+            return Clone(snapshot);
+        }
 
+        // Reads whatever build the file currently holds. Used when the app
+        // just wants the newest scan (merge into the catalog), not a specific
+        // Roblox install.
+        public static RvaCache LoadAny()
+        {
+            return Clone(GetSnapshot());
+        }
+
+        private static RvaCache GetSnapshot()
+        {
+            string path = CachePath;
             try
             {
-                string path = CachePath;
-                if (!File.Exists(path)) return cache;
-
-                JObj root = Json.ParseObject(File.ReadAllText(path));
-                if (!string.Equals(root["version"] as string, cache.Version, StringComparison.Ordinal))
-                    return cache;
-
-                JObj flags = root["flags"] as JObj;
-                if (flags == null) return cache;
-
-                foreach (KeyValuePair<string, object> pair in flags)
+                if (!File.Exists(path))
                 {
-                    string hex = pair.Value as string;
-                    long rva;
-                    if (hex != null && long.TryParse(hex, NumberStyles.HexNumber,
-                            CultureInfo.InvariantCulture, out rva))
-                        cache.Rvas[pair.Key] = rva;
+                    lock (SnapshotGate)
+                    {
+                        if (string.Equals(_snapshotPath, path, StringComparison.OrdinalIgnoreCase))
+                        {
+                            _snapshot = null;
+                            _snapshotPath = string.Empty;
+                            _snapshotLength = -1;
+                            _snapshotStamp = DateTime.MinValue;
+                        }
+                    }
+                    return new RvaCache();
                 }
+
+                FileInfo info = new FileInfo(path);
+                long length = info.Length;
+                DateTime stamp = info.LastWriteTimeUtc;
+
+                lock (SnapshotGate)
+                {
+                    if (_snapshot != null &&
+                        string.Equals(_snapshotPath, path, StringComparison.OrdinalIgnoreCase) &&
+                        _snapshotLength == length && _snapshotStamp == stamp)
+                        return _snapshot;
+                }
+
+                RvaCache loaded = Parse(File.ReadAllText(path));
+
+                lock (SnapshotGate)
+                {
+                    _snapshot = Clone(loaded);
+                    _snapshotPath = path;
+                    _snapshotLength = length;
+                    _snapshotStamp = stamp;
+                }
+                return loaded;
             }
             catch (Exception)
             {
                 // A corrupt cache is just a cache: the next scan rebuilds it.
+                return new RvaCache();
+            }
+        }
+
+        internal static RvaCache Parse(string json)
+        {
+            RvaCache cache = new RvaCache();
+            try
+            {
+                JObj root = Json.ParseObject(json);
+                cache.Version = root["version"] as string ?? string.Empty;
+
+                JObj flags = root["flags"] as JObj;
+                if (flags != null)
+                {
+                    foreach (KeyValuePair<string, object> pair in flags)
+                    {
+                        string hex = pair.Value as string;
+                        long rva;
+                        if (hex != null && long.TryParse(hex, NumberStyles.HexNumber,
+                                CultureInfo.InvariantCulture, out rva))
+                            cache.Rvas[pair.Key] = rva;
+                    }
+                }
+
+                object full = root["full"];
+                if (full is bool) cache.Full = (bool)full;
+                // A scan that recorded nothing is not complete: keep retrying
+                // instead of trusting a zeroed cache forever.
+                if (cache.Rvas.Count == 0) cache.Full = false;
+            }
+            catch (Exception)
+            {
+                return new RvaCache();
             }
             return cache;
+        }
+
+        private static RvaCache Clone(RvaCache source)
+        {
+            RvaCache copy = new RvaCache();
+            if (source == null) return copy;
+            copy.Version = source.Version;
+            copy.Full = source.Full;
+            foreach (KeyValuePair<string, long> pair in source.Rvas)
+                copy.Rvas[pair.Key] = pair.Value;
+            return copy;
+        }
+
+        private static void Remember(RvaCache cache, string path)
+        {
+            try
+            {
+                FileInfo info = new FileInfo(path);
+                if (!info.Exists)
+                {
+                    lock (SnapshotGate) { _snapshot = null; _snapshotPath = string.Empty; }
+                    return;
+                }
+                long length = info.Length;
+                DateTime stamp = info.LastWriteTimeUtc;
+                RvaCache copy = Clone(cache);
+                lock (SnapshotGate)
+                {
+                    _snapshot = copy;
+                    _snapshotPath = path;
+                    _snapshotLength = length;
+                    _snapshotStamp = stamp;
+                }
+            }
+            catch (Exception)
+            {
+                lock (SnapshotGate) { _snapshot = null; _snapshotPath = string.Empty; }
+            }
         }
 
         public void Save()
@@ -238,6 +358,7 @@ namespace BRStrap.Core
 
                 JObj root = new JObj();
                 root["version"] = Version;
+                root["full"] = Full;
                 root["flags"] = flags;
 
                 string path = CachePath;
@@ -249,6 +370,7 @@ namespace BRStrap.Core
                     if (File.Exists(path)) File.Replace(temp, path, null);
                     else File.Move(temp, path);
                     Changed = false;
+                    Remember(this, path);
                 }
                 finally
                 {
@@ -258,7 +380,7 @@ namespace BRStrap.Core
             }
             catch (Exception)
             {
-                // The cache is an optimization; injection already happened.
+                // The cache is an optimization; apply already happened.
             }
         }
     }
@@ -286,13 +408,13 @@ namespace BRStrap.Core
         public bool Applied { get { return Status == "aplicado"; } }
     }
 
-    internal sealed class MemoryInjector
+    internal sealed class MemoryApplyEngine
     {
         private readonly PeImage _pe;
         private readonly string _path;
         private readonly string _version;
 
-        public MemoryInjector(string exePath, string version)
+        public MemoryApplyEngine(string exePath, string version)
         {
             _pe = new PeImage(exePath);
             _path = exePath;
@@ -325,8 +447,49 @@ namespace BRStrap.Core
             byte[] rdataBytes = mem.Read(mem.ModuleBase + rdata.VirtualAddress, (int)rdata.VirtualSize);
 
             ResolveSections(resolved, missing, dataBytes, rdataBytes, mem.ModuleBase,
-                data.VirtualAddress, rdata.VirtualAddress, cache);
+                data.VirtualAddress, rdata.VirtualAddress, cache, true);
             return resolved;
+        }
+
+        // Walks the whole flag table and records every plausible name in the
+        // per-build cache, so later sessions can resolve any flag without
+        // scanning again. The cache is keyed by build, so a Roblox update
+        // starts from an empty cache and this runs once more.
+        public int ScanAll(MemHandle mem, RvaCache cache, ICollection<string> wanted)
+        {
+            PeSection data = _pe.Find(".data");
+            PeSection rdata = _pe.Find(".rdata");
+            if (data == null || rdata == null)
+                throw new InvalidOperationException("seções .data/.rdata não encontradas no executável");
+            if (data.VirtualSize > int.MaxValue || rdata.VirtualSize > int.MaxValue)
+                throw new InvalidOperationException("secao grande demais para ler");
+
+            byte[] dataBytes = mem.Read(mem.ModuleBase + data.VirtualAddress, (int)data.VirtualSize);
+            byte[] rdataBytes = mem.Read(mem.ModuleBase + rdata.VirtualAddress, (int)rdata.VirtualSize);
+
+            int before = cache.Rvas.Count;
+            ResolveSections(new Dictionary<string, long>(StringComparer.Ordinal), wanted,
+                dataBytes, rdataBytes, mem.ModuleBase, data.VirtualAddress,
+                rdata.VirtualAddress, cache, true);
+            return cache.Rvas.Count - before;
+        }
+
+        // File-based twin of ScanAll: works with Roblox closed.
+        public int ScanAll(RvaCache cache, ICollection<string> wanted)
+        {
+            PeSection data = _pe.Find(".data");
+            PeSection rdata = _pe.Find(".rdata");
+            if (data == null || rdata == null)
+                throw new InvalidOperationException("seções .data/.rdata não encontradas no executável");
+
+            byte[] dataBytes = ReadRawSection(data);
+            byte[] rdataBytes = ReadRawSection(rdata);
+
+            int before = cache.Rvas.Count;
+            ResolveSections(new Dictionary<string, long>(StringComparer.Ordinal), wanted,
+                dataBytes, rdataBytes, (long)_pe.ImageBase, data.VirtualAddress,
+                rdata.VirtualAddress, cache, true);
+            return cache.Rvas.Count - before;
         }
 
         // Scanning the executable on disk uses the same table layout, but the
@@ -353,26 +516,49 @@ namespace BRStrap.Core
             byte[] dataBytes = ReadRawSection(data);
             byte[] rdataBytes = ReadRawSection(rdata);
             ResolveSections(resolved, missing, dataBytes, rdataBytes, (long)_pe.ImageBase,
-                data.VirtualAddress, rdata.VirtualAddress, cache);
+                data.VirtualAddress, rdata.VirtualAddress, cache, true);
             return resolved;
         }
 
-        private static void ResolveSections(Dictionary<string, long> resolved, List<string> wanted,
-            byte[] data, byte[] rdata, long pointerBase, uint dataRva, uint rdataRva, RvaCache cache)
+        // Real flag names are identifiers: ASCII letters, digits and underscores,
+        // starting uppercase and with at least one lowercase letter. This keeps
+        // unrelated std::string globals out of the per-build cache.
+        internal static bool PlausibleFlagName(string name)
+        {
+            if (string.IsNullOrEmpty(name) || name.Length < 4) return false;
+            if (!char.IsUpper(name[0])) return false;
+
+            bool lower = false;
+            for (int i = 0; i < name.Length; i++)
+            {
+                char c = name[i];
+                if (!(char.IsLetterOrDigit(c) || c == '_')) return false;
+                if (char.IsLower(c)) lower = true;
+            }
+            return lower;
+        }
+
+        internal static void ResolveSections(Dictionary<string, long> resolved, ICollection<string> wanted,
+            byte[] data, byte[] rdata, long pointerBase, uint dataRva, uint rdataRva, RvaCache cache,
+            bool recordAll)
         {
             if (data == null || rdata == null || data.Length < 24) return;
 
-            HashSet<string> wantedSet = new HashSet<string>(wanted, StringComparer.Ordinal);
-            int limit = rdata.Length - 64;
+            HashSet<string> wantedSet = wanted == null
+                ? new HashSet<string>(StringComparer.Ordinal)
+                : new HashSet<string>(wanted, StringComparer.Ordinal);
+            int maxName = 128;
+            int found = 0;
 
             for (int i = 0; i + 24 <= data.Length; i += 8)
             {
                 uint length = BitConverter.ToUInt32(data, i + 16);
-                if (length < 1 || length > 64) continue;
+                if (length < 1 || length > maxName) continue;
+                if (length > rdata.Length) continue;
 
                 long pointer = BitConverter.ToInt64(data, i + 8);
                 long offset = pointer - (pointerBase + rdataRva);
-                if (offset < 0 || offset > limit) continue;
+                if (offset < 0 || offset > rdata.Length - length) continue;
 
                 bool printable = true;
                 for (int j = 0; j < length; j++)
@@ -383,12 +569,26 @@ namespace BRStrap.Core
                 if (!printable) continue;
 
                 string name = Encoding.ASCII.GetString(rdata, (int)offset, (int)length);
-                if (!wantedSet.Contains(name)) continue;
+                bool wantedName = wantedSet.Contains(name);
+                if (!wantedName && (!recordAll || !PlausibleFlagName(name))) continue;
+                found++;
 
                 long rva = (long)dataRva + i;
-                cache.Rvas[name] = rva;
+                long known;
+                if (!cache.Rvas.TryGetValue(name, out known) || known != rva)
+                {
+                    cache.Rvas[name] = rva;
+                    cache.Changed = true;
+                }
+                if (wantedName) resolved[name] = rva;
+            }
+
+            // Empty scans must not look complete: if the table layout changes
+            // and nothing is found, the next run has to try again.
+            if (recordAll && !cache.Full && found > 0)
+            {
+                cache.Full = true;
                 cache.Changed = true;
-                resolved[name] = rva;
             }
         }
 
@@ -542,6 +742,8 @@ namespace BRStrap.Core
         public int Found;
         public int Missing;
         public int Cached;
+        public int Recorded;
+        public int Added;
         public string Error;
         public readonly List<string> MissingNames = new List<string>();
     }
@@ -591,10 +793,10 @@ namespace BRStrap.Core
                     }
 
                     bool allowScan = forceScan || MayScan(version);
-                    MemoryInjector injector = new MemoryInjector(exe, version);
+                    MemoryApplyEngine engine = new MemoryApplyEngine(exe, version);
                     using (MemHandle mem = MemHandle.Open(process.Id))
                     {
-                        List<MemFlagResult> results = injector.ApplyToProcess(mem, cache, flags, allowScan);
+                        List<MemFlagResult> results = engine.ApplyToProcess(mem, cache, flags, allowScan);
                         report.Clients++;
                         report.Pids.Add(process.Id);
 
@@ -718,11 +920,11 @@ namespace BRStrap.Core
                 string exe = process.MainModule.FileName;
                 string version = Path.GetFileName(Path.GetDirectoryName(exe));
                 RvaCache cache = RvaCache.Load(version);
-                MemoryInjector injector = new MemoryInjector(exe, version);
+                MemoryApplyEngine engine = new MemoryApplyEngine(exe, version);
 
                 using (MemHandle mem = MemHandle.Open(process.Id))
                 {
-                    Dictionary<string, long> resolved = injector.Resolve(
+                    Dictionary<string, long> resolved = engine.Resolve(
                         mem, cache, new string[] { flag.Bare }, true);
                     cache.Save();
 
@@ -761,11 +963,6 @@ namespace BRStrap.Core
             }
 
             report.Wanted = wanted.Count;
-            if (wanted.Count == 0)
-            {
-                report.Error = "nenhuma flag bool/int/double ativa";
-                return report;
-            }
 
             List<Process> processes = Running();
             try
@@ -780,11 +977,15 @@ namespace BRStrap.Core
                     RvaCache cache = RvaCache.Load(version);
                     report.Cached = CountCached(cache, wanted);
 
-                    MemoryInjector injector = new MemoryInjector(exe, version);
+                    MemoryApplyEngine engine = new MemoryApplyEngine(exe, version);
                     Dictionary<string, long> resolved;
                     using (MemHandle mem = MemHandle.Open(process.Id))
-                        resolved = injector.Resolve(mem, cache, wanted, true);
+                    {
+                        report.Added = engine.ScanAll(mem, cache, wanted);
+                        resolved = engine.Resolve(mem, cache, wanted, false);
+                    }
 
+                    report.Recorded = cache.Rvas.Count;
                     cache.Save();
                     MarkScan(version, true);
                     report.Source = "memória (pid " + process.Id + ")";
@@ -806,9 +1007,11 @@ namespace BRStrap.Core
                 RvaCache diskCache = RvaCache.Load(versionName);
                 report.Cached = CountCached(diskCache, wanted);
 
-                MemoryInjector diskInjector = new MemoryInjector(install.Exe, versionName);
-                Dictionary<string, long> diskResolved = diskInjector.ResolveImage(diskCache, wanted);
+                MemoryApplyEngine diskEngine = new MemoryApplyEngine(install.Exe, versionName);
+                report.Added = diskEngine.ScanAll(diskCache, wanted);
+                Dictionary<string, long> diskResolved = diskEngine.ResolveImage(diskCache, wanted);
 
+                report.Recorded = diskCache.Rvas.Count;
                 diskCache.Save();
                 MarkScan(versionName, true);
                 report.Source = "arquivo (" + versionName + ")";
