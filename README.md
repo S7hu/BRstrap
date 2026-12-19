@@ -1,374 +1,161 @@
-# BRstrap 2.0
+﻿# BRStrap 3.0
 
-Injetor de FastFlags para Roblox no Windows. Grava as flags em
-`ClientAppSettings.json` e, com o cliente aberto, aplica direto na tabela de
-flags do processo. Projeto e interface: S7HU.
+Gerenciador de FastFlags para Roblox no Windows, feito por S7HU.
 
-- **15305 flags** no catalogo, vindas de `offsets.json` — nada e inventado.
-- Voce cola os codigos que quiser (`Nome=valor`, uma por linha, ou JSON) e manda aplicar.
-- Merge: as chaves que ja existem no arquivo ficam, so as suas sao sobrescritas.
-- Backup automatico antes de cada gravacao, com manifesto, e restauracao em um clique.
-- Sem protocolo sequestrado, sem troca de `RobloxPlayerLauncher`. O app so abre o Roblox.
-- Interface escura: fundo `#050506`, texto `#F2F3F5` e fonte Segoe UI, com numerais alinhados e leitura confortavel. A barra de acoes usa azul no **Aplicar no Roblox** e azul-escuro nas acoes destrutivas.
+O BRStrap grava flags no `ClientAppSettings.json` e, com o Roblox aberto, aplica as flags na memoria do processo para refletir mudancas mais rapido. O app tambem gerencia versao do Roblox, compatibilidade de offsets, presets, backups e diagnostico local.
 
-## Instalador
+- **18.073 flags** no catalogo embutido (`offsets.json`), com merge automatico das flags encontradas no build instalado do Roblox.
+- Entrada flexivel: `Nome=Valor`, JSON, lista de flags e formatos comuns de preset/importacao.
+- Merge seguro: preserva chaves existentes no arquivo e sobrescreve apenas o que voce escolheu.
+- Backup automatico antes de gravar, com restauracao.
+- Sem trocar `RobloxPlayerLauncher`, sem protocolo sequestrado. O app apenas abre o Roblox.
+- Interface escura (marca BRStrap/S7HU), com opcoes de personalizacao.
 
-O build tambem gera `dist\BRstrap-Setup-2.0.exe`, um instalador de arquivo unico
-que ja contem o aplicativo compilado (nao precisa do codigo-fonte nem de arquivos
-extras):
+## Recursos
 
-- instala em `%LOCALAPPDATA%\Programs\BRStrap`, sem pedir administrador;
-- cria atalhos opcionais no Menu Iniciar e na Area de Trabalho;
-- atualiza por cima da versao anterior, mantendo configuracoes, backups e logs;
-- permite desinstalar e, se quiser, apagar tambem os dados em `%LOCALAPPDATA%\BRStrap`.
+| Area | O que faz |
+| --- | --- |
+| **Inicio (Dashboard)** | Mostra status do Roblox, flags carregadas, offsets, aplicacoes na memoria, console ao vivo e acoes rapidas (abrir Roblox, aplicar flags, restaurar backup, definir FPS). Tambem exibe avisos quando ha atualizacao do BRStrap ou do Roblox. |
+| **FastFlags** | Editor de flags com busca/filtros, adicionar/remover, importar/exportar, selecao em massa, indicador de mudancas pendentes e acao de reverter para o estado da sessao. |
+| **Presets** | Salva e carrega conjuntos nomeados de flags para aplicar cenarios diferentes sem refazer a lista manualmente. |
+| **Customizacao** | Ajusta visual do app (cores, fundo/imagem, vidro e layout) para personalizar a experiencia. |
+| **Logs** | Exibe eventos da sessao e historico local, com busca/filtro e limpeza. Ajuda a confirmar o que foi aplicado, avisos e erros. |
+| **Configuracoes** | Controle de versao do Roblox (lista/instalacao/selecao), compatibilidade de offsets, auto-reapply, modo somente presets, atividade no Discord, caminhos, backup/restauracao, exportar/importar perfil e copiar diagnostico. |
+| **Atualizacoes** | Verifica release do BRStrap no GitHub (manual e, se habilitado, automatica), mostra notas e permite baixar/instalar o instalador. |
+| **Suporte** | Links/comunidade e orientacoes para pedir ajuda com informacoes uteis. |
+| **IA local** | Assistente local para explicar flags, estado do app e passos de diagnostico (sem enviar dados para fora). |
 
-Para gerar o instalador, rode `build.cmd`; o `build-setup.cmd` tambem pode ser
-usado separadamente depois do build do aplicativo.
+## Arquitetura
+
+O projeto e um app WPF em .NET Framework (C#) organizado em camadas simples:
+
+```text
+Program.cs (entrada/CLI/selftest)
+    -> MainWindow (shell, navegacao, tray, timers)
+        -> Views (Dashboard/Flags/Presets/Customization/Logs/Settings/Support/Update/Assistant)
+            -> AppState (estado central)
+
+AppState
+  |- Catalog + Library/Settings      (flags, presets, configuracoes, perfil)
+  |- ClientSettings                  (descoberta de alvos + merge/backup/restore/reapply de ClientAppSettings)
+  |- RobloxClient + VersionCatalog   (instalacoes locais, versao ativa, versoes CDN, instalacao de versao)
+  |- MemoryApply (MemoryEngine/RvaCache) (resolve RVAs por build e aplica flags no processo Roblox)
+  |- GlobalSettings / Optimizer      (FPS/cap e ajustes globais)
+  |- AppUpdater / DiscordPresence    (update do BRStrap e presence opcional)
+```
+
+### Fluxo principal
+
+1. **Inicializacao**: `Program.cs` abre a UI (ou executa comandos CLI/selftest). `MainWindow` cria `AppState`, carrega catalogo/configuracao/preset salvo e inicia timers.
+2. **Aplicacao de flags**: `AppState.Apply()` monta o payload, grava em alvos `ClientAppSettings` via `ClientSettings` (com backup) e tenta aplicar na memoria de clientes Roblox em execucao via `MemoryApply`.
+3. **Auto-reapply / watchdog leve**: o timer periodico reaplica quando arquivos sao revertidos pelo cliente e mantem a sincronizacao de FPS/configuracoes globais quando apropriado.
+4. **Offsets por build**: `MemoryApply` usa cache local por versao (`%LOCALAPPDATA%\BRStrap\offsets.json`) com RVAs da build. Quando a build muda, o cache e recriado/atualizado para a versao instalada.
+5. **Atualizacao do Roblox (aviso)**: o Dashboard consulta periodicamente a versao mais recente (CDN/cache local) e compara com a versao instalada. Se estiver desatualizada, mostra aviso com acao para abrir Configuracoes e instalar/selecionar a versao compativel.
+6. **Fechamento**: ao minimizar/fechar janela, o app vai para a bandeja; o fechamento real pelo menu da bandeja executa limpeza/restauracao de estado gerenciado (flags/cap/qualidade) conforme o fluxo do app.
 
 ## Como usar
 
-1. Abre o **BRstrap** e vai em **FastFlags**.
-2. Adiciona o que voce quer, de duas maneiras:
-   - **Nova FastFlag** — nome, valor e tipo (String / Int / Bool) e **Adicionar**.
-     O tipo manda no arquivo: Int vira numero, Bool vira true/false, String fica texto.
-   - **Importar** — abre a janela de importacao: carrega um `.json`/`.txt` ou cola um bloco inteiro:
-     ```
-     TaskSchedulerTargetFps=240
-     FFlagDebugDisplayFPS=true
-     ```
-     ou o JSON dos straps:
-     ```json
-     {"name":"TextureTotalBudgetCount","value":"0","type":"int","enabled":true}
-     ```
-     Lista, `{ "flags": [...] }` e array puro tambem entram. **Exportar** grava a lista.
-     O catalogo completo (`offsets.json`, 15305 flags) continua embutido no exe.
-3. Marca/desmarca **ativo** na linha. Desmarcada nao entra no apply, mas continua salva.
-4. **Aplicar no Roblox**. Grava em todos os alvos encontrados:
-   - `%LOCALAPPDATA%\Roblox\ClientSettings\ClientAppSettings.json` (+ `.txt`)
-   - `%LOCALAPPDATA%\Roblox\Versions\version-*\ClientSettings\ClientAppSettings.json` (+ `.txt`)
-   - `%LOCALAPPDATA%\Bloxstrap\ClientSettings\ClientAppSettings.json` (+ `.txt`), se existir
-5. Abre o Roblox. A flag vale a partir da proxima inicializacao do cliente.
+1. Abra o **BRStrap** e va em **FastFlags**.
+2. Adicione flags por formulario (nome, valor, tipo) ou por **Importar** (JSON/texto).
+3. Marque as flags que devem entrar no apply.
+4. Clique em **Aplicar flags**.
+5. Abra/reinicie o Roblox se necessario (mudancas por arquivo valem na proxima inicializacao; memoria aplica no cliente aberto).
 
-**Restaurar backup** volta todos os alvos para o estado anterior a ultima aplicacao.
+Com o app aberto, o BRStrap pode reaplicar configuracoes automaticamente (auto-reapply) e sincronizar FPS/flags conforme a configuracao.
 
-Com o BRstrap aberto, as flags ficam no `ClientAppSettings` e o framerate cap fica
-no `GlobalBasicSettings_13.xml`. Ao fechar o aplicativo, ele limpa todas as flags
-dos alvos e devolve o cap/qualidade originais, entao um Roblox aberto sem o
-BRstrap nao herda a ultima sessao. O mesmo acontece ao desligar o Windows ou se a
-interface falhar. Apenas encerrar o processo a forca (Gerenciador de Tarefas)
-deixa as flags para tras; abrir e fechar o BRstrap de novo limpa. O conjunto
-salvo continua em `flags.json` e volta a ser gravado na proxima abertura.
+## Versao do Roblox e compatibilidade de offsets
+
+Na pagina **Configuracoes**:
+
+- O BRStrap detecta a versao instalada/ativa do Roblox.
+- Mostra a versao do cache de offsets e se e compativel com o build instalado.
+- Permite escolher/instalar versoes do Roblox (lista da CDN + instaladas localmente).
+- O botao **Corrigir offsets** apaga o cache local de offsets para recriar na proxima aplicacao.
+
+Quando o Roblox esta desatualizado e o BRStrap esta aberto, a Home mostra um aviso de **Atualizacao do Roblox disponivel** com atalho para atualizar na tela de Configuracoes. A atualizacao usa o fluxo de instalacao de versao do Roblox e mantem a compatibilidade de offsets pelo cache por build (o cache e recriado/sincronizado para o build instalado).
 
 ## Paginas
 
 | Pagina | O que faz |
-|---|---|
-| Hub | cartoes de status, acesso rapido, auto-reapply, framerate cap, console |
-| FastFlags | formulario de nova FastFlag, tabela ativa/nome/valor/tipo/origem, barra com aplicar/salvar/importar/exportar/selecionar/remover/excluir |
-| Presets | conjuntos nomeados salvos em disco, carregar e apagar; a troca de preset fica registrada no log |
-| Customizacao | cor dos botoes com paleta HSV e hexadecimal, cor secundaria, efeito vidro, imagem ou GIF de fundo, escurecimento e formato da janela |
-| Logs | busca, filtro por nivel, flags injetadas na memoria com data e hora, valor alterado de cada flag, fundo branco com texto preto e limpeza total |
-| Configuracoes | aplicacao (so flags preset), caminhos dos alvos, backups, catalogo, versao |
-| Atualizar | verifica no GitHub a ultima release, baixa e instala a atualizacao do BRstrap |
-| Suporte | meu Discord, os dois servidores da comunidade e o passo a passo para pedir ajuda |
-| IA | assistente local que explica flags, busca no catalogo, le o estado do BRstrap e ajuda a resolver problemas |
+| --- | --- |
+| Inicio | Status, cards, console, FPS rapido e avisos de atualizacao (BRStrap/Roblox) |
+| FastFlags | Editor completo, filtros, importar/exportar, aplicar, pendencias e reversao de sessao |
+| Presets | Criar/carregar/apagar presets salvos |
+| Customizacao | Cores, fundo, vidro e layout |
+| Logs | Visualizacao/limpeza de logs da sessao e historico |
+| Configuracoes | Versao do Roblox, offsets, aplicacao, Discord, caminhos, backup, perfil/diagnostico, catalogo |
+| Atualizacoes | Verificacao/download/instalacao de novas versoes do BRStrap |
+| Suporte | Links e instrucoes de suporte |
+| IA | Assistente local para duvidas e diagnostico |
 
-## Auto-reapply
+## Atualizacoes do BRStrap
 
-Ligado por padrao, verifica a cada 2 s se o `ClientAppSettings.json` voltou ao estado
-antigo (o cliente reescreve o arquivo ao sair, em algumas instalacoes). Se voltou,
-reaplica o conjunto sem duplicar backup. Desliga no toggle do Hub. O mesmo timer
-vigia o `GlobalBasicSettings_13.xml`: se o Roblox regravar o `FramerateCap` antigo
-ao fechar, o BRstrap regrava o valor do cap assim que o cliente termina (so
-escreve com o cliente fechado).
-Quando a injecao na memoria termina, um aviso no canto confirma quantas flags entraram
-e em quais clientes; ele some sozinho.
+A pagina **Atualizacoes** consulta a ultima release publica do repositorio configurado no app, compara com a versao instalada e pode baixar/instalar o update.
 
-## Logs
-
-A pagina **Logs** mostra a sessao atual junto com os arquivos diarios de
-`%LOCALAPPDATA%\BRStrap\logs`. O toggle **fundo branco** troca o leitor para
-papel branco com texto preto e cores de nivel mais escuras; a escolha fica
-salva. **Flags na memória** abre a tabela com todas as flags injetadas na
-memoria do Roblox, o valor aplicado e a data/hora da ultima injeção de cada uma
-(historico salvo em `memory-flags.json`). A tabela tem busca por flag, valor ou
-data e o botao Atualizar recarrega o historico. **Exportar historico** (no rodape
-da pagina ou dentro da janela de flags na memoria) salva a lista em arquivo de
-texto legivel ou JSON (`{ "flags": [...] }` com nome, valor, data/hora e PID);
-no dialogo, a exportacao respeita a busca atual. **Limpar** apaga as entradas em
-memoria, o historico carregado e todos os arquivos de log, inclusive o
-`brstrap.log` antigo; o historico de flags na memoria nao e apagado por ele.
-A rolagem acompanha as novas entradas automaticamente.
-
-## Efeito vidro
-
-Em **Customizacao > EFEITO VIDRO**, o toggle **janela translucida** deixa o
-conteudo que esta atras da janela visivel atraves do acrylic/blur do DWM. O
-efeito mostra ao vivo o aplicativo aberto naquele momento, seja o navegador, um
-jogo ou a propria area de trabalho; nenhuma copia do papel de parede e carregada.
-As superficies ficam translucidas, a barra de titulo fica escura e o fundo
-personalizado e ocultado enquanto o efeito esta ligado. Ao desligar, as cores
-voltam a ser opacas e o fundo reaparece. O estado fica salvo em `settings.json`.
-Se o sistema nao oferecer o blur, a janela continua com as superficies
-translucidas em vez de quebrar.
-
-## Fundo e formato
-
-Em **Customizacao > FUNDO DO STRAP** voce escolhe uma imagem (png, jpg, bmp) ou
-um GIF animado. GIFs sao reconstruidos na importacao para tocar sem falhas, e o
-arquivo final vai para a pasta de dados. O controle de escurecimento ajusta o
-quanto ele aparece atras dos cards.
-
-Em **FORMATO DA JANELA** da para alternar entre **Horizontal** (navegacao no
-topo) e **Vertical** (navegacao na lateral). A escolha fica salva e o app reabre
-no mesmo formato.
-
-## Suporte
-
-A pagina **Suporte** reune o perfil e os servidores oficiais:
-
-- meu Discord: <https://discord.com/users/1528773284202549380> (ID `1528773284202549380`)
-- servidor BLR BR: <https://discord.gg/blrbr>
-- servidor DR Rankings: <https://discord.gg/drrankings>
-
-Cada card tem botoes para abrir o link e copiar o ID ou o convite. O texto
-explica onde abrir um ticket e o que enviar junto com o problema.
-
-## IA
-
-A pagina **IA** funciona offline, direto no seu PC. A base local explica o que uma
-flag faz (prefixos e tipo, flags conhecidas do BRstrap e heuristica pelo nome,
-avisando quando o `offsets.json` so tem nome e RVA), procura flags no catalogo por
-assunto, le o estado ao vivo do app (Roblox, offsets, flags, modos, memoria,
-backups, log) e responde fluxos de problema: injecao, framecap, versao/offsets,
-modo presets, modo desempenho, backup, Discord, logs, atualizacao, limpeza ao
-sair, monitor, customizacao e caminhos. O painel **Estado agora** mostra as
-checagens ao vivo. Nada e enviado pela internet. O assistente nao ajuda a burlar
-Byfron/Hyperion, anti-cheat ou sistemas de banimento.
-
-## Atualizacoes
-
-A pagina **Atualizar** consulta a ultima release publica em
-`github.com/S7hu/BRstrap`, compara com a versao instalada e, se houver uma
-mais nova, baixa o instalador e executa a atualizacao automaticamente (o app
-fecha, instala e reabre). O toggle **verificar ao abrir** fica salvo em
-`settings.json`; a consulta tambem acontece quando a pagina e aberta.
-
-A verificacao automatica esta desligada por enquanto: `AppUpdater.AutoSyncEnabled`
-esta em `false`, entao nada e consultado ao abrir o app nem ao abrir a pagina. O
-botao *Verificar agora* continua funcionando, e o toggle religa a checagem
-automatica na sessao. Para voltar ao comportamento antigo, troca uma linha em
-`Core/AppUpdater.cs`:
-
-```csharp
-public const bool AutoSyncEnabled = true;
-```
-
-## Modo presets
-
-Em **Configuracoes > APLICACAO**, o toggle **aplicar apenas flags preset**
-faz a injecao e o `ClientAppSettings` receberem apenas flags que existem em pelo
-menos um preset salvo. Flags marcadas na lista que nao estao em nenhum preset sao
-ignoradas e aparecem no log. Com o modo ligado, a pagina FastFlags vira uma
-visao somente leitura: editar valores, adicionar e importar ficam bloqueados no
-nucleo do app, nao apenas na interface. As flags entram carregando um preset na
-pagina Presets; essa e a unica via que grava valores. O framerate cap tambem fica
-bloqueado e so entra se a flag `TaskSchedulerTargetFps` estiver em algum preset.
+Observacao: a checagem automatica pode estar desativada por padrao no codigo (`AppUpdater.AutoSyncEnabled = false`); a verificacao manual continua disponivel.
 
 ## Framerate cap
 
-Campo numerico + botoes 60 / 144 / 240 / 360 / Max. **Definir** aceita qualquer
-valor a partir de 15 (`Max` = `999999`, sem limite pratico) e reaplica na hora.
-O motor do Roblox limita `TaskSchedulerTargetFps` a 240, entao acima de 240 o
-BRstrap nao usa esse caminho: grava `FramerateCap` em
-`%LOCALAPPDATA%\Roblox\GlobalBasicSettings_13.xml` (guardando o valor original em
-`%LOCALAPPDATA%\BRStrap\global-settings.json`) e forca no `ClientAppSettings` e na
-memoria:
+O campo de FPS permite definir limite (ou desligar com `0`). O BRStrap aplica o valor nas configuracoes globais/flags necessarias para o comportamento esperado. Se o Roblox estiver aberto, pode ser necessario reiniciar para o teto novo valer.
 
-- `DFIntTaskSchedulerTargetFps = 0`
-- `FFlagApplicationFrameRatePolicy = true`
-- `FFlagApplicationFrameRateClampToDisplay = false`
+## Modo Desempenho
 
-As chaves antigas de framerate (`FIntTargetRefreshRate`,
-`FFlagTaskSchedulerLimitTargetFpsTo2402`, `FFlagGameBasicSettingsFramerateCap5` e
-outras variantes de `TaskSchedulerTargetFps`) saem do arquivo e do payload
-enquanto o cap esta ativo. O cliente le o XML so na inicializacao: se o Roblox
-estiver aberto, reinicie para valer; ao sair ele pode regravar o XML com o valor
-antigo, e o auto-reapply corrige o arquivo assim que o cliente fecha. Ao fechar o
-BRstrap, o `FramerateCap` e a qualidade originais sao restaurados. `0` desliga
-e restaura o `FramerateCap` original.
-Se voce adicionar `TaskSchedulerTargetFps` a mao na lista, com o cap em 0 ela
-continua valendo (sujeita ao teto de 240 do motor); com o cap ativo o overlay
-acima vence.
+O modo de desempenho permanece reservado/inacessivel na UI nesta versao (o valor salvo e ignorado ao carregar). As flags manuais e presets continuam funcionando normalmente.
 
-## Modo desempenho
+## Dados locais
 
-A antiga aba **Texturas** foi removida; as opções separadas de textura, grama e
-ceu não existem mais.
-
-O **Modo Desempenho** está **inacessível por enquanto**: o toggle e a descrição
-foram removidos de **Configurações** e o valor `optimize` salvo em
-`settings.json` é ignorado ao carregar. O código do conjunto fixo fica reservado
-para uma configuração futura; as flags manuais na aba FastFlags continuam
-funcionando. Quando for reativado, o conjunto aplica as flags abaixo (os mesmos
-nomes entram no `ClientAppSettings`, na memória e no Modo Rankeada) e baixa a
-qualidade no
-`GlobalBasicSettings_13.xml` para o mínimo e para o modo Performance
-(`GraphicsQualityLevel=1`, `SavedQualityLevel=1`, `GraphicsOptimizationMode=0`;
-os valores originais ficam no backup e voltam ao desligar ou ao fechar o app):
-
-- `DFIntDebugFRMQualityLevelOverride = 1` (qualidade mínima de render; nos
-  clientes atuais também limita a distância de renderização)
-- `DFIntCSGLevelOfDetailSwitchingDistance = 100`,
-  `DFIntCSGLevelOfDetailSwitchingDistanceL12 = 75`,
-  `DFIntCSGLevelOfDetailSwitchingDistanceL23 = 100` e
-  `DFIntCSGLevelOfDetailSwitchingDistanceL34 = 150` (malhas trocam para LOD
-  menor mais cedo: menos triângulos, visual mais simples)
-- `DFFlagTextureQualityOverrideEnabled = true` e `DFIntTextureQualityOverride = 0`
-  (textura no mínimo: o chão fica liso, quase sem detalhe)
-- `FIntDebugForceMSAASamples = 1` (sem MSAA)
-- `FIntFRMMinGrassDistance = 0`, `FIntFRMMaxGrassDistance = 0` e
-  `FIntGrassMovementReducedMotionFactor = 0` (sem grama e sem balanço)
-- `FFlagDebugSkyGray = true` (céu cinza plano, sem estrelas)
-- `DFFlagDebugPauseVoxelizer = true` (pausa a atualização do voxelizer de
-  iluminação; alivia o custo de luz em troca de luzes mais simples)
-
-As 13 flags ativas do conjunto estão na allowlist oficial do Roblox Player.
-As outras 5 chaves da allowlist não entram no conjunto fixo: as três
-preferências de API gráfica (`FFlagDebugGraphicsPreferD3D11`,
-`FFlagDebugGraphicsPreferVulkan` e `FFlagDebugGraphicsPreferOpenGL`), o
-`DFFlagDisableDPIScale` e o `FFlagHandleAltEnterFullscreenManually` dependem do
-PC ou não trazem ganho de FPS. As flags antigas
-(`DFIntDebugDynamicRenderKiloPixels`, `DFIntRenderPostFxBasePixelCount`,
-`FIntRenderShadowIntensity` e `FFlagDisablePostFx`) saíram da allowlist e são
-ignoradas pelo cliente atual; mesmo assim, desligar o modo continua removendo-as
-do arquivo.
-
-**Upscale e resolução interna:** não existe flag de upscale ou de resolução
-interna na allowlist oficial do Roblox Player (FSR/DLSS/NIS e
-`DFIntDebugDynamicRenderKiloPixels` ficaram de fora e são ignorados pelo
-cliente). O BRstrap não injeta flags bloqueadas para simular upscale; para
-upscale real é preciso usar uma ferramenta externa (como Lossless Scaling ou
-Magpie) ou o upscaler do driver/monitor. O Modo Desempenho ganha FPS apenas com
-o que a allowlist permite: qualidade mínima, textura mínima, LOD agressivo, sem
-grama, sem MSAA, céu cinza e voxelizer pausado.
-
-**Chão 100% sem textura:** as flags que zeravam a textura do terreno/peças
-(`FIntTerrainArraySliceSize`, `FStringTerrainMaterialTable2022`,
-`FStringTerrainMaterialTablePre2022`, `FStringPartTexturePackTable2022` e
-`FStringPartTexturePackTablePre2022`) não estão na allowlist oficial desde
-setembro de 2025, então o cliente atual as ignora. O BRstrap não usa injeção
-para contornar a allowlist; o Modo Desempenho chega ao mais perto permitido:
-textura no mínimo, qualidade mínima e sem grama. A explicação também aparece
-no card do modo e na IA local.
-
-Enquanto o modo está ligado, ele tem prioridade sobre flags suas com o mesmo
-nome (inclusive com outro prefixo/caixa). Desligar remove essas flags do
-`ClientAppSettings` e devolve os seus valores manuais (os valores em memória
-saem no próximo reinício do Roblox).
-
-
-## Monitor de executores
-
-O monitor de processos e sempre ligado enquanto o BRstrap estiver aberto. Ele
-acompanha uma lista de executores conhecidos (Xeno, Krnl, Fluxus, Solara,
-Synapse, ScriptWare, entre outros) e processos com `external`, `executor`,
-`injector`, `exploit`, `cheat` ou `aimbot` no nome. Quando o Roblox esta aberto
-e um desses processos inicia, o evento entra no log como **WARN**, com data,
-hora, PID e caminho. Se o executor ja estiver aberto quando o Roblox abrir, o
-aviso tambem aparece.
-
-O monitor e local, visivel e so funciona neste PC enquanto o BRstrap estiver
-aberto; nada e enviado para fora. Ele olha nomes de processos, nao DLLs
-injetadas dentro do Roblox: executores que apenas injetam e fecham podem passar
-despercebidos depois que o processo pai termina.
-
-
-
-## Onde ficam os dados
-
-```
+```text
 %LOCALAPPDATA%\BRStrap\
-  flags.json        conjunto carregado
-  applied.json      estado do conjunto durante a sessao
-  settings.json     auto-reapply, framerate cap, tema, formato e fundo
-  memory-flags.json flags injetadas na memoria com valor e data/hora
-  global-settings.json  backup do FramerateCap e da qualidade gráfica originais
-                        (restaurados e apagados ao fechar)
-  backdrop.*        imagem ou GIF de fundo escolhido
-  presets\*.json    conjuntos nomeados
-  backups\<data>\   copia + manifesto de cada aplicacao
-  logs\app-*.log    log diario de eventos
-  brstrap.log       log antigo (limpo junto com a pagina Logs)
+  flags.json         conjunto salvo
+  applied.json       estado aplicado da sessao
+  settings.json      configuracoes do app
+  memory-flags.json  historico de flags aplicadas na memoria
+  global-settings.json backup de configuracoes globais (FPS/qualidade)
+  offsets.json       cache de offsets por build (version + RVAs)
+  versions.json      cache de versoes do Roblox (CDN)
+  presets\*.json     presets nomeados
+  backups\...        backups de ClientAppSettings
+  logs\...           logs
 ```
 
 ## Build
 
-Requer .NET Framework 4.x (o `csc.exe` que vem no Windows serve).
+Requer .NET Framework 4.x (o `csc.exe` do Windows funciona).
 
 ```bat
 build.cmd
 ```
 
-Sai `dist\BRStrap.exe`. O catalogo (`offsets.json`), o icone e a logo vao embutidos no exe.
-
-Para regerar `app.ico` e as artes a partir da imagem original:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File tools\make-icon.ps1
-```
-
-Sai `app.ico` (16 a 256, DIB 32 bits), `assets\logo.png` (wordmark inteira, fundo
-transparente) e `assets\mark.png` (so o "BR", para a barra superior e o icone).
+Saidas:
+- `dist\BRStrap.exe`
+- `dist\BRstrap-Setup-3.0.exe`
 
 ## Instalar
 
-```powershell
-powershell -ExecutionPolicy Bypass -File install.ps1
-```
-
-Copia para `%LOCALAPPDATA%\Programs\BRStrap`, cria atalho no menu Iniciar.
-`-Desktop` cria tambem o atalho na area de trabalho.
-
-Desinstalar:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File uninstall.ps1          # remove o app
-powershell -ExecutionPolicy Bypass -File uninstall.ps1 -Purge   # remove app + dados + backups
-```
+Execute o instalador gerado (`BRstrap-Setup-3.0.exe`) ou use o fluxo de instalacao do proprio projeto. O instalador copia para `%LOCALAPPDATA%\Programs\BRStrap` e pode criar atalhos.
 
 ## CLI
 
+```text
+BRStrap.exe --apply <arquivo>      aplica flags de um .json/.txt
+BRStrap.exe --apply-memory         aplica flags salvas na memoria do Roblox em execucao
+BRStrap.exe --restore              restaura o ultimo backup
+BRStrap.exe --checkupdate          verifica update do BRStrap (0 atual, 1 nova, 2 erro)
+BRStrap.exe --scan                 escaneia offsets/flags no cliente
+BRStrap.exe --get <nome>           le valor de uma flag
+BRStrap.exe --list <termo>         busca flags no catalogo
+BRStrap.exe --fps <valor>          define FPS/cap
+BRStrap.exe --selftest             executa testes internos
+BRStrap.exe --offsets <path>       usa catalogo externo
 ```
-BRStrap.exe                     abre a interface
-BRStrap.exe --apply <arquivo>   aplica um .json/.txt sem abrir a janela
-BRStrap.exe --restore           restaura o ultimo backup
-BRStrap.exe --checkupdate       consulta a ultima release (0 atual, 1 nova, 2 erro)
-BRStrap.exe --list <termo>      busca no catalogo e imprime nome + offset
-BRStrap.exe --fps 240           grava o framerate cap e reaplica
-BRStrap.exe --selftest          checagens internas (99)
-BRStrap.exe --offsets <path>    usa outro catalogo
-```
-
-Com o modo presets ativo, `--apply` e `--fps` recusam a alteracao: carregue um
-preset no app. `--restore` continua funcionando como recuperacao.
-
-`--apply` e `--fps` gravam para uso imediato. A limpeza total ao fechar vale
-para a interface: abrir e fechar o app zera as flags dos alvos e restaura o
-cap/qualidade, entao as flags do CLI nao sobrevivem a um ciclo da interface.
 
 ## Autor
 
-BRstrap é escrito e mantido por S7HU. A interface, o fluxo de aplicação,
-o catálogo embutido e o monitor local fazem parte do mesmo projeto; não é um
-wrapper de outro aplicativo.
+BRStrap e escrito e mantido por S7HU.
 
 ## Notas
 
-- Os offsets do catalogo sao RVA de um build especifico do `RobloxPlayerBeta.dll`.
-  O cliente resolve FastFlag **por nome**, entao o nome e o que importa na injecao;
-  o numero e informativo e pode nao bater com o build instalado.
-- Roblox e protegido por Byfron/Hyperion. O app nao altera o executavel do
-  Roblox; a injecao em memoria escreve apenas valores na tabela de flags do
-  processo em execucao.
-- Se o cliente estiver aberto durante a aplicacao, feche e abra de novo para valer.
+- Os offsets sao especificos por build; o BRStrap usa cache por versao e recria quando necessario.
+- O app nao modifica o executavel do Roblox; a aplicacao em memoria escreve valores na tabela de flags do processo em execucao.
+- Nao e ferramenta para burlar Byfron/Hyperion, anti-cheat ou protecoes do cliente.
+- Fechar/minimizar a janela pode manter o app na bandeja; use "Fechar BRStrap" no menu da bandeja para encerramento real.
