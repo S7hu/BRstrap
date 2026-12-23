@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://s7hu.github.io/BRstrap/sitemap.xml

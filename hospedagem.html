@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Escolher HTTPS — Publicar o site do BRStrap</title>
+  <meta name="description" content="Escolha onde publicar o site do BRStrap e qual endereço HTTPS usar.">
+  <meta name="theme-color" content="#06080d">
+  <meta name="color-scheme" content="dark">
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" href="assets/badge-128.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="hospedagem.css">
+</head>
+<body class="host-page">
+  <header class="host-top">
+    <div class="host-wrap host-top-inner">
+      <a class="brand" href="index.html" aria-label="BRStrap — voltar ao site">
+        <img src="assets/badge-128.png" alt="" width="36" height="36" class="brand-badge">
+        <span class="brand-text"><span class="brand-name">BRStrap</span><span class="brand-sub">BY S7HU</span></span>
+      </a>
+      <a class="btn btn-ghost btn-sm" href="index.html">&larr; Voltar ao site</a>
+    </div>
+  </header>
+
+  <main class="host-wrap host-main">
+    <div class="host-head">
+      <span class="eyebrow">Publicar na web</span>
+      <h1>Escolha o HTTPS do site.</h1>
+      <p>O site do BRStrap é 100% estático: funciona em qualquer hospedagem gratuita com HTTPS automático. Escolha uma opção abaixo para ver o endereço, os passos e o que levar em conta.</p>
+    </div>
+
+    <div class="host-grid" id="host-grid" role="radiogroup" aria-label="Opção de HTTPS"></div>
+
+    <section class="host-panel" id="host-panel" aria-live="polite"></section>
+
+    <p class="host-note">Sua escolha fica salva só neste navegador. Nada é publicado sem você confirmar.</p>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="hospedagem.js"></script>
+</body>
+</html>

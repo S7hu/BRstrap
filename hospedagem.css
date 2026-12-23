@@ -1,0 +1,46 @@
+/* Página: escolher o HTTPS do site */
+.host-page { min-height: 100vh; background: radial-gradient(900px 500px at 85% -10%, rgba(47,114,232,.28), transparent 60%), radial-gradient(700px 500px at 0% 100%, rgba(120,90,255,.16), transparent 60%), var(--bg); }
+.host-wrap { width: 100%; max-width: 1020px; margin: 0 auto; padding: 0 22px; }
+.host-top { padding: 20px 0; border-bottom: 1px solid var(--line); }
+.host-top-inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.host-main { padding-top: 46px; padding-bottom: 80px; }
+.host-head { max-width: 720px; margin-bottom: 30px; }
+.host-head h1 { margin: 14px 0 12px; font-size: clamp(2rem, 4.8vw, 3rem); font-weight: 800; line-height: 1.06; letter-spacing: -0.038em; }
+.host-head p { margin: 0; color: var(--text-soft); font-size: 1.02rem; line-height: 1.68; }
+.host-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 22px; }
+.host-option { display: block; cursor: pointer; position: relative; }
+.host-option input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.host-card { display: flex; flex-direction: column; gap: 8px; height: 100%; padding: 20px; border-radius: 18px; border: 1px solid var(--line); background: linear-gradient(180deg, rgba(255,255,255,.045), rgba(255,255,255,.014)); transition: border-color .2s, transform .25s var(--ease-out), box-shadow .25s, background-color .2s; }
+.host-option:hover .host-card { transform: translateY(-2px); border-color: rgba(92,155,255,.35); }
+.host-option input:focus-visible + .host-card { outline: 2px solid var(--accent-bright); outline-offset: 3px; }
+.host-option input:checked + .host-card { border-color: rgba(92,155,255,.7); background: linear-gradient(180deg, rgba(47,114,232,.2), rgba(255,255,255,.02)); box-shadow: 0 22px 50px -28px rgba(47,114,232,.9); }
+.host-card-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.host-card-top strong { font-size: 1.05rem; letter-spacing: -0.01em; }
+.host-radio { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--line-strong); display: grid; place-items: center; flex: none; }
+.host-radio::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #fff; transform: scale(0); transition: transform .2s var(--ease-out); }
+.host-option input:checked + .host-card .host-radio { border-color: var(--accent-bright); background: var(--accent); }
+.host-option input:checked + .host-card .host-radio::after { transform: scale(1); }
+.host-url { font-family: var(--mono); font-size: .8rem; color: #9fc3ff; word-break: break-all; }
+.host-desc { margin: 0; color: var(--text-soft); font-size: .89rem; line-height: 1.6; }
+.host-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 6px; }
+.host-tags span { padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line); background: rgba(255,255,255,.04); color: var(--muted); font-size: .7rem; font-weight: 600; }
+.host-panel { margin-top: 22px; padding: 26px; border-radius: 20px; border: 1px solid rgba(92,155,255,.28); background: linear-gradient(180deg, rgba(47,114,232,.12), rgba(255,255,255,.02) 45%); }
+.host-panel h2 { margin: 0 0 4px; font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em; }
+.host-panel .host-panel-url { margin: 0 0 18px; font-family: var(--mono); font-size: .86rem; color: #9fc3ff; word-break: break-all; }
+.host-panel h3 { margin: 20px 0 8px; font-size: .78rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.host-steps { margin: 0; padding: 0; list-style: none; counter-reset: step; display: flex; flex-direction: column; gap: 10px; }
+.host-steps li { counter-increment: step; display: flex; gap: 12px; color: var(--text-soft); font-size: .93rem; line-height: 1.6; }
+.host-steps li::before { content: counter(step); display: grid; place-items: center; width: 24px; height: 24px; border-radius: 8px; background: rgba(47,114,232,.22); color: #bcd7ff; font-family: var(--mono); font-size: .74rem; font-weight: 600; flex: none; margin-top: 1px; }
+.host-steps code { padding: 1px 6px; border-radius: 5px; border: 1px solid rgba(255,255,255,.08); background: rgba(255,255,255,.07); color: #cfe0ff; font-family: var(--mono); font-size: .82em; word-break: break-word; }
+.host-pros { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.host-pros ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 7px; color: var(--text-soft); font-size: .88rem; line-height: 1.55; }
+.host-pros li::before { content: "+"; margin-right: 8px; color: var(--green); font-weight: 700; }
+.host-pros .host-cons li::before { content: "–"; color: #fbbf24; }
+.host-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+.host-note { margin: 20px 0 0; color: var(--muted); font-size: .84rem; text-align: center; }
+@media (max-width: 760px) {
+  .host-grid, .host-pros { grid-template-columns: 1fr; }
+  .host-main { padding-top: 32px; padding-bottom: 60px; }
+  .host-panel { padding: 20px; }
+  .host-top .btn { padding: 9px 12px; font-size: .8rem; }
+}

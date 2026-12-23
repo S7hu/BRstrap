@@ -1,0 +1,599 @@
+/* ==========================================================================
+   BRStrap 3.0 — landing page interactions
+   ========================================================================== */
+(function () {
+  "use strict";
+
+  var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var canHover = window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+
+  function $(selector, scope) {
+    return (scope || document).querySelector(selector);
+  }
+  function $$(selector, scope) {
+    return Array.prototype.slice.call((scope || document).querySelectorAll(selector));
+  }
+
+  document.documentElement.classList.add("app-ready");
+
+  /* ---------- Toast ---------- */
+  var toastEl = $("#toast");
+  var toastTimer = null;
+  function showToast(message) {
+    if (!toastEl) return;
+    toastEl.textContent = message;
+    toastEl.classList.add("is-visible");
+    window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(function () {
+      toastEl.classList.remove("is-visible");
+    }, 2400);
+  }
+
+  /* ---------- Header: scroll state + progress ---------- */
+  var header = $(".site-header");
+  var progressEl = $("#scroll-progress");
+  var ticking = false;
+
+  function onScrollFrame() {
+    ticking = false;
+    var y = window.pageYOffset || document.documentElement.scrollTop || 0;
+    if (header) header.classList.toggle("is-scrolled", y > 12);
+    if (progressEl) {
+      var max = document.documentElement.scrollHeight - window.innerHeight;
+      var ratio = max > 0 ? Math.min(1, Math.max(0, y / max)) : 0;
+      progressEl.style.transform = "scaleX(" + ratio.toFixed(4) + ")";
+    }
+  }
+  function requestScrollFrame() {
+    if (!ticking) {
+      ticking = true;
+      window.requestAnimationFrame(onScrollFrame);
+    }
+  }
+  window.addEventListener("scroll", requestScrollFrame, { passive: true });
+  window.addEventListener("resize", requestScrollFrame);
+  onScrollFrame();
+
+  /* ---------- Mobile navigation ---------- */
+  var navToggle = $("#nav-toggle");
+  var nav = $("#primary-nav");
+
+  function setNav(open) {
+    if (!header || !navToggle) return;
+    header.classList.toggle("nav-open", open);
+    navToggle.setAttribute("aria-expanded", open ? "true" : "false");
+    navToggle.setAttribute("aria-label", open ? "Fechar menu" : "Abrir menu");
+  }
+  if (navToggle && nav) {
+    navToggle.addEventListener("click", function (e) {
+      e.stopPropagation();
+      setNav(!header.classList.contains("nav-open"));
+    });
+    nav.addEventListener("click", function (e) {
+      var link = e.target.closest ? e.target.closest("a") : null;
+      if (link) setNav(false);
+    });
+    document.addEventListener("click", function (e) {
+      if (!header.classList.contains("nav-open")) return;
+      if (header.contains(e.target)) return;
+      setNav(false);
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && header.classList.contains("nav-open")) {
+        setNav(false);
+        navToggle.focus();
+      }
+    });
+    window.addEventListener("resize", function () {
+      if (window.innerWidth > 1020) setNav(false);
+    });
+  }
+
+  /* ---------- Active nav link ---------- */
+  var sectionIds = ["recursos", "telas", "personalize", "desempenho", "como-funciona", "faq", "suporte"];
+  var navLinks = {};
+  sectionIds.forEach(function (id) {
+    var link = $('.nav-link[href="#' + id + '"]');
+    if (link) navLinks[id] = link;
+  });
+  function setActiveSection(id) {
+    sectionIds.forEach(function (key) {
+      if (navLinks[key]) navLinks[key].classList.toggle("is-active", key === id);
+    });
+  }
+  if ("IntersectionObserver" in window) {
+    var navObserver = new IntersectionObserver(
+      function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting) setActiveSection(entry.target.id);
+        });
+      },
+      { rootMargin: "-42% 0px -52% 0px", threshold: 0 }
+    );
+    sectionIds.forEach(function (id) {
+      var section = document.getElementById(id);
+      if (section) navObserver.observe(section);
+    });
+  }
+
+  /* ---------- Reveal on scroll ---------- */
+  var revealEls = $$("[data-reveal]");
+  revealEls.forEach(function (el) {
+    var siblings = $$("[data-reveal]", el.parentElement);
+    var index = siblings.indexOf(el);
+    if (index > 0) {
+      el.style.setProperty("--reveal-delay", Math.min(index % 4, 3) * 70 + "ms");
+    }
+  });
+  if ("IntersectionObserver" in window && !reduceMotion) {
+    var revealObserver = new IntersectionObserver(
+      function (entries, observer) {
+        entries.forEach(function (entry) {
+          if (!entry.isIntersecting) return;
+          entry.target.classList.add("is-visible");
+          observer.unobserve(entry.target);
+        });
+      },
+      { rootMargin: "0px 0px -8% 0px", threshold: 0.08 }
+    );
+    revealEls.forEach(function (el) {
+      revealObserver.observe(el);
+    });
+  } else {
+    revealEls.forEach(function (el) {
+      el.classList.add("is-visible");
+    });
+  }
+
+  /* ---------- Animated stats ---------- */
+  var statEls = $$("[data-count]");
+  function formatNumber(value) {
+    try {
+      return Math.round(value).toLocaleString("pt-BR");
+    } catch (err) {
+      return String(Math.round(value));
+    }
+  }
+  function animateStat(el) {
+    var target = parseInt(el.getAttribute("data-count"), 10);
+    if (isNaN(target)) return;
+    var suffix = el.getAttribute("data-suffix") || "";
+    if (reduceMotion) {
+      el.textContent = formatNumber(target) + suffix;
+      return;
+    }
+    var duration = 1500;
+    var start = null;
+    function frame(now) {
+      if (start === null) start = now;
+      var progress = Math.min(1, (now - start) / duration);
+      var eased = 1 - Math.pow(1 - progress, 3);
+      el.textContent = formatNumber(target * eased) + suffix;
+      if (progress < 1) window.requestAnimationFrame(frame);
+      else el.textContent = formatNumber(target) + suffix;
+    }
+    el.textContent = "0" + suffix;
+    window.requestAnimationFrame(frame);
+  }
+  if (statEls.length) {
+    if ("IntersectionObserver" in window && !reduceMotion) {
+      var statObserver = new IntersectionObserver(
+        function (entries, observer) {
+          entries.forEach(function (entry) {
+            if (!entry.isIntersecting) return;
+            animateStat(entry.target);
+            observer.unobserve(entry.target);
+          });
+        },
+        { threshold: 0.5 }
+      );
+      statEls.forEach(function (el) {
+        statObserver.observe(el);
+      });
+    } else {
+      statEls.forEach(animateStat);
+    }
+  }
+
+  /* ---------- Card spotlight ---------- */
+  if (canHover) {
+    $$("[data-spotlight]").forEach(function (card) {
+      card.addEventListener("pointermove", function (e) {
+        var rect = card.getBoundingClientRect();
+        card.style.setProperty("--mx", e.clientX - rect.left + "px");
+        card.style.setProperty("--my", e.clientY - rect.top + "px");
+      });
+    });
+  }
+
+  /* ---------- Gallery ---------- */
+  var slides = [
+    {
+      key: "home",
+      title: "Início",
+      desc: "Status do Roblox, flags carregadas, offsets, console ao vivo, FPS rápido e avisos de atualização em uma visão geral.",
+      src: "assets/shots/home.png",
+      alt: "Tela inicial do BRStrap 3.0 com status do Roblox, flags carregadas, offsets e console ao vivo"
+    },
+    {
+      key: "flags",
+      title: "FastFlags",
+      desc: "Adicione, importe, busque, filtre e exporte flags. Aplique no Roblox, salve, reverta a sessão ou escaneie offsets direto pela tabela.",
+      src: "assets/shots/flags.png",
+      alt: "Tela FastFlags do BRStrap 3.0 com formulário de nova flag, busca, filtros e tabela de flags salvas"
+    },
+    {
+      key: "presets",
+      title: "Presets",
+      desc: "Salve o conjunto atual de flags como um preset nomeado e carregue ou apague combinações quando quiser.",
+      src: "assets/shots/presets.png",
+      alt: "Tela de Presets do BRStrap 3.0 com o preset salvo e botões para carregar ou apagar"
+    },
+    {
+      key: "settings",
+      title: "Configurações",
+      desc: "Versão do Roblox e compatibilidade de offsets, Modo Desempenho, backups, catálogo e todas as opções do aplicativo.",
+      src: "assets/shots/settings.png",
+      alt: "Tela de Configurações do BRStrap 3.0 com versão do Roblox, offsets compatíveis e Modo Desempenho"
+    },
+    {
+      key: "custom",
+      title: "Customização",
+      desc: "Cores de destaque e dos botões, efeito vidro translúcido, fundo com imagem e escolha entre layout horizontal ou vertical.",
+      src: "assets/shots/custom.png",
+      alt: "Tela de Customização do BRStrap 3.0 com paleta de cores, efeito vidro e formato da janela"
+    },
+    {
+      key: "assistant",
+      title: "IA local",
+      desc: "Um assistente offline que explica flags, diagnostica o BRStrap e ajuda a resolver problemas sem enviar nada para a internet.",
+      src: "assets/shots/assistant.png",
+      alt: "Tela de IA local do BRStrap 3.0 com conversa, sugestões de perguntas e painel de estado do app"
+    },
+    {
+      key: "logs",
+      title: "Logs",
+      desc: "Histórico de injeção, memória e arquivos com busca, filtro por nível, exportação e opção de fundo claro para leitura.",
+      src: "assets/shots/logs.png",
+      alt: "Tela de Logs do BRStrap 3.0 com busca, filtros e histórico de flags aplicadas na memória"
+    },
+    {
+      key: "support",
+      title: "Suporte",
+      desc: "O Discord do S7HU e os servidores da comunidade em um só lugar, com links diretos e botões de copiar.",
+      src: "assets/shots/support.png",
+      alt: "Tela de Suporte do BRStrap 3.0 com perfil do S7hu no Discord e servidores da comunidade"
+    }
+  ];
+
+  var tabs = $$(".gallery-tab");
+  var galleryImg = $("#gallery-image");
+  var galleryZoom = $("#gallery-zoom");
+  var galleryTitle = $("#gallery-title");
+  var galleryDesc = $("#gallery-desc");
+  var galleryCount = $("#gallery-count");
+  var galleryPanel = $("#gallery-panel");
+  var galleryPrev = $("#gallery-prev");
+  var galleryNext = $("#gallery-next");
+  var currentSlide = 0;
+  var swapToken = 0;
+
+  var lightbox = $("#lightbox");
+  var lightboxImg = $("#lightbox-image");
+  var lightboxCaption = $("#lightbox-caption");
+  var lightboxClose = $("#lightbox-close");
+  var lightboxReturnFocus = null;
+
+  function slideSrc(slide) {
+    return new URL(slide.src, window.location.href).href;
+  }
+
+  function setImage(slide, immediate) {
+    swapToken += 1;
+    var token = swapToken;
+    if (immediate || reduceMotion) {
+      galleryImg.src = slide.src;
+      galleryImg.alt = slide.alt;
+      galleryImg.classList.remove("is-swapping");
+      return;
+    }
+    galleryImg.classList.add("is-swapping");
+    var loader = new Image();
+    var done = function () {
+      if (token !== swapToken) return;
+      galleryImg.src = slide.src;
+      galleryImg.alt = slide.alt;
+      window.requestAnimationFrame(function () {
+        window.requestAnimationFrame(function () {
+          if (token === swapToken) galleryImg.classList.remove("is-swapping");
+        });
+      });
+    };
+    loader.onload = done;
+    loader.onerror = done;
+    loader.src = slide.src;
+    window.setTimeout(done, 500);
+  }
+
+  function updateLightbox() {
+    var slide = slides[currentSlide];
+    lightboxImg.src = slide.src;
+    lightboxImg.alt = slide.alt;
+    lightboxCaption.textContent = slide.title + " — captura real do BRStrap 3.0";
+  }
+
+  function selectSlide(index, options) {
+    options = options || {};
+    var count = slides.length;
+    index = ((index % count) + count) % count;
+    currentSlide = index;
+    var slide = slides[index];
+
+    tabs.forEach(function (tab, i) {
+      var active = i === index;
+      tab.classList.toggle("is-active", active);
+      tab.setAttribute("aria-selected", active ? "true" : "false");
+      tab.setAttribute("tabindex", active ? "0" : "-1");
+      if (active && galleryPanel) galleryPanel.setAttribute("aria-labelledby", tab.id);
+    });
+
+    if (galleryTitle) galleryTitle.textContent = slide.title;
+    if (galleryDesc) galleryDesc.textContent = slide.desc;
+    if (galleryCount) galleryCount.textContent = index + 1 + " / " + count;
+    if (galleryImg) setImage(slide, !!options.immediate);
+    if (lightbox && !lightbox.hidden) updateLightbox();
+  }
+
+  if (tabs.length && galleryImg) {
+    tabs.forEach(function (tab, index) {
+      tab.addEventListener("click", function () {
+        selectSlide(index);
+      });
+      tab.addEventListener("keydown", function (e) {
+        var next = null;
+        if (e.key === "ArrowRight") next = (index + 1) % tabs.length;
+        else if (e.key === "ArrowLeft") next = (index - 1 + tabs.length) % tabs.length;
+        else if (e.key === "Home") next = 0;
+        else if (e.key === "End") next = tabs.length - 1;
+        if (next === null) return;
+        e.preventDefault();
+        tabs[next].focus();
+        selectSlide(next);
+      });
+    });
+
+    if (galleryPrev) galleryPrev.addEventListener("click", function () { selectSlide(currentSlide - 1); });
+    if (galleryNext) galleryNext.addEventListener("click", function () { selectSlide(currentSlide + 1); });
+
+    /* Preload the remaining screenshots after the page settles. */
+    window.addEventListener("load", function () {
+      slides.forEach(function (slide) {
+        var img = new Image();
+        img.src = slide.src;
+      });
+    });
+
+    /* ---------- Lightbox ---------- */
+    function openLightbox() {
+      if (!lightbox) return;
+      lightboxReturnFocus = document.activeElement;
+      updateLightbox();
+      lightbox.hidden = false;
+      document.body.classList.add("no-scroll");
+      window.requestAnimationFrame(function () {
+        lightbox.classList.add("is-open");
+      });
+      if (lightboxClose) lightboxClose.focus();
+    }
+    function closeLightbox() {
+      if (!lightbox || lightbox.hidden) return;
+      lightbox.classList.remove("is-open");
+      document.body.classList.remove("no-scroll");
+      var finish = function () {
+        lightbox.hidden = true;
+        if (lightboxReturnFocus && typeof lightboxReturnFocus.focus === "function") {
+          lightboxReturnFocus.focus();
+        }
+      };
+      if (reduceMotion) finish();
+      else window.setTimeout(finish, 200);
+    }
+
+    if (galleryZoom) galleryZoom.addEventListener("click", openLightbox);
+    if (lightboxClose) lightboxClose.addEventListener("click", closeLightbox);
+    if (lightbox) {
+      lightbox.addEventListener("click", function (e) {
+        if (e.target === lightbox) closeLightbox();
+      });
+    }
+    document.addEventListener("keydown", function (e) {
+      if (!lightbox || lightbox.hidden) return;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeLightbox();
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        selectSlide(currentSlide + 1);
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        selectSlide(currentSlide - 1);
+      } else if (e.key === "Tab") {
+        /* The close button is the only focusable element inside the dialog. */
+        e.preventDefault();
+        if (lightboxClose) lightboxClose.focus();
+      }
+    });
+
+    selectSlide(0, { immediate: true });
+  }
+
+  /* ---------- FAQ accordion ---------- */
+  var faqItems = $$(".faq-item");
+  faqItems.forEach(function (item) {
+    var button = $(".faq-q", item);
+    if (!button) return;
+    item.classList.toggle("is-open", button.getAttribute("aria-expanded") === "true");
+
+    button.addEventListener("click", function () {
+      var isOpen = item.classList.contains("is-open");
+      faqItems.forEach(function (other) {
+        var otherButton = $(".faq-q", other);
+        other.classList.remove("is-open");
+        if (otherButton) otherButton.setAttribute("aria-expanded", "false");
+      });
+      if (!isOpen) {
+        item.classList.add("is-open");
+        button.setAttribute("aria-expanded", "true");
+      }
+    });
+  });
+
+  /* ---------- Copy to clipboard ---------- */
+  function legacyCopy(text) {
+    var area = null;
+    try {
+      area = document.createElement("textarea");
+      area.value = text;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed";
+      area.style.top = "0";
+      area.style.left = "-9999px";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.focus();
+      area.select();
+      area.setSelectionRange(0, text.length);
+      return document.execCommand("copy");
+    } catch (err) {
+      return false;
+    } finally {
+      if (area && area.parentNode) area.parentNode.removeChild(area);
+    }
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text).then(
+        function () { return true; },
+        function () { return legacyCopy(text); }
+      );
+    }
+    return Promise.resolve(legacyCopy(text));
+  }
+
+  $$("[data-copy]").forEach(function (button) {
+    var label = $("span", button);
+    var original = label ? label.textContent : "";
+    var resetTimer = null;
+
+    button.addEventListener("click", function () {
+      var text = button.getAttribute("data-copy") || "";
+      copyText(text).then(function (ok) {
+        if (ok) {
+          button.classList.add("is-copied");
+          if (label) label.textContent = "Copiado!";
+          window.clearTimeout(resetTimer);
+          resetTimer = window.setTimeout(function () {
+            button.classList.remove("is-copied");
+            if (label) label.textContent = original;
+          }, 1800);
+          showToast("Copiado para a área de transferência");
+        } else {
+          showToast("Não foi possível copiar. Selecione o texto manualmente.");
+        }
+      });
+    });
+  });
+
+  /* ---------- Personalize (prévia ilustrativa) ---------- */
+  var customSection = $("#personalize");
+  if (customSection) {
+    var swatches = $$(".swatch", customSection);
+    var nameOut = $("#swatch-name");
+    var mock = $("#app-mock");
+    var glassSwitch = $('[data-toggle="glass"]', customSection);
+    var layoutBtns = $$("[data-layout]", customSection).filter(function (el) { return el.classList.contains("seg-btn"); });
+    var preview = { accent: "#2f72e8", name: "Azul (padrão do app)", glass: false, layout: "horizontal" };
+
+    try {
+      var saved = JSON.parse(window.localStorage.getItem("brstrap-preview") || "null");
+      if (saved && typeof saved.accent === "string" && /^#[0-9a-fA-F]{6}$/.test(saved.accent)) {
+        preview = {
+          accent: saved.accent,
+          name: typeof saved.name === "string" ? saved.name : preview.name,
+          glass: !!saved.glass,
+          layout: saved.layout === "vertical" ? "vertical" : "horizontal"
+        };
+      }
+    } catch (err) {}
+
+    function savePreview() {
+      try { window.localStorage.setItem("brstrap-preview", JSON.stringify(preview)); } catch (err) {}
+    }
+    function renderPreview() {
+      customSection.style.setProperty("--preview-accent", preview.accent);
+      if (nameOut) nameOut.textContent = preview.name;
+      if (mock) {
+        mock.classList.toggle("is-glass", preview.glass);
+        mock.setAttribute("data-layout", preview.layout);
+      }
+      if (glassSwitch) glassSwitch.setAttribute("aria-checked", preview.glass ? "true" : "false");
+      swatches.forEach(function (sw) {
+        var on = (sw.getAttribute("data-accent") || "").toLowerCase() === preview.accent.toLowerCase();
+        sw.setAttribute("aria-checked", on ? "true" : "false");
+        sw.setAttribute("tabindex", on ? "0" : "-1");
+      });
+      layoutBtns.forEach(function (btn) {
+        var on = btn.getAttribute("data-layout") === preview.layout;
+        btn.classList.toggle("is-active", on);
+        btn.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+    }
+
+    swatches.forEach(function (sw, index) {
+      sw.addEventListener("click", function () {
+        preview.accent = sw.getAttribute("data-accent");
+        preview.name = sw.getAttribute("data-name") || preview.name;
+        renderPreview();
+        savePreview();
+      });
+      sw.addEventListener("keydown", function (e) {
+        var step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+        if (!step) return;
+        e.preventDefault();
+        var next = swatches[(index + step + swatches.length) % swatches.length];
+        next.focus();
+        next.click();
+      });
+    });
+    if (glassSwitch) {
+      glassSwitch.addEventListener("click", function () {
+        preview.glass = !preview.glass;
+        renderPreview();
+        savePreview();
+      });
+    }
+    layoutBtns.forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        preview.layout = btn.getAttribute("data-layout");
+        renderPreview();
+        savePreview();
+      });
+    });
+    renderPreview();
+  }
+
+  /* ---------- Voltar ao topo ---------- */
+  var toTop = $("#to-top");
+  if (toTop) {
+    window.addEventListener("scroll", function () {
+      toTop.classList.toggle("is-visible", (window.pageYOffset || 0) > 700);
+    }, { passive: true });
+    toTop.classList.toggle("is-visible", (window.pageYOffset || 0) > 700);
+    toTop.addEventListener("click", function () {
+      window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
+      var brand = $(".brand");
+      if (brand && reduceMotion) brand.focus({ preventScroll: true });
+    });
+  }
+})();
