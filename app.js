@@ -240,56 +240,56 @@
     {
       key: "home",
       title: "Início",
-      desc: "Status do Roblox, flags carregadas, offsets, console ao vivo, FPS rápido e avisos de atualização em uma visão geral.",
+      desc: "Resumo da sessão: status do Roblox, flags carregadas, offsets, console ao vivo, FPS e avisos de atualização.",
       src: "assets/shots/home.png",
       alt: "Tela inicial do BRStrap 3.0 com status do Roblox, flags carregadas, offsets e console ao vivo"
     },
     {
       key: "flags",
       title: "FastFlags",
-      desc: "Adicione, importe, busque, filtre e exporte flags. Aplique no Roblox, salve, reverta a sessão ou escaneie offsets direto pela tabela.",
+      desc: "Onde você cadastra, importa, filtra e exporta flags. Também dá para aplicar no Roblox, salvar, reverter a sessão ou escanear offsets pela própria tabela.",
       src: "assets/shots/flags.png",
       alt: "Tela FastFlags do BRStrap 3.0 com formulário de nova flag, busca, filtros e tabela de flags salvas"
     },
     {
       key: "presets",
       title: "Presets",
-      desc: "Salve o conjunto atual de flags como um preset nomeado e carregue ou apague combinações quando quiser.",
+      desc: "Salva o conjunto atual de flags com um nome e carrega ou apaga quando quiser.",
       src: "assets/shots/presets.png",
       alt: "Tela de Presets do BRStrap 3.0 com o preset salvo e botões para carregar ou apagar"
     },
     {
       key: "settings",
       title: "Configurações",
-      desc: "Versão do Roblox e compatibilidade de offsets, Modo Desempenho, backups, catálogo e todas as opções do aplicativo.",
+      desc: "Versão do Roblox, compatibilidade de offsets, Modo Desempenho, backups, catálogo e o resto das opções do app.",
       src: "assets/shots/settings.png",
       alt: "Tela de Configurações do BRStrap 3.0 com versão do Roblox, offsets compatíveis e Modo Desempenho"
     },
     {
       key: "custom",
       title: "Customização",
-      desc: "Cores de destaque e dos botões, efeito vidro translúcido, fundo com imagem e escolha entre layout horizontal ou vertical.",
+      desc: "Cor de destaque e dos botões, efeito vidro, imagem de fundo e layout horizontal ou vertical.",
       src: "assets/shots/custom.png",
       alt: "Tela de Customização do BRStrap 3.0 com paleta de cores, efeito vidro e formato da janela"
     },
     {
       key: "assistant",
       title: "IA local",
-      desc: "Um assistente offline que explica flags, diagnostica o BRStrap e ajuda a resolver problemas sem enviar nada para a internet.",
+      desc: "Assistente offline que explica flags, faz diagnóstico do BRStrap e ajuda a achar o problema sem mandar nada para a internet.",
       src: "assets/shots/assistant.png",
       alt: "Tela de IA local do BRStrap 3.0 com conversa, sugestões de perguntas e painel de estado do app"
     },
     {
       key: "logs",
       title: "Logs",
-      desc: "Histórico de injeção, memória e arquivos com busca, filtro por nível, exportação e opção de fundo claro para leitura.",
+      desc: "Histórico de injeção, memória e arquivos, com busca, filtro por nível, exportação e fundo claro para leitura.",
       src: "assets/shots/logs.png",
       alt: "Tela de Logs do BRStrap 3.0 com busca, filtros e histórico de flags aplicadas na memória"
     },
     {
       key: "support",
       title: "Suporte",
-      desc: "O Discord do S7HU e os servidores da comunidade em um só lugar, com links diretos e botões de copiar.",
+      desc: "O Discord do S7HU e os servidores da comunidade, com links diretos e botão de copiar.",
       src: "assets/shots/support.png",
       alt: "Tela de Suporte do BRStrap 3.0 com perfil do S7hu no Discord e servidores da comunidade"
     }
@@ -534,7 +534,7 @@
     });
   });
 
-  /* ---------- Personalize (prévia ilustrativa) ---------- */
+  /* ---------- Personalize (prévia do tema) ---------- */
   var customSection = $("#personalize");
   if (customSection) {
     var swatches = $$(".swatch", customSection);

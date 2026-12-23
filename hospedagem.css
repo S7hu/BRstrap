@@ -1,5 +1,5 @@
 /* Página: escolher o HTTPS do site */
-.host-page { min-height: 100vh; background: radial-gradient(900px 500px at 85% -10%, rgba(47,114,232,.28), transparent 60%), radial-gradient(700px 500px at 0% 100%, rgba(120,90,255,.16), transparent 60%), var(--bg); }
+.host-page { min-height: 100vh; background: #0a0c10; }
 .host-wrap { width: 100%; max-width: 1020px; margin: 0 auto; padding: 0 22px; }
 .host-top { padding: 20px 0; border-bottom: 1px solid var(--line); }
 .host-top-inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
