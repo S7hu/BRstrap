@@ -206,6 +206,35 @@
     });
   }
 
+  /* ---------- Tilt 3D do frame do hero ---------- */
+  var heroVisual = $(".hero-visual");
+  var heroFrame = $(".hero-frame");
+  if (heroVisual && heroFrame && canHover && !reduceMotion) {
+    var tiltEnabled = window.innerWidth > 1020;
+    window.addEventListener("resize", function () {
+      tiltEnabled = window.innerWidth > 1020;
+      if (!tiltEnabled) {
+        heroFrame.classList.remove("is-tilting");
+        heroFrame.style.removeProperty("--rx");
+        heroFrame.style.removeProperty("--ry");
+      }
+    });
+    heroVisual.addEventListener("pointermove", function (e) {
+      if (!tiltEnabled) return;
+      var rect = heroVisual.getBoundingClientRect();
+      var px = (e.clientX - rect.left) / rect.width - 0.5;
+      var py = (e.clientY - rect.top) / rect.height - 0.5;
+      heroFrame.classList.add("is-tilting");
+      heroFrame.style.setProperty("--ry", (-6 + px * 7).toFixed(2) + "deg");
+      heroFrame.style.setProperty("--rx", (1.5 - py * 6).toFixed(2) + "deg");
+    });
+    heroVisual.addEventListener("pointerleave", function () {
+      heroFrame.classList.remove("is-tilting");
+      heroFrame.style.removeProperty("--rx");
+      heroFrame.style.removeProperty("--ry");
+    });
+  }
+
   /* ---------- Gallery ---------- */
   var slides = [
     {
