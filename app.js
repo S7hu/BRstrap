@@ -348,7 +348,7 @@
     var slide = slides[currentSlide];
     lightboxImg.src = slide.src;
     lightboxImg.alt = slide.alt;
-    lightboxCaption.textContent = slide.title + " — captura real do BRStrap 3.0";
+    lightboxCaption.textContent = slide.title + " · captura real do BRStrap 3.0";
   }
 
   function selectSlide(index, options) {

@@ -1,0 +1,858 @@
+/* ==========================================================================
+   Tema de Natal (temporário)
+   Carregado depois de styles.css. Todas as regras de cor/decoração estão
+   presas a html[data-tema="natal"]; ao voltar para "normal" (ou restaurar a
+   pasta tema-normal/), o visual Blueprint original volta inteiro.
+   ========================================================================== */
+
+html[data-tema="natal"] {
+  --bg: #07130f;
+  --bg-soft: #091711;
+  --panel: #0d1d17;
+  --panel-2: #11261e;
+  --line: #1c3328;
+  --line-strong: #2d4c3d;
+  --text: #f2f1e6;
+  --text-soft: #b3c2b4;
+  --muted: #869a8b;
+  --accent: #e2564a;
+  --accent-2: #e2564a;
+  --accent-3: #7fd6a4;
+  --accent-bright: #ff8e80;
+  --accent-soft: rgba(226, 86, 74, 0.14);
+  --green: #7fd6a4;
+  --violet: #e9c46a;
+  --blurple: #5865f2;
+  --gold: #f2c45a;
+  --gold-soft: #f6d78f;
+  --cream: #fff4e0;
+  --pine: #0b1a14;
+  --holly: #e2564a;
+  --display: "Fraunces", Georgia, "Times New Roman", serif;
+}
+
+html[data-tema="natal"] body {
+  background:
+    radial-gradient(1100px 720px at 84% -8%, rgba(226, 86, 74, 0.12), transparent 62%),
+    radial-gradient(900px 640px at 2% 12%, rgba(127, 214, 164, 0.08), transparent 64%),
+    var(--bg);
+  color: var(--text);
+}
+
+html[data-tema="natal"] ::selection {
+  background: rgba(226, 86, 74, 0.55);
+  color: #fff;
+}
+
+html[data-tema="natal"] :focus-visible {
+  outline-color: var(--gold);
+}
+
+html[data-tema="natal"] ::-webkit-scrollbar-track {
+  background: #050e0b;
+}
+html[data-tema="natal"] ::-webkit-scrollbar-thumb {
+  background: #244234;
+  border-color: #050e0b;
+}
+html[data-tema="natal"] ::-webkit-scrollbar-thumb:hover {
+  background: #365e4a;
+}
+
+/* ---------- Toggle de tema (fica no header, visível nos dois temas) ---------- */
+.tema-toggle {
+  position: relative;
+  color: var(--text-soft);
+}
+.tema-toggle .icon {
+  width: 18px;
+  height: 18px;
+}
+.tema-toggle .icon-natal {
+  display: none;
+}
+html[data-tema="normal"] .tema-toggle .icon-normal {
+  display: none;
+}
+html[data-tema="normal"] .tema-toggle .icon-natal {
+  display: block;
+}
+html[data-tema="natal"] .tema-toggle {
+  color: var(--gold);
+  border-color: rgba(242, 196, 90, 0.22);
+  background: rgba(242, 196, 90, 0.06);
+}
+@media (hover: hover) {
+  html[data-tema="natal"] .tema-toggle:hover {
+    color: #fff4e0;
+    border-color: rgba(242, 196, 90, 0.5);
+    background: rgba(242, 196, 90, 0.13);
+  }
+}
+
+/* ---------- Neve (canvas em tela cheia, atrás do header e dos overlays) ---------- */
+.natal-snow {
+  display: none;
+}
+html[data-tema="natal"] .natal-snow {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* ---------- Header ---------- */
+html[data-tema="natal"] .scroll-progress {
+  background: linear-gradient(90deg, #e2564a, #f2c45a 50%, #7fd6a4);
+}
+html[data-tema="natal"] .site-header {
+  border-bottom-color: transparent;
+}
+html[data-tema="natal"] .site-header:not(.is-scrolled) {
+  background: linear-gradient(180deg, rgba(5, 14, 11, 0.9), rgba(5, 14, 11, 0));
+}
+html[data-tema="natal"] .site-header.is-scrolled {
+  background: rgba(6, 17, 13, 0.92);
+  border-bottom-color: var(--line);
+}
+html[data-tema="natal"] .brand-badge {
+  border-color: var(--line-strong);
+  box-shadow: 0 0 0 3px rgba(242, 196, 90, 0.07);
+}
+html[data-tema="natal"] .brand-name {
+  color: var(--cream);
+  font-family: var(--display);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+html[data-tema="natal"] .brand-sub {
+  color: #a3926a;
+}
+html[data-tema="natal"] .brand-version {
+  border-color: rgba(242, 196, 90, 0.3);
+  background: rgba(226, 86, 74, 0.14);
+  color: var(--gold-soft);
+}
+html[data-tema="natal"] .nav-link {
+  color: #a8b8aa;
+}
+html[data-tema="natal"] .nav-link:hover {
+  color: var(--cream);
+}
+html[data-tema="natal"] .nav-link.is-active {
+  color: var(--cream);
+  box-shadow: inset 0 -2px 0 var(--holly);
+}
+html[data-tema="natal"] .icon-btn {
+  color: var(--text-soft);
+}
+html[data-tema="natal"] .icon-btn:hover {
+  color: var(--cream);
+  border-color: rgba(242, 196, 90, 0.35);
+  background: rgba(242, 196, 90, 0.08);
+}
+
+/* ---------- Botões ---------- */
+html[data-tema="natal"] .btn-primary {
+  border-color: #f2c45a;
+  background: linear-gradient(180deg, #f6cf6d, #e9b846);
+  color: #2a1708;
+  box-shadow: 0 12px 26px -14px rgba(233, 184, 70, 0.75);
+}
+@media (hover: hover) {
+  html[data-tema="natal"] .btn-primary:hover {
+    border-color: #ffe2a0;
+    background: linear-gradient(180deg, #fbdc88, #efc45a);
+    box-shadow: 0 14px 28px -14px rgba(242, 196, 90, 0.85);
+  }
+}
+html[data-tema="natal"] .btn-ghost {
+  border-color: var(--line-strong);
+  color: var(--cream);
+}
+@media (hover: hover) {
+  html[data-tema="natal"] .btn-ghost:hover {
+    border-color: #466b58;
+    background: rgba(242, 196, 90, 0.06);
+  }
+}
+html[data-tema="natal"] .btn-ghost .icon {
+  color: var(--gold);
+}
+html[data-tema="natal"] .btn-blurple {
+  border-color: #7b85f7;
+  background: var(--blurple);
+  color: #fff;
+}
+
+/* ---------- Hero ---------- */
+html[data-tema="natal"] .hero {
+  background:
+    radial-gradient(900px 520px at 86% 2%, rgba(226, 86, 74, 0.16), transparent 65%),
+    radial-gradient(900px 620px at 4% 42%, rgba(127, 214, 164, 0.1), transparent 66%),
+    linear-gradient(180deg, #081711 0%, #07130f 72%);
+}
+html[data-tema="natal"] .hero-grid {
+  background-image:
+    linear-gradient(rgba(127, 214, 164, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(127, 214, 164, 0.055) 1px, transparent 1px);
+  background-size: 64px 64px;
+}
+html[data-tema="natal"] .hero-glow-a {
+  background: radial-gradient(circle, rgba(226, 86, 74, 0.55), transparent 62%);
+  opacity: 0.42;
+  animation: none;
+}
+html[data-tema="natal"] .hero-glow-b {
+  background: radial-gradient(circle, rgba(127, 214, 164, 0.38), transparent 62%);
+  opacity: 0.4;
+  animation: none;
+}
+html[data-tema="natal"] .hero-bg::after {
+  display: block;
+  left: 18%;
+  right: 18%;
+  bottom: -380px;
+  width: auto;
+  height: 560px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(242, 196, 90, 0.2), transparent 65%);
+  filter: blur(90px);
+}
+html[data-tema="natal"] .version-pill {
+  border-color: rgba(242, 196, 90, 0.28);
+  background: rgba(11, 26, 20, 0.72);
+  color: #ecd9a8;
+}
+html[data-tema="natal"] .version-pill .icon {
+  color: var(--gold);
+}
+html[data-tema="natal"] .pulse-dot {
+  background: var(--holly);
+  box-shadow: 0 0 0 0 rgba(226, 86, 74, 0.55);
+  animation: none;
+}
+html[data-tema="natal"] .hero h1 {
+  font-family: var(--display);
+  font-size: clamp(2.5rem, 4.75vw, 4rem);
+  font-weight: 700;
+  line-height: 1.02;
+  letter-spacing: -0.028em;
+  color: var(--cream);
+}
+html[data-tema="natal"] .hero h1 .hl {
+  color: var(--gold);
+  font-style: italic;
+  font-weight: 700;
+  padding-right: 0.04em;
+}
+html[data-tema="natal"] .hero-lead {
+  color: #b9c7b9;
+}
+html[data-tema="natal"] .hero-lead strong {
+  color: var(--cream);
+}
+html[data-tema="natal"] .hero-trust {
+  color: #94a897;
+}
+html[data-tema="natal"] .hero-trust .icon {
+  color: var(--green);
+}
+
+html[data-tema="natal"] .hero-visual-glow {
+  background: radial-gradient(circle at 50% 50%, rgba(226, 86, 74, 0.55), rgba(242, 196, 90, 0.22) 48%, transparent 72%);
+  filter: blur(86px);
+  opacity: 0.26;
+}
+html[data-tema="natal"] .app-frame.hero-frame {
+  border-color: #2f5040;
+  border-radius: 12px;
+  background: #08130f;
+  box-shadow:
+    0 34px 70px -34px rgba(0, 0, 0, 0.92),
+    0 22px 70px -38px rgba(226, 86, 74, 0.55),
+    0 0 0 1px rgba(0, 0, 0, 0.4);
+}
+html[data-tema="natal"] .hero-frame::before {
+  content: "";
+  display: block;
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: 2;
+  height: 2px;
+  background: linear-gradient(90deg, #e2564a, #f2c45a 50%, #7fd6a4);
+  pointer-events: none;
+}
+html[data-tema="natal"] .frame-caption {
+  border-top-color: #1a3026;
+  background: #08130f;
+  color: #8fa898;
+}
+html[data-tema="natal"] .frame-caption span:first-child {
+  color: var(--gold);
+}
+
+/* ---------- Faixa rolante ---------- */
+html[data-tema="natal"] .marquee {
+  border-top-color: var(--line);
+  border-bottom-color: #11231b;
+  background: #06100c;
+}
+html[data-tema="natal"] .marquee-group span {
+  color: #8fa898;
+}
+html[data-tema="natal"] .marquee-group span::after {
+  color: #8d7444;
+}
+html[data-tema="natal"] .marquee-group strong {
+  color: var(--gold-soft);
+}
+
+/* ---------- Números ---------- */
+html[data-tema="natal"] .stats-band {
+  background: #091711;
+}
+html[data-tema="natal"] .stats-grid {
+  border-left-color: var(--line);
+  border-right-color: var(--line);
+}
+html[data-tema="natal"] .stat {
+  border-left-color: var(--line);
+}
+html[data-tema="natal"] .stat-value {
+  color: var(--cream);
+}
+html[data-tema="natal"] .stat-label {
+  color: #92a596;
+}
+
+/* ---------- Seções ---------- */
+html[data-tema="natal"] .section {
+  border-top-color: #12221a;
+}
+html[data-tema="natal"] #recursos {
+  border-top: 0;
+}
+html[data-tema="natal"] .section-alt {
+  border-top-color: #12221a;
+  background: #091711;
+}
+html[data-tema="natal"] .customize,
+html[data-tema="natal"] .perf,
+html[data-tema="natal"] .support {
+  border-top-color: #12221a;
+}
+html[data-tema="natal"] .perf,
+html[data-tema="natal"] .download {
+  background: #091711;
+}
+html[data-tema="natal"] .eyebrow {
+  color: var(--gold);
+}
+html[data-tema="natal"] .eyebrow-green {
+  color: #8ee0b2;
+}
+
+html[data-tema="natal"] .section-head h2,
+html[data-tema="natal"] .perf-copy h2,
+html[data-tema="natal"] .download-copy h2 {
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  color: var(--cream);
+}
+html[data-tema="natal"] .hl {
+  color: var(--gold);
+  font-style: italic;
+}
+html[data-tema="natal"] .hl-green {
+  color: #8ee0b2;
+  font-style: italic;
+}
+html[data-tema="natal"] .hl-blurple {
+  color: var(--gold);
+  font-style: italic;
+}
+
+/* ---------- Cartões e recursos ---------- */
+html[data-tema="natal"] .card {
+  border-color: var(--line);
+  background: linear-gradient(180deg, #0f221a, #0b1a14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
+}
+html[data-tema="natal"] .card::before {
+  background: radial-gradient(340px circle at var(--mx, 50%) var(--my, 0%), rgba(242, 196, 90, 0.09), transparent 70%);
+}
+@media (hover: hover) {
+  html[data-tema="natal"] .card:hover {
+    border-color: #3f6954;
+    box-shadow:
+      0 18px 36px -28px rgba(0, 0, 0, 0.9),
+      inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  }
+}
+html[data-tema="natal"] .card.feature-card-accent {
+  border-color: rgba(127, 214, 164, 0.36);
+  background: linear-gradient(180deg, #10251b, #0b1a14);
+  box-shadow: inset 3px 0 0 0 rgba(127, 214, 164, 0.75);
+}
+@media (hover: hover) {
+  html[data-tema="natal"] .card.feature-card-accent:hover {
+    border-color: rgba(127, 214, 164, 0.6);
+  }
+}
+html[data-tema="natal"] .feature-icon,
+html[data-tema="natal"] .feature-icon-green,
+html[data-tema="natal"] .feature-icon-violet,
+html[data-tema="natal"] .feature-icon-blurple {
+  border-color: var(--line-strong);
+  background: #0a1712;
+  color: var(--gold);
+}
+html[data-tema="natal"] .feature-icon-green {
+  border-color: rgba(127, 214, 164, 0.34);
+  color: #8ee0b2;
+}
+html[data-tema="natal"] .feature-icon-violet,
+html[data-tema="natal"] .feature-icon-blurple {
+  border-color: rgba(242, 196, 90, 0.32);
+  color: var(--gold);
+}
+html[data-tema="natal"] .feature-kicker {
+  color: #a3926a;
+}
+html[data-tema="natal"] .feature-card h3 {
+  color: var(--cream);
+  font-weight: 700;
+  letter-spacing: -0.012em;
+}
+html[data-tema="natal"] .feature-card p code,
+html[data-tema="natal"] .feature-card p em {
+  color: var(--gold-soft);
+}
+html[data-tema="natal"] .tag-row li {
+  border-color: #244033;
+  color: #9db3a3;
+}
+html[data-tema="natal"] .flag-demo {
+  border-color: var(--line);
+  background: #07120e;
+}
+html[data-tema="natal"] .flag-row + .flag-row {
+  border-top-color: #16281f;
+}
+html[data-tema="natal"] .flag-value {
+  color: var(--gold-soft);
+}
+html[data-tema="natal"] .flag-type {
+  color: #7d9384;
+}
+html[data-tema="natal"] .cli-card {
+  border-color: #1b3026;
+  background: #060f0c;
+}
+html[data-tema="natal"] .terminal {
+  background: #060f0c;
+}
+html[data-tema="natal"] .terminal-title {
+  color: #8fa898;
+}
+
+/* ---------- Galeria ---------- */
+html[data-tema="natal"] .gallery-tabs {
+  border-bottom-color: var(--line);
+}
+html[data-tema="natal"] .gallery-tab {
+  color: #93a697;
+}
+html[data-tema="natal"] .gallery-tab::before {
+  color: #5e7768;
+}
+html[data-tema="natal"] .gallery-tab:hover {
+  background: rgba(242, 196, 90, 0.045);
+  color: var(--cream);
+}
+html[data-tema="natal"] .gallery-tab.is-active {
+  background: rgba(226, 86, 74, 0.09);
+  color: var(--cream);
+  box-shadow: inset 0 -2px 0 var(--holly);
+}
+html[data-tema="natal"] .gallery-tab.is-active::before {
+  color: var(--gold);
+}
+html[data-tema="natal"] .gallery-panel {
+  border-color: var(--line);
+  background: linear-gradient(180deg, #0f221a, #0b1a14);
+}
+html[data-tema="natal"] .gallery-stage {
+  border-color: #1b3227;
+  background: #060f0c;
+}
+html[data-tema="natal"] .gallery-zoom-hint {
+  border-color: var(--line-strong);
+  background: rgba(6, 15, 12, 0.9);
+  color: #eddfbd;
+}
+html[data-tema="natal"] .gallery-caption h3 {
+  color: var(--cream);
+}
+html[data-tema="natal"] .gallery-count {
+  color: #93a697;
+}
+
+/* ---------- Modo Desempenho ---------- */
+html[data-tema="natal"] .perf-glow {
+  background: radial-gradient(circle at 50% 50%, rgba(127, 214, 164, 0.32), rgba(242, 196, 90, 0.12) 48%, transparent 70%);
+  opacity: 0.4;
+}
+html[data-tema="natal"] .perf .check-list strong {
+  color: var(--cream);
+}
+html[data-tema="natal"] .perf-frame {
+  border-color: #2f5040;
+  box-shadow:
+    0 34px 70px -36px rgba(0, 0, 0, 0.92),
+    0 20px 60px -40px rgba(127, 214, 164, 0.35);
+}
+html[data-tema="natal"] .perf-badge {
+  border-color: var(--line-strong);
+  background: #0c1d16;
+}
+html[data-tema="natal"] .note {
+  border-color: var(--line);
+  background: #0c1d16;
+}
+html[data-tema="natal"] .note-info .icon {
+  color: var(--gold);
+}
+html[data-tema="natal"] .note-warn {
+  border-color: rgba(242, 196, 90, 0.3);
+  background: rgba(242, 196, 90, 0.05);
+}
+html[data-tema="natal"] .note-warn .icon {
+  color: var(--gold);
+}
+html[data-tema="natal"] .note-warn strong {
+  color: var(--gold-soft);
+}
+
+/* ---------- Personalize ---------- */
+html[data-tema="natal"] .customizer-controls {
+  border-color: var(--line);
+  background: linear-gradient(180deg, #0f221a, #0b1a14);
+}
+html[data-tema="natal"] .app-mock {
+  border-color: var(--line);
+  background: #07110d;
+}
+html[data-tema="natal"] .mock-bg {
+  background:
+    radial-gradient(420px 300px at 88% 12%, var(--a), transparent 62%),
+    radial-gradient(360px 300px at 8% 96%, rgba(127, 214, 164, 0.35), transparent 65%),
+    #07110d;
+}
+html[data-tema="natal"] .mock-body {
+  border-color: rgba(255, 255, 255, 0.09);
+  background: rgba(6, 18, 13, 0.84);
+}
+html[data-tema="natal"] .app-mock.is-glass .mock-body {
+  background: rgba(6, 18, 13, 0.45);
+}
+html[data-tema="natal"] .mock-card {
+  border-color: rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.035);
+}
+html[data-tema="natal"] .mock-card small,
+html[data-tema="natal"] .mock-title small {
+  color: var(--muted);
+}
+html[data-tema="natal"] .layout-row {
+  border-color: var(--line);
+  background: #07110d;
+}
+html[data-tema="natal"] .swatch[aria-checked="true"] {
+  box-shadow: 0 0 0 2px #0d1d17, 0 0 0 4px var(--sw);
+}
+html[data-tema="natal"] .switch {
+  border-color: var(--line-strong);
+  background: rgba(255, 255, 255, 0.07);
+}
+html[data-tema="natal"] .customizer-foot {
+  color: #879b8c;
+}
+
+/* ---------- Como funciona ---------- */
+html[data-tema="natal"] .step {
+  border-color: var(--line);
+  background: linear-gradient(180deg, #0f221a, #0b1a14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
+}
+@media (hover: hover) {
+  html[data-tema="natal"] .step:hover {
+    border-color: #3f6954;
+  }
+}
+html[data-tema="natal"] .step-num {
+  border-color: rgba(242, 196, 90, 0.34);
+  background: #0a1712;
+  color: var(--gold);
+}
+html[data-tema="natal"] .step:nth-child(2) .step-num {
+  border-color: rgba(226, 86, 74, 0.4);
+  color: #ff9a8f;
+}
+html[data-tema="natal"] .step:nth-child(3) .step-num {
+  border-color: rgba(127, 214, 164, 0.36);
+  color: #8ee0b2;
+}
+html[data-tema="natal"] .step:nth-child(4) .step-num {
+  border-color: rgba(242, 196, 90, 0.34);
+  color: var(--gold);
+}
+html[data-tema="natal"] .step h3 {
+  color: var(--cream);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+html[data-tema="natal"] .step code {
+  color: var(--gold-soft);
+}
+
+/* ---------- Download ---------- */
+html[data-tema="natal"] .download-card {
+  border-color: #3a5f4c;
+  background: linear-gradient(180deg, #11261d, #0a1812);
+  box-shadow:
+    0 30px 60px -40px rgba(0, 0, 0, 0.9),
+    0 26px 64px -44px rgba(226, 86, 74, 0.5);
+}
+html[data-tema="natal"] .download-card::before {
+  display: block;
+  background: linear-gradient(90deg, transparent, rgba(242, 196, 90, 0.85), transparent);
+}
+html[data-tema="natal"] .download-badge {
+  border-color: var(--line-strong);
+  box-shadow: 0 0 0 3px rgba(242, 196, 90, 0.07);
+}
+html[data-tema="natal"] .download-card-head h3 {
+  color: var(--cream);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+html[data-tema="natal"] .pill-green {
+  border-color: rgba(242, 196, 90, 0.32);
+  background: rgba(242, 196, 90, 0.1);
+  color: var(--gold-soft);
+}
+html[data-tema="natal"] .pill-green::before {
+  background: var(--gold);
+}
+html[data-tema="natal"] .hash-box {
+  border-color: var(--line);
+  background: #07120e;
+}
+html[data-tema="natal"] .hash-value {
+  color: #e5d6ae;
+}
+html[data-tema="natal"] .download-links a:hover {
+  color: var(--cream);
+}
+html[data-tema="natal"] .req-list .icon {
+  color: #a3926a;
+}
+
+/* ---------- FAQ ---------- */
+html[data-tema="natal"] .faq {
+  border-top-color: var(--line);
+}
+html[data-tema="natal"] .faq-item {
+  border-bottom-color: var(--line);
+}
+html[data-tema="natal"] .faq-item.is-open {
+  border-color: var(--line);
+  background: rgba(242, 196, 90, 0.045);
+}
+html[data-tema="natal"] .faq-q {
+  color: var(--cream);
+}
+html[data-tema="natal"] .faq-q:hover {
+  background: rgba(242, 196, 90, 0.03);
+}
+html[data-tema="natal"] .faq-icon {
+  border-color: var(--line-strong);
+  background: transparent;
+  color: var(--text-soft);
+}
+html[data-tema="natal"] .faq-item.is-open .faq-icon {
+  border-color: var(--holly);
+  background: var(--holly);
+  color: #fff7ea;
+}
+html[data-tema="natal"] .faq-a-inner code {
+  color: var(--gold-soft);
+}
+
+/* ---------- Suporte ---------- */
+html[data-tema="natal"] .support-name {
+  color: var(--cream);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+html[data-tema="natal"] .support-id-row {
+  color: #93a697;
+}
+html[data-tema="natal"] .support-id-row code {
+  color: var(--gold-soft);
+}
+html[data-tema="natal"] .server-row + .server-row {
+  border-top-color: #16281f;
+}
+html[data-tema="natal"] .server-row img {
+  border-color: var(--line-strong);
+}
+html[data-tema="natal"] .support-note {
+  color: #879b8c;
+}
+
+/* ---------- Rodapé ---------- */
+html[data-tema="natal"] .site-footer {
+  border-top-color: var(--line);
+  background: #050e0b;
+}
+html[data-tema="natal"] .footer-brand p {
+  color: #879b8c;
+}
+html[data-tema="natal"] .footer-col h4 {
+  color: #a3926a;
+}
+html[data-tema="natal"] .footer-col a {
+  color: #a3b4a6;
+}
+html[data-tema="natal"] .footer-col a:hover {
+  color: var(--cream);
+}
+html[data-tema="natal"] .footer-bottom {
+  border-top-color: var(--line);
+  color: #7e9283;
+}
+html[data-tema="natal"] .footer-disclaimer {
+  color: #677b6d;
+}
+
+.natal-greeting {
+  display: none;
+}
+html[data-tema="natal"] .natal-greeting {
+  display: block;
+  color: var(--gold-soft);
+  font-family: var(--display);
+  font-size: 1rem;
+  font-style: italic;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+/* ---------- Lightbox, toast e voltar ao topo ---------- */
+html[data-tema="natal"] .lightbox {
+  background: rgba(3, 9, 7, 0.9);
+}
+html[data-tema="natal"] .lightbox-figure img {
+  border-color: var(--line-strong);
+}
+html[data-tema="natal"] .lightbox-figure figcaption {
+  color: var(--sage, #a9bbae);
+}
+html[data-tema="natal"] .lightbox-close {
+  border-color: var(--line-strong);
+  background: #0c1d16;
+}
+html[data-tema="natal"] .toast {
+  border-color: var(--line-strong);
+  background: #0e2119;
+  color: var(--cream);
+}
+html[data-tema="natal"] .to-top {
+  border-color: var(--line-strong);
+  background: rgba(8, 20, 15, 0.9);
+  color: #a9bbae;
+}
+@media (hover: hover) {
+  html[data-tema="natal"] .to-top:hover {
+    border-color: var(--gold);
+    color: var(--cream);
+  }
+}
+
+/* ---------- Responsivo ---------- */
+@media (max-width: 1020px) {
+  html[data-tema="natal"] .main-nav {
+    border-color: var(--line-strong);
+    background: #0b1a14;
+    box-shadow:
+      0 26px 52px -20px rgba(0, 0, 0, 0.92),
+      0 0 0 1px rgba(242, 196, 90, 0.05);
+  }
+  html[data-tema="natal"] .nav-link {
+    color: #a8b8aa;
+  }
+  html[data-tema="natal"] .nav-link:hover {
+    background: rgba(242, 196, 90, 0.06);
+  }
+  html[data-tema="natal"] .nav-link.is-active {
+    background: rgba(226, 86, 74, 0.14);
+    box-shadow: inset 2px 0 0 var(--holly);
+    color: var(--cream);
+  }
+  html[data-tema="natal"] .section-head h2,
+  html[data-tema="natal"] .perf-copy h2,
+  html[data-tema="natal"] .download-copy h2 {
+    letter-spacing: -0.015em;
+  }
+  html[data-tema="natal"] .stat {
+    border-top-color: var(--line);
+    border-left-color: var(--line);
+  }
+}
+
+@media (max-width: 640px) {
+  /* O botão de tema continua visível no mobile (o styles.css esconde icon-btn que não seja o menu). */
+  .header-actions > .icon-btn.tema-toggle {
+    display: inline-flex;
+  }
+  html[data-tema="natal"] .hero h1 {
+    font-size: clamp(2.2rem, 10.2vw, 2.95rem);
+    letter-spacing: -0.022em;
+  }
+  html[data-tema="natal"] .hero-lead {
+    font-size: 0.98rem;
+  }
+  html[data-tema="natal"] .frame-caption {
+    font-size: 0.58rem;
+  }
+  html[data-tema="natal"] .step h3 {
+    letter-spacing: -0.005em;
+  }
+  html[data-tema="natal"] .natal-greeting {
+    font-size: 0.95rem;
+  }
+  html[data-tema="natal"] .tema-toggle {
+    width: 38px;
+    height: 38px;
+  }
+}
+
+@media (max-width: 380px) {
+  .brand-sub {
+    display: none;
+  }
+}
+
+/* ---------- Menos movimento: sem neve animada ---------- */
+@media (prefers-reduced-motion: reduce) {
+  html[data-tema="natal"] .natal-snow {
+    display: none !important;
+  }
+}
