@@ -1,7 +1,8 @@
 /* ==========================================================================
    BRStrap 3.0 - tema de Natal (temporário)
    - Botão no header alterna entre o tema de Natal e o normal (Blueprint).
-   - Neve em canvas, leve, pausa em aba oculta e some com prefers-reduced-motion.
+   - Neve em canvas: flocos em camadas, cristais de seis pontas que giram,
+     rajadas de vento suaves; pausa em aba oculta e some com prefers-reduced-motion.
    - A escolha do visitante fica salva em localStorage ("brstrap-natal-ativo").
    ========================================================================== */
 (function () {
@@ -26,25 +27,57 @@
   var height = 0;
   var rafId = 0;
   var lastFrame = 0;
+  var elapsed = 0;
 
   function rand(min, max) {
     return min + Math.random() * (max - min);
   }
 
   function makeFlake(initial) {
-    var radius = Math.random() < 0.08 ? rand(2.4, 3.2) : rand(0.7, 2.2);
+    var crystal = Math.random() < 0.18;
+    var depth = rand(0.55, 1.25);
+    var radius = crystal
+      ? rand(2.8, 4.6)
+      : 0.8 + Math.pow(Math.random(), 1.7) * 2.1;
     return {
       x: rand(0, width || window.innerWidth),
       y: initial ? rand(-20, height || window.innerHeight) : rand(-36, -8),
       r: radius,
-      vy: rand(0.32, 0.72) + radius * 0.12,
-      vx: rand(-0.16, 0.2),
-      amp: rand(0.25, 0.9),
-      speed: rand(0.0006, 0.0016),
+      depth: depth,
+      crystal: crystal,
+      rot: rand(0, Math.PI),
+      spin: rand(-0.011, 0.011),
+      vy: rand(0.34, 0.78) * (0.68 + depth * 0.38) + radius * 0.08,
+      vx: rand(-0.08, 0.14),
+      wind: rand(0.55, 1.15),
+      swayAmp: rand(8, 26),
+      swaySpeed: rand(0.0008, 0.0018),
       phase: rand(0, Math.PI * 2),
-      alpha: rand(0.26, 0.72),
-      gold: Math.random() < 0.12
+      twinkleSpeed: rand(0.001, 0.0024),
+      twinkleAmp: rand(0.05, 0.2),
+      alpha: Math.min(0.82, rand(0.34, 0.72) * (0.72 + depth * 0.32)),
+      gold: Math.random() < 0.1
     };
+  }
+
+  /* Monta o caminho de um floco de seis pontas com raminhos. Quem chama define
+     cor e espessura e dá o stroke (halo + traço, ou só o traço). */
+  function crystalPath(x, y, r, rot) {
+    ctx.beginPath();
+    for (var a = 0; a < 6; a++) {
+      var ang = rot + a * Math.PI / 3;
+      var cx = Math.cos(ang);
+      var cy = Math.sin(ang);
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + cx * r, y + cy * r);
+      var bx = x + cx * r * 0.58;
+      var by = y + cy * r * 0.58;
+      var twig = r * 0.38;
+      ctx.moveTo(bx, by);
+      ctx.lineTo(bx + Math.cos(ang + 0.62) * twig, by + Math.sin(ang + 0.62) * twig);
+      ctx.moveTo(bx, by);
+      ctx.lineTo(bx + Math.cos(ang - 0.62) * twig, by + Math.sin(ang - 0.62) * twig);
+    }
   }
 
   function resizeSnow() {
@@ -56,13 +89,13 @@
     canvas.height = Math.max(1, Math.round(height * dpr));
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    var target = Math.round(Math.min(100, Math.max(34, width / 14)));
+    var target = Math.min(150, Math.max(46, Math.round((width * height) / 10500)));
     if (flakes.length > target) flakes.length = target;
     while (flakes.length < target) flakes.push(makeFlake(true));
 
     for (var i = 0; i < flakes.length; i++) {
       var f = flakes[i];
-      if (f.x > width + 24) f.x = rand(0, width);
+      if (f.x > width + 70) f.x = rand(0, width);
       if (f.y > height + 24) f.y = rand(-height, -8);
     }
   }
@@ -70,18 +103,41 @@
   function drawSnow(time) {
     if (!ctx) return;
     ctx.clearRect(0, 0, width, height);
+    ctx.lineCap = "round";
 
     for (var i = 0; i < flakes.length; i++) {
       var f = flakes[i];
-      var x = f.x + Math.sin(time * f.speed + f.phase) * f.amp * 18;
+      var sway = Math.sin(time * f.swaySpeed + f.phase) * f.swayAmp
+        + Math.sin(time * f.swaySpeed * 2.3 + f.phase * 1.7) * f.swayAmp * 0.24;
+      var x = f.x + sway;
       var y = f.y;
+      if (x < -60 || x > width + 60) continue;
 
-      ctx.beginPath();
-      ctx.arc(x, y, f.r, 0, Math.PI * 2);
-      ctx.fillStyle = f.gold
-        ? "rgba(246, 215, 143, " + f.alpha + ")"
-        : "rgba(255, 255, 255, " + f.alpha + ")";
-      ctx.fill();
+      var twinkle = 1 + f.twinkleAmp * Math.sin(time * f.twinkleSpeed + f.phase * 1.3);
+      var alpha = Math.max(0.06, f.alpha * twinkle);
+      var rgb = f.gold ? "246, 215, 143" : "244, 249, 255";
+
+      if (f.crystal) {
+        crystalPath(x, y, f.r, f.rot);
+        ctx.strokeStyle = "rgba(" + rgb + ", " + (alpha * 0.16).toFixed(3) + ")";
+        ctx.lineWidth = Math.max(2.2, f.r * 0.85);
+        ctx.stroke();
+        ctx.strokeStyle = "rgba(" + rgb + ", " + Math.min(0.92, alpha + 0.1).toFixed(3) + ")";
+        ctx.lineWidth = Math.max(0.9, f.r * 0.27);
+        ctx.stroke();
+      } else {
+        var a = Math.min(0.9, alpha);
+        if (f.r > 1.45) {
+          ctx.beginPath();
+          ctx.arc(x, y, f.r * 1.9 + 1.4, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(" + rgb + ", " + (a * 0.14).toFixed(3) + ")";
+          ctx.fill();
+        }
+        ctx.beginPath();
+        ctx.arc(x, y, f.r, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(" + rgb + ", " + a.toFixed(3) + ")";
+        ctx.fill();
+      }
     }
   }
 
@@ -90,23 +146,30 @@
     if (!isNatal || motionQuery.matches || document.hidden) return;
 
     if (!lastFrame) lastFrame = now;
-    var dt = Math.min(48, now - lastFrame) / 16.6667;
+    var delta = Math.min(48, now - lastFrame);
     lastFrame = now;
+    var dt = delta / 16.6667;
+    elapsed += delta;
+
+    /* Rajadas lentas: o vento muda de direção e de força ao longo do tempo. */
+    var wind = Math.sin(elapsed * 0.00021) * 0.34 + Math.sin(elapsed * 0.000067 + 1.3) * 0.18;
+    var gust = 0.72 + 0.45 * (0.5 + 0.5 * Math.sin(elapsed * 0.000115 + 0.6));
 
     for (var i = 0; i < flakes.length; i++) {
       var f = flakes[i];
-      f.x += f.vx * dt;
-      f.y += f.vy * dt;
+      f.x += (f.vx + wind * f.wind * gust) * dt;
+      f.y += f.vy * dt * (0.9 + gust * 0.14);
+      if (f.crystal) f.rot += f.spin * dt;
 
-      if (f.y - f.r > height + 6) {
-        f.y = -f.r - rand(0, 28);
-        f.x = rand(0, width);
+      if (f.y - f.r * 2 > height + 8) {
+        f.y = -f.r * 2 - rand(4, 46);
+        f.x = rand(-10, width + 10);
       }
-      if (f.x < -10) f.x = width + 8;
-      else if (f.x > width + 10) f.x = -8;
+      if (f.x < -70) f.x = width + 66;
+      else if (f.x > width + 70) f.x = -66;
     }
 
-    drawSnow(now);
+    drawSnow(elapsed);
     rafId = window.requestAnimationFrame(step);
   }
 
@@ -135,7 +198,7 @@
     window.addEventListener("resize", function () {
       if (!isNatal) return;
       resizeSnow();
-      if (motionQuery.matches || !rafId) drawSnow(0);
+      if (motionQuery.matches || !rafId) drawSnow(elapsed);
     }, { passive: true });
 
     document.addEventListener("visibilitychange", function () {

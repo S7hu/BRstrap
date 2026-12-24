@@ -118,17 +118,17 @@ html[data-tema="natal"] svg.brand-hat {
   display: block;
 }
 
-/* Selo "Feliz Natal" ao lado da pílula de versão */
+/* Selo "Feliz Natal": etiqueta de papel cortada à mão, levemente torta, sem brilho de vidro */
 html[data-tema="natal"] .natal-seal {
   display: flex;
   align-items: center;
   gap: 8px;
   width: fit-content;
   margin: 14px 0 0;
-  padding: 6px 16px 6px 12px;
-  border: 1px solid rgba(242, 196, 90, 0.42);
-  border-radius: 999px;
-  background: linear-gradient(180deg, rgba(226, 86, 74, 0.26), rgba(226, 86, 74, 0.1));
+  padding: 6px 15px 6px 11px;
+  border: 1px solid rgba(242, 196, 90, 0.5);
+  border-radius: 7px 14px 8px 13px / 13px 8px 14px 7px;
+  background: rgba(226, 86, 74, 0.13);
   color: #f8d98b;
   font-family: var(--display);
   font-size: 0.98rem;
@@ -136,10 +136,12 @@ html[data-tema="natal"] .natal-seal {
   font-weight: 700;
   letter-spacing: 0.01em;
   line-height: 1.2;
-  box-shadow: 0 10px 26px -18px rgba(226, 86, 74, 0.85);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.28);
+  transform: rotate(-1.2deg);
+  transform-origin: left center;
 }
 .natal-seal .icon {
-  width: 20px;
+  width: 22px;
   height: 16px;
   flex: none;
 }
@@ -185,7 +187,8 @@ html[data-tema="natal"] .natal-lights {
   50% { opacity: 0.5; }
 }
 
-/* Bolas de Natal penduradas no canto da prévia do app */
+/* Bolas de Natal penduradas no canto da prévia do app: SVG com traço de tinta
+   (a bola tem 36,4 de 40 unidades de largura e 36,4 de 66 de altura; --s é o diâmetro da bola). */
 html[data-tema="natal"] .natal-baubles {
   display: block;
   position: absolute;
@@ -195,43 +198,23 @@ html[data-tema="natal"] .natal-baubles {
 }
 .bauble {
   position: absolute;
-  width: var(--s, 28px);
-  height: var(--s, 28px);
-  border-radius: 50%;
-  background:
-    radial-gradient(circle at 34% 30%, #fff 0, rgba(255, 255, 255, 0.5) 8%, transparent 20%),
-    radial-gradient(circle at 36% 32%, var(--b1, #ff8a7d), var(--b2, #d94a41) 46%, var(--b3, #7c221c) 88%, var(--b4, #4d120e));
-  box-shadow:
-    0 14px 24px -12px rgba(0, 0, 0, 0.8),
-    inset -6px -8px 14px rgba(0, 0, 0, 0.35);
+  width: calc(var(--s, 30px) * 1.1);
+  height: calc(var(--s, 30px) * 1.815);
+  overflow: visible;
+  filter: drop-shadow(0 8px 8px rgba(0, 0, 0, 0.45));
+  transform-origin: 50% 2%;
+  animation: natal-sway 7s ease-in-out var(--d, 0s) infinite alternate;
 }
-.bauble::before {
-  content: "";
-  position: absolute;
-  left: 50%;
-  bottom: 100%;
-  width: 1.5px;
-  height: var(--l, 44px);
-  transform: translateX(-50%);
-  background: linear-gradient(180deg, rgba(242, 196, 90, 0.08), rgba(242, 196, 90, 0.8));
+@keyframes natal-sway {
+  from { transform: rotate(-1.6deg); }
+  to { transform: rotate(1.6deg); }
 }
-.bauble::after {
-  content: "";
-  position: absolute;
-  top: -4px;
-  left: 50%;
-  width: 10px;
-  height: 6px;
-  border-radius: 2px;
-  transform: translateX(-50%);
-  background: linear-gradient(180deg, #f8dd9a, #b8862f);
-  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.18);
-}
-.bauble-gold { --b1: #ffe6a8; --b2: #e9b846; --b3: #8f6415; --b4: #4d3407; }
-.bauble-green { --b1: #b9f1d2; --b2: #45a473; --b3: #1e5a3c; --b4: #0d3220; }
-.bauble-a { right: 64px; top: -50px; --s: 34px; --l: 46px; }
-.bauble-b { right: 22px; top: -28px; --s: 24px; --l: 34px; }
-.bauble-c { right: 106px; top: -18px; --s: 19px; --l: 26px; }
+.bauble-red { --cap: #f2c45a; --b1: #f07a6b; --b2: #d94a41; --b3: #8c2a22; --b4: #4d120e; --band: #f6d488; }
+.bauble-gold { --cap: #e7b651; --b1: #ffe6a8; --b2: #e9b846; --b3: #96690f; --b4: #4d3407; --band: #b83a33; }
+.bauble-green { --cap: #e7b651; --b1: #b9f1d2; --b2: #3f9a6c; --b3: #1d5640; --b4: #0c2e1f; --band: #f2c45a; }
+.bauble-a { right: 64px; top: -70px; --s: 34px; --d: -1.2s; }
+.bauble-b { right: 22px; top: -43px; --s: 24px; --d: -3.4s; }
+.bauble-c { right: 106px; top: -32px; --s: 19px; --d: -5.1s; }
 
 /* ---------- Neve (canvas em tela cheia, atrás do header e dos overlays) ---------- */
 .natal-snow {
@@ -426,7 +409,8 @@ html[data-tema="natal"] .hero-frame::before {
   inset: 0 0 auto 0;
   z-index: 2;
   height: 2px;
-  background: linear-gradient(90deg, #e2564a, #f2c45a 50%, #7fd6a4);
+  background: linear-gradient(90deg, transparent, var(--gold) 16%, var(--gold) 84%, transparent);
+  opacity: 0.5;
   pointer-events: none;
 }
 html[data-tema="natal"] .frame-caption {
@@ -438,7 +422,7 @@ html[data-tema="natal"] .frame-caption span:first-child {
   color: var(--gold);
 }
 
-/* ---------- Faixa rolante (com fita de bala de menta no topo) ---------- */
+/* ---------- Faixa rolante ---------- */
 html[data-tema="natal"] .marquee {
   position: relative;
   border-top-color: var(--line-strong);
@@ -447,21 +431,9 @@ html[data-tema="natal"] .marquee {
   -webkit-mask-image: none;
   mask-image: none;
 }
-html[data-tema="natal"] .marquee::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 4px;
-  background: repeating-linear-gradient(-45deg, var(--holly) 0 10px, #fff4e0 10px 20px);
-  opacity: 0.85;
-  pointer-events: none;
-}
 html[data-tema="natal"] .marquee-track {
-  position: relative;
-  padding-top: 12px;
-  padding-bottom: 12px;
+  padding-top: 14px;
+  padding-bottom: 14px;
 }
 html[data-tema="natal"] .marquee-group span {
   color: #a9bcac;
@@ -477,12 +449,12 @@ html[data-tema="natal"] .marquee-group strong {
   color: var(--gold-soft);
 }
 
-/* ---------- Números (com fio de luzes no topo) ---------- */
+/* ---------- Números ---------- */
 html[data-tema="natal"] .stats-band {
   position: relative;
   border-top: 1px solid var(--line);
   background:
-    radial-gradient(700px 200px at 50% 0%, rgba(242, 196, 90, 0.07), transparent 70%),
+    radial-gradient(700px 200px at 50% 0%, rgba(242, 196, 90, 0.06), transparent 70%),
     #091711;
 }
 html[data-tema="natal"] .stats-band::before {
@@ -491,9 +463,9 @@ html[data-tema="natal"] .stats-band::before {
   top: 0;
   left: 0;
   right: 0;
-  height: 3px;
-  background: repeating-linear-gradient(90deg, var(--holly) 0 16px, var(--gold) 16px 32px, #7fd6a4 32px 48px, #fff4e0 48px 64px);
-  opacity: 0.75;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--gold-soft) 30%, var(--gold-soft) 70%, transparent);
+  opacity: 0.45;
   pointer-events: none;
 }
 html[data-tema="natal"] .stats-grid {
@@ -533,11 +505,33 @@ html[data-tema="natal"] .perf,
 html[data-tema="natal"] .download {
   background: #091711;
 }
-html[data-tema="natal"] .eyebrow {
+/* Etiqueta de seção em serifa itálica (Fraunces), com o "//" em mono: mistura editorial,
+   em vez de tudo em caixa alta. */
+html[data-tema="natal"] .eyebrow,
+html[data-tema="natal"] .eyebrow-green {
+  gap: 2px;
+  margin-bottom: 12px;
   color: var(--gold);
+  font-family: var(--display);
+  font-size: 1.02rem;
+  font-style: italic;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.2;
+  text-transform: none;
 }
 html[data-tema="natal"] .eyebrow-green {
   color: #8ee0b2;
+}
+html[data-tema="natal"] .eyebrow::before,
+html[data-tema="natal"] .eyebrow-green::before {
+  margin-right: 8px;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  font-style: normal;
+  font-weight: 500;
+  letter-spacing: 0;
+  opacity: 0.55;
 }
 
 html[data-tema="natal"] .section-head h2,
@@ -553,15 +547,11 @@ html[data-tema="natal"] .perf-copy h2::after,
 html[data-tema="natal"] .download-copy h2::after {
   content: "";
   display: block;
-  width: 82px;
-  height: 10px;
-  margin-top: 18px;
-  background:
-    radial-gradient(circle at 5px 4px, #ffc2ba 0 1.1px, var(--holly) 1.5px 4px, transparent 4.6px),
-    radial-gradient(circle at 41px 4px, #ffeab8 0 1.1px, var(--gold) 1.5px 4px, transparent 4.6px),
-    radial-gradient(circle at 77px 4px, #c9f5dd 0 1.1px, #58b88a 1.5px 4px, transparent 4.6px);
-  background-repeat: no-repeat;
-  opacity: 0.95;
+  width: 96px;
+  height: 22px;
+  margin-top: 14px;
+  /* raminho de azevinho desenhado à mão, entre dois traços */
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 22'%3E%3Cpath d='M4 17.6h25M90 17.6H66' fill='none' stroke='%23a3926a' stroke-width='1.3' stroke-linecap='round'/%3E%3Cg transform='translate(31 0)'%3E%3Cpath d='M16 16.4C12.8 13.8 9.2 10.4 6.2 5 11.2 5 15.4 8.2 16 16.4Z' fill='%232f7d5d' stroke='%230d1d16' stroke-width='1.1' stroke-linejoin='round'/%3E%3Cpath d='M16.2 16.4C17.4 11.2 21 7 26.6 4.6 27 10.8 23.2 15.4 16.2 16.4Z' fill='%234a9f74' stroke='%230d1d16' stroke-width='1.1' stroke-linejoin='round'/%3E%3Cpath d='M16.2 14.4C15.6 10.8 17 7.4 20.2 4.6 21.6 8 20.4 12 16.2 14.4Z' fill='%233b8f68' stroke='%230d1d16' stroke-width='1.1' stroke-linejoin='round'/%3E%3Ccircle cx='12' cy='17.4' r='2.3' fill='%23e2564a' stroke='%230d1d16' stroke-width='1.05'/%3E%3Ccircle cx='17.2' cy='18.6' r='2.1' fill='%23c8403a' stroke='%230d1d16' stroke-width='1.05'/%3E%3Ccircle cx='21.4' cy='16.2' r='1.9' fill='%23ef6a5e' stroke='%230d1d16' stroke-width='1.05'/%3E%3C/g%3E%3C/svg%3E") no-repeat left center / 96px 22px;
 }
 html[data-tema="natal"] .section-head:not(.section-head-center) h2::after {
   margin-left: 0;
@@ -838,13 +828,13 @@ html[data-tema="natal"] .download-card::before {
 html[data-tema="natal"] .download-card::after {
   content: "";
   position: absolute;
-  top: 0;
-  right: 0;
-  width: 148px;
-  height: 8px;
-  border-bottom-left-radius: 8px;
-  background: repeating-linear-gradient(-45deg, var(--holly) 0 9px, #fff4e0 9px 18px);
-  opacity: 0.9;
+  right: 18px;
+  bottom: 14px;
+  width: 52px;
+  height: 37px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 24'%3E%3Cpath d='M17.4 15.2C13.6 14 8.4 11.2 3.2 6.2 9.2 5.6 14.6 8.4 17.4 15.2Z' fill='%232f7d5d' stroke='%2313241b' stroke-width='1.25' stroke-linejoin='round'/%3E%3Cpath d='M15.4 13.4C11.8 11.4 8.2 9.4 4.8 7.2' fill='none' stroke='%2313241b' stroke-width='.9' stroke-linecap='round' opacity='.65'/%3E%3Cpath d='M17.6 15.4C19 10.4 22.8 6.8 29.6 5.2 29.2 11.4 24.8 15.4 17.6 17Z' fill='%234a9f74' stroke='%2313241b' stroke-width='1.25' stroke-linejoin='round'/%3E%3Cpath d='M18.8 15.2C21.4 11.6 24.4 9 27.6 7.2' fill='none' stroke='%2313241b' stroke-width='.9' stroke-linecap='round' opacity='.65'/%3E%3Cpath d='M16.8 13.4C15.6 9.6 16.6 6 19.8 2.4 21.8 6.2 20.8 10.8 16.8 14.6Z' fill='%233b8f68' stroke='%2313241b' stroke-width='1.25' stroke-linejoin='round'/%3E%3Ccircle cx='11.8' cy='17.6' r='2.9' fill='%23e2564a' stroke='%2313241b' stroke-width='1.25'/%3E%3Ccircle cx='17.6' cy='19.4' r='2.7' fill='%23c8403a' stroke='%2313241b' stroke-width='1.25'/%3E%3Ccircle cx='22.6' cy='16.6' r='2.5' fill='%23ef6a5e' stroke='%2313241b' stroke-width='1.25'/%3E%3Ccircle cx='10.9' cy='16.6' r='.75' fill='%23fff4e0' opacity='.85'/%3E%3Ccircle cx='16.7' cy='18.4' r='.7' fill='%23fff4e0' opacity='.85'/%3E%3Ccircle cx='21.8' cy='15.6' r='.65' fill='%23fff4e0' opacity='.85'/%3E%3C/svg%3E") no-repeat center / contain;
+  transform: rotate(8deg);
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.4));
   pointer-events: none;
 }
 html[data-tema="natal"] .download-badge {
@@ -901,9 +891,9 @@ html[data-tema="natal"] .faq-icon {
   color: var(--text-soft);
 }
 html[data-tema="natal"] .faq-item.is-open .faq-icon {
-  border-color: var(--holly);
-  background: repeating-linear-gradient(-45deg, #fff4e0 0 4px, #e2564a 4px 8px);
-  color: #4d120e;
+  border-color: #f7d98f;
+  background: var(--gold);
+  color: #2a1708;
 }
 html[data-tema="natal"] .faq-a-inner code {
   color: var(--gold-soft);
@@ -931,7 +921,7 @@ html[data-tema="natal"] .support-note {
   color: #879b8c;
 }
 
-/* ---------- Rodapé (fita de bala no topo e neve acumulada na base) ---------- */
+/* ---------- Rodapé (raminho no fio e neve acumulada na base) ---------- */
 html[data-tema="natal"] .site-footer {
   overflow: visible;
   padding-top: 78px;
@@ -944,10 +934,12 @@ html[data-tema="natal"] .site-footer::before {
   display: block;
   content: "";
   position: absolute;
-  inset: 0 0 auto 0;
-  height: 4px;
-  background: repeating-linear-gradient(-45deg, var(--holly) 0 10px, #fff4e0 10px 20px);
-  opacity: 0.85;
+  left: 50%;
+  top: -11px;
+  width: 96px;
+  height: 22px;
+  margin-left: -48px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 22'%3E%3Cpath d='M4 17.6h25M90 17.6H66' fill='none' stroke='%23a3926a' stroke-width='1.3' stroke-linecap='round'/%3E%3Cg transform='translate(31 0)'%3E%3Cpath d='M16 16.4C12.8 13.8 9.2 10.4 6.2 5 11.2 5 15.4 8.2 16 16.4Z' fill='%232f7d5d' stroke='%230d1d16' stroke-width='1.1' stroke-linejoin='round'/%3E%3Cpath d='M16.2 16.4C17.4 11.2 21 7 26.6 4.6 27 10.8 23.2 15.4 16.2 16.4Z' fill='%234a9f74' stroke='%230d1d16' stroke-width='1.1' stroke-linejoin='round'/%3E%3Cpath d='M16.2 14.4C15.6 10.8 17 7.4 20.2 4.6 21.6 8 20.4 12 16.2 14.4Z' fill='%233b8f68' stroke='%230d1d16' stroke-width='1.1' stroke-linejoin='round'/%3E%3Ccircle cx='12' cy='17.4' r='2.3' fill='%23e2564a' stroke='%230d1d16' stroke-width='1.05'/%3E%3Ccircle cx='17.2' cy='18.6' r='2.1' fill='%23c8403a' stroke='%230d1d16' stroke-width='1.05'/%3E%3Ccircle cx='21.4' cy='16.2' r='1.9' fill='%23ef6a5e' stroke='%230d1d16' stroke-width='1.05'/%3E%3C/g%3E%3C/svg%3E") no-repeat center / 96px 22px;
   pointer-events: none;
 }
 html[data-tema="natal"] .site-footer::after {
@@ -973,7 +965,13 @@ html[data-tema="natal"] .footer-brand p {
   color: #879b8c;
 }
 html[data-tema="natal"] .footer-col h4 {
-  color: #a3926a;
+  color: #c9a46a;
+  font-family: var(--display);
+  font-size: 0.98rem;
+  font-style: italic;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-transform: none;
 }
 html[data-tema="natal"] .footer-col a {
   color: #a3b4a6;
@@ -1004,7 +1002,7 @@ html[data-tema="natal"] .natal-greeting {
   letter-spacing: 0.01em;
 }
 .natal-greeting .icon {
-  width: 20px;
+  width: 22px;
   height: 16px;
   flex: none;
   color: var(--gold-soft);
@@ -1144,9 +1142,9 @@ html[data-tema="natal"] .to-top {
     width: 24px;
     height: 20px;
   }
-  .bauble-a { right: 36px; top: -44px; --s: 26px; --l: 38px; }
-  .bauble-b { right: 10px; top: -26px; --s: 18px; --l: 28px; }
-  .bauble-c { right: 68px; top: -14px; --s: 14px; --l: 20px; }
+  .bauble-a { right: 36px; top: -61px; --s: 26px; }
+  .bauble-b { right: 10px; top: -39px; --s: 18px; }
+  .bauble-c { right: 68px; top: -27px; --s: 14px; }
 }
 
 @media (max-width: 380px) {
@@ -1160,7 +1158,8 @@ html[data-tema="natal"] .to-top {
   html[data-tema="natal"] .natal-snow {
     display: none !important;
   }
-  html[data-tema="natal"] .natal-lights .bulb {
+  html[data-tema="natal"] .natal-lights .bulb,
+  .bauble {
     animation: none;
     opacity: 1;
   }
