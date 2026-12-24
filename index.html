@@ -33,6 +33,7 @@
   <link rel="icon" href="favicon.ico" sizes="any">
   <link rel="icon" type="image/png" href="assets/badge-128.png" sizes="128x128">
   <link rel="apple-touch-icon" href="assets/badge-128.png">
+  <link rel="manifest" href="manifest.webmanifest">
   <!-- Fontes do próprio site (WOFF2 variáveis em assets/fonts), sem conexão com o Google Fonts -->
   <link rel="preload" as="font" type="font/woff2" href="assets/fonts/inter-latin.woff2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="assets/fonts/jetbrains-mono-latin.woff2" crossorigin>
@@ -218,6 +219,7 @@
         <div class="hero-grid"></div>
         <div class="hero-glow hero-glow-a"></div>
         <div class="hero-glow hero-glow-b"></div>
+        <div class="natal-snowfall" aria-hidden="true"><i></i><i></i><i></i></div>
         <div class="natal-lights natal-lights-hero">
           <svg viewBox="0 0 1440 84" preserveAspectRatio="xMidYMin slice" focusable="false">
             <g transform="translate(0 0)">
@@ -1128,10 +1130,19 @@
     <button class="lightbox-close" id="lightbox-close" type="button" aria-label="Fechar visualizador">
       <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
     </button>
+    <button class="lightbox-nav lightbox-prev" id="lightbox-prev" type="button" aria-label="Captura anterior">
+      <svg class="icon" aria-hidden="true"><use href="#i-chevron-left"/></svg>
+    </button>
     <figure class="lightbox-figure">
       <img id="lightbox-image" src="" alt="">
-      <figcaption id="lightbox-caption"></figcaption>
+      <figcaption aria-live="polite">
+        <span id="lightbox-caption"></span>
+        <span class="lightbox-count" id="lightbox-count" aria-hidden="true">1 / 8</span>
+      </figcaption>
     </figure>
+    <button class="lightbox-nav lightbox-next" id="lightbox-next" type="button" aria-label="Próxima captura">
+      <svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+    </button>
   </div>
 
   <!-- ===== Toast ===== -->

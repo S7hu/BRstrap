@@ -315,7 +315,10 @@
   var lightbox = $("#lightbox");
   var lightboxImg = $("#lightbox-image");
   var lightboxCaption = $("#lightbox-caption");
+  var lightboxCount = $("#lightbox-count");
   var lightboxClose = $("#lightbox-close");
+  var lightboxPrev = $("#lightbox-prev");
+  var lightboxNext = $("#lightbox-next");
   var lightboxReturnFocus = null;
 
   function slideSrc(slide) {
@@ -354,6 +357,7 @@
     lightboxImg.src = slide.src;
     lightboxImg.alt = slide.alt;
     lightboxCaption.textContent = slide.title + " · captura real do BRStrap 3.0";
+    if (lightboxCount) lightboxCount.textContent = (currentSlide + 1) + " / " + slides.length;
   }
 
   function selectSlide(index, options) {
@@ -473,7 +477,7 @@
     /* ---------- Lightbox ---------- */
     function openLightbox() {
       if (!lightbox) return;
-      lightboxReturnFocus = document.activeElement;
+      lightboxReturnFocus = galleryZoom || document.activeElement;
       updateLightbox();
       lightbox.hidden = false;
       document.body.classList.add("no-scroll");
@@ -498,6 +502,16 @@
 
     if (galleryZoom) galleryZoom.addEventListener("click", openLightbox);
     if (lightboxClose) lightboxClose.addEventListener("click", closeLightbox);
+    if (lightboxPrev) {
+      lightboxPrev.addEventListener("click", function () {
+        selectSlide(currentSlide - 1);
+      });
+    }
+    if (lightboxNext) {
+      lightboxNext.addEventListener("click", function () {
+        selectSlide(currentSlide + 1);
+      });
+    }
     if (lightbox) {
       lightbox.addEventListener("click", function (e) {
         if (e.target === lightbox) closeLightbox();
@@ -515,9 +529,16 @@
         e.preventDefault();
         selectSlide(currentSlide - 1);
       } else if (e.key === "Tab") {
-        /* The close button is the only focusable element inside the dialog. */
+        /* Mantém o foco entre fechar, anterior e próxima, na ordem visual. */
+        var focusables = [lightboxClose, lightboxPrev, lightboxNext].filter(function (el) {
+          return el && !el.disabled && el.offsetWidth > 0;
+        });
+        if (!focusables.length) return;
         e.preventDefault();
-        if (lightboxClose) lightboxClose.focus();
+        var at = focusables.indexOf(document.activeElement);
+        var step = e.shiftKey ? -1 : 1;
+        var next = at === -1 ? (e.shiftKey ? focusables.length - 1 : 0) : (at + step + focusables.length) % focusables.length;
+        focusables[next].focus();
       }
     });
 

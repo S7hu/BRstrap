@@ -1,0 +1,17 @@
+{
+  "name": "BRStrap 3.0",
+  "short_name": "BRStrap",
+  "description": "Gerenciador de FastFlags do Roblox para Windows, com catálogo de 18.073 flags, presets, backup automático e Modo Desempenho.",
+  "lang": "pt-BR",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0a0c10",
+  "theme_color": "#0a0c10",
+  "icons": [
+    { "src": "assets/badge-128.png", "sizes": "128x128", "type": "image/png", "purpose": "any" },
+    { "src": "assets/badge-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/badge.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
