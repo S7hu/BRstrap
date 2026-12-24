@@ -90,6 +90,149 @@ html[data-tema="natal"] .tema-toggle {
   }
 }
 
+/* ---------- Enfeites que só aparecem no tema de Natal ---------- */
+.natal-seal,
+.natal-lights,
+.natal-baubles,
+svg.brand-hat {
+  display: none;
+}
+
+/* Gorro de Papai Noel no badge do logo (posicionado sobre o cabeçalho) */
+.brand {
+  position: relative;
+}
+svg.brand-hat {
+  position: absolute;
+  left: 15px;
+  top: -13px;
+  z-index: 2;
+  width: 29px;
+  height: 24px;
+  transform: rotate(7deg);
+  transform-origin: 30% 90%;
+  pointer-events: none;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.5));
+}
+html[data-tema="natal"] svg.brand-hat {
+  display: block;
+}
+
+/* Selo "Feliz Natal" ao lado da pílula de versão */
+html[data-tema="natal"] .natal-seal {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  margin: 14px 0 0;
+  padding: 6px 16px 6px 12px;
+  border: 1px solid rgba(242, 196, 90, 0.42);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(226, 86, 74, 0.26), rgba(226, 86, 74, 0.1));
+  color: #f8d98b;
+  font-family: var(--display);
+  font-size: 0.98rem;
+  font-style: italic;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+  box-shadow: 0 10px 26px -18px rgba(226, 86, 74, 0.85);
+}
+.natal-seal .icon {
+  width: 20px;
+  height: 16px;
+  flex: none;
+}
+html[data-tema="natal"] .natal-seal + h1 {
+  margin-top: 16px;
+}
+
+/* Pisca-pisca pendurado logo abaixo do header */
+html[data-tema="natal"] .natal-lights {
+  display: block;
+}
+.natal-lights-hero {
+  position: absolute;
+  top: var(--header-h);
+  left: 0;
+  right: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.natal-lights svg {
+  display: block;
+  width: 100%;
+  height: 64px;
+}
+.natal-lights path {
+  fill: none;
+  stroke: #33604a;
+  stroke-width: 2.2;
+  vector-effect: non-scaling-stroke;
+  stroke-linecap: round;
+}
+.natal-lights .bulb {
+  width: 12px;
+  height: 19px;
+  animation: natal-bulb 3.6s ease-in-out var(--d, 0s) infinite;
+}
+.natal-lights .bulb-red { color: #ff6f61; }
+.natal-lights .bulb-gold { color: #f7c95c; }
+.natal-lights .bulb-green { color: #7fd6a4; }
+.natal-lights .bulb-cream { color: #fff1d6; }
+@keyframes natal-bulb {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+/* Bolas de Natal penduradas no canto da prévia do app */
+html[data-tema="natal"] .natal-baubles {
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+.bauble {
+  position: absolute;
+  width: var(--s, 28px);
+  height: var(--s, 28px);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 34% 30%, #fff 0, rgba(255, 255, 255, 0.5) 8%, transparent 20%),
+    radial-gradient(circle at 36% 32%, var(--b1, #ff8a7d), var(--b2, #d94a41) 46%, var(--b3, #7c221c) 88%, var(--b4, #4d120e));
+  box-shadow:
+    0 14px 24px -12px rgba(0, 0, 0, 0.8),
+    inset -6px -8px 14px rgba(0, 0, 0, 0.35);
+}
+.bauble::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  width: 1.5px;
+  height: var(--l, 44px);
+  transform: translateX(-50%);
+  background: linear-gradient(180deg, rgba(242, 196, 90, 0.08), rgba(242, 196, 90, 0.8));
+}
+.bauble::after {
+  content: "";
+  position: absolute;
+  top: -4px;
+  left: 50%;
+  width: 10px;
+  height: 6px;
+  border-radius: 2px;
+  transform: translateX(-50%);
+  background: linear-gradient(180deg, #f8dd9a, #b8862f);
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.18);
+}
+.bauble-gold { --b1: #ffe6a8; --b2: #e9b846; --b3: #8f6415; --b4: #4d3407; }
+.bauble-green { --b1: #b9f1d2; --b2: #45a473; --b3: #1e5a3c; --b4: #0d3220; }
+.bauble-a { right: 64px; top: -50px; --s: 34px; --l: 46px; }
+.bauble-b { right: 22px; top: -28px; --s: 24px; --l: 34px; }
+.bauble-c { right: 106px; top: -18px; --s: 19px; --l: 26px; }
+
 /* ---------- Neve (canvas em tela cheia, atrás do header e dos overlays) ---------- */
 .natal-snow {
   display: none;
@@ -295,25 +438,63 @@ html[data-tema="natal"] .frame-caption span:first-child {
   color: var(--gold);
 }
 
-/* ---------- Faixa rolante ---------- */
+/* ---------- Faixa rolante (com fita de bala de menta no topo) ---------- */
 html[data-tema="natal"] .marquee {
-  border-top-color: var(--line);
+  position: relative;
+  border-top-color: var(--line-strong);
   border-bottom-color: #11231b;
   background: #06100c;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+html[data-tema="natal"] .marquee::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: repeating-linear-gradient(-45deg, var(--holly) 0 10px, #fff4e0 10px 20px);
+  opacity: 0.85;
+  pointer-events: none;
+}
+html[data-tema="natal"] .marquee-track {
+  position: relative;
+  padding-top: 12px;
+  padding-bottom: 12px;
 }
 html[data-tema="natal"] .marquee-group span {
-  color: #8fa898;
+  color: #a9bcac;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
 }
 html[data-tema="natal"] .marquee-group span::after {
-  color: #8d7444;
+  color: #d8a94c;
 }
 html[data-tema="natal"] .marquee-group strong {
   color: var(--gold-soft);
 }
 
-/* ---------- Números ---------- */
+/* ---------- Números (com fio de luzes no topo) ---------- */
 html[data-tema="natal"] .stats-band {
-  background: #091711;
+  position: relative;
+  border-top: 1px solid var(--line);
+  background:
+    radial-gradient(700px 200px at 50% 0%, rgba(242, 196, 90, 0.07), transparent 70%),
+    #091711;
+}
+html[data-tema="natal"] .stats-band::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: repeating-linear-gradient(90deg, var(--holly) 0 16px, var(--gold) 16px 32px, #7fd6a4 32px 48px, #fff4e0 48px 64px);
+  opacity: 0.75;
+  pointer-events: none;
 }
 html[data-tema="natal"] .stats-grid {
   border-left-color: var(--line);
@@ -323,10 +504,13 @@ html[data-tema="natal"] .stat {
   border-left-color: var(--line);
 }
 html[data-tema="natal"] .stat-value {
-  color: var(--cream);
+  color: var(--gold-soft);
+  font-family: var(--display);
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
 html[data-tema="natal"] .stat-label {
-  color: #92a596;
+  color: #a3b6a7;
 }
 
 /* ---------- Seções ---------- */
@@ -363,6 +547,24 @@ html[data-tema="natal"] .download-copy h2 {
   line-height: 1.08;
   letter-spacing: -0.02em;
   color: var(--cream);
+}
+html[data-tema="natal"] .section-head h2::after,
+html[data-tema="natal"] .perf-copy h2::after,
+html[data-tema="natal"] .download-copy h2::after {
+  content: "";
+  display: block;
+  width: 82px;
+  height: 10px;
+  margin-top: 18px;
+  background:
+    radial-gradient(circle at 5px 4px, #ffc2ba 0 1.1px, var(--holly) 1.5px 4px, transparent 4.6px),
+    radial-gradient(circle at 41px 4px, #ffeab8 0 1.1px, var(--gold) 1.5px 4px, transparent 4.6px),
+    radial-gradient(circle at 77px 4px, #c9f5dd 0 1.1px, #58b88a 1.5px 4px, transparent 4.6px);
+  background-repeat: no-repeat;
+  opacity: 0.95;
+}
+html[data-tema="natal"] .section-head:not(.section-head-center) h2::after {
+  margin-left: 0;
 }
 html[data-tema="natal"] .hl {
   color: var(--gold);
@@ -409,7 +611,7 @@ html[data-tema="natal"] .feature-icon-green,
 html[data-tema="natal"] .feature-icon-violet,
 html[data-tema="natal"] .feature-icon-blurple {
   border-color: var(--line-strong);
-  background: #0a1712;
+  background: radial-gradient(circle at 28% 22%, rgba(242, 196, 90, 0.16), #0a1712 72%);
   color: var(--gold);
 }
 html[data-tema="natal"] .feature-icon-green {
@@ -633,6 +835,18 @@ html[data-tema="natal"] .download-card::before {
   display: block;
   background: linear-gradient(90deg, transparent, rgba(242, 196, 90, 0.85), transparent);
 }
+html[data-tema="natal"] .download-card::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 148px;
+  height: 8px;
+  border-bottom-left-radius: 8px;
+  background: repeating-linear-gradient(-45deg, var(--holly) 0 9px, #fff4e0 9px 18px);
+  opacity: 0.9;
+  pointer-events: none;
+}
 html[data-tema="natal"] .download-badge {
   border-color: var(--line-strong);
   box-shadow: 0 0 0 3px rgba(242, 196, 90, 0.07);
@@ -688,8 +902,8 @@ html[data-tema="natal"] .faq-icon {
 }
 html[data-tema="natal"] .faq-item.is-open .faq-icon {
   border-color: var(--holly);
-  background: var(--holly);
-  color: #fff7ea;
+  background: repeating-linear-gradient(-45deg, #fff4e0 0 4px, #e2564a 4px 8px);
+  color: #4d120e;
 }
 html[data-tema="natal"] .faq-a-inner code {
   color: var(--gold-soft);
@@ -717,10 +931,43 @@ html[data-tema="natal"] .support-note {
   color: #879b8c;
 }
 
-/* ---------- Rodapé ---------- */
+/* ---------- Rodapé (fita de bala no topo e neve acumulada na base) ---------- */
 html[data-tema="natal"] .site-footer {
-  border-top-color: var(--line);
-  background: #050e0b;
+  overflow: visible;
+  padding-top: 78px;
+  border-top-color: var(--line-strong);
+  background:
+    radial-gradient(900px 300px at 50% 0%, rgba(127, 214, 164, 0.08), transparent 70%),
+    linear-gradient(180deg, #050e0b 0%, #06120d 72%, #07160f 100%);
+}
+html[data-tema="natal"] .site-footer::before {
+  display: block;
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 4px;
+  background: repeating-linear-gradient(-45deg, var(--holly) 0 10px, #fff4e0 10px 20px);
+  opacity: 0.85;
+  pointer-events: none;
+}
+html[data-tema="natal"] .site-footer::after {
+  display: block;
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 0;
+  height: 24px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 24' preserveAspectRatio='none'%3E%3Cpath d='M0 24V14c20-8 34 4 56 0s36 6 62-1 40 5 66-1 40 4 56-1v13z' fill='%23e8f1ea' fill-opacity='.9'/%3E%3C/svg%3E") repeat-x bottom / 480px 24px;
+  pointer-events: none;
+}
+html[data-tema="natal"] .site-footer > * {
+  position: relative;
+  z-index: 1;
+}
+html[data-tema="natal"] .site-footer .footer-bottom {
+  padding-bottom: 14px;
 }
 html[data-tema="natal"] .footer-brand p {
   color: #879b8c;
@@ -746,13 +993,21 @@ html[data-tema="natal"] .footer-disclaimer {
   display: none;
 }
 html[data-tema="natal"] .natal-greeting {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 9px;
   color: var(--gold-soft);
   font-family: var(--display);
-  font-size: 1rem;
+  font-size: 1.05rem;
   font-style: italic;
   font-weight: 600;
   letter-spacing: 0.01em;
+}
+.natal-greeting .icon {
+  width: 20px;
+  height: 16px;
+  flex: none;
+  color: var(--gold-soft);
 }
 
 /* ---------- Lightbox, toast e voltar ao topo ---------- */
@@ -806,10 +1061,26 @@ html[data-tema="natal"] .to-top {
     box-shadow: inset 2px 0 0 var(--holly);
     color: var(--cream);
   }
+  html[data-tema="natal"] .hero {
+    padding-top: calc(var(--header-h) + 82px);
+  }
+  html[data-tema="natal"] .natal-lights svg {
+    height: 54px;
+  }
+  html[data-tema="natal"] .natal-seal {
+    margin-left: auto;
+    margin-right: auto;
+  }
   html[data-tema="natal"] .section-head h2,
   html[data-tema="natal"] .perf-copy h2,
   html[data-tema="natal"] .download-copy h2 {
     letter-spacing: -0.015em;
+  }
+  html[data-tema="natal"] .section-head h2::after,
+  html[data-tema="natal"] .perf-copy h2::after,
+  html[data-tema="natal"] .download-copy h2::after {
+    margin-left: auto;
+    margin-right: auto;
   }
   html[data-tema="natal"] .stat {
     border-top-color: var(--line);
@@ -821,6 +1092,27 @@ html[data-tema="natal"] .to-top {
   /* O botão de tema continua visível no mobile (o styles.css esconde icon-btn que não seja o menu). */
   .header-actions > .icon-btn.tema-toggle {
     display: inline-flex;
+  }
+  html[data-tema="natal"] .hero {
+    padding-top: calc(var(--header-h) + 76px);
+  }
+  html[data-tema="natal"] .natal-lights svg {
+    height: 46px;
+  }
+  html[data-tema="natal"] .natal-lights .bulb {
+    width: 9px;
+    height: 14.5px;
+  }
+  html[data-tema="natal"] .natal-lights-hero {
+    overflow: hidden;
+  }
+  html[data-tema="natal"] .natal-seal {
+    margin-top: 12px;
+    padding: 5px 14px 5px 10px;
+    font-size: 0.9rem;
+  }
+  html[data-tema="natal"] .natal-seal + h1 {
+    margin-top: 14px;
   }
   html[data-tema="natal"] .hero h1 {
     font-size: clamp(2.2rem, 10.2vw, 2.95rem);
@@ -836,12 +1128,25 @@ html[data-tema="natal"] .to-top {
     letter-spacing: -0.005em;
   }
   html[data-tema="natal"] .natal-greeting {
-    font-size: 0.95rem;
+    font-size: 0.98rem;
   }
   html[data-tema="natal"] .tema-toggle {
     width: 38px;
     height: 38px;
   }
+  html[data-tema="natal"] .site-footer {
+    padding-top: 68px;
+  }
+  /* No mobile o gorro fica um pouco menor e as bolas se aproximam do canto. */
+  svg.brand-hat {
+    left: 14px;
+    top: -11px;
+    width: 24px;
+    height: 20px;
+  }
+  .bauble-a { right: 36px; top: -44px; --s: 26px; --l: 38px; }
+  .bauble-b { right: 10px; top: -26px; --s: 18px; --l: 28px; }
+  .bauble-c { right: 68px; top: -14px; --s: 14px; --l: 20px; }
 }
 
 @media (max-width: 380px) {
@@ -850,9 +1155,13 @@ html[data-tema="natal"] .to-top {
   }
 }
 
-/* ---------- Menos movimento: sem neve animada ---------- */
+/* ---------- Menos movimento: sem neve e sem pisca-pisca animado ---------- */
 @media (prefers-reduced-motion: reduce) {
   html[data-tema="natal"] .natal-snow {
     display: none !important;
+  }
+  html[data-tema="natal"] .natal-lights .bulb {
+    animation: none;
+    opacity: 1;
   }
 }
