@@ -2,6 +2,50 @@
    BRStrap 3.0 — landing page
    ========================================================================== */
 
+/* Fontes hospedadas junto com o site (antes vinham do Google Fonts).
+   São arquivos variáveis: um só cobre toda a faixa de peso de cada família.
+   O unicode-range latin evita que o navegador baixe algo além do necessário. */
+@font-face {
+  font-family: "Archivo";
+  font-style: normal;
+  font-weight: 600 900;
+  font-display: swap;
+  src: url("assets/fonts/archivo-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Fraunces";
+  font-style: normal;
+  font-weight: 600 800;
+  font-display: swap;
+  src: url("assets/fonts/fraunces-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Fraunces";
+  font-style: italic;
+  font-weight: 600 800;
+  font-display: swap;
+  src: url("assets/fonts/fraunces-latin-italic.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("assets/fonts/inter-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("assets/fonts/jetbrains-mono-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 :root {
   --bg: #05070c;
   --bg-soft: #080b12;
@@ -4792,4 +4836,43 @@ h1, h2, h3 {
   .hero-frame {
     transform: none;
   }
+}
+
+/* ==========================================================================
+   Tipografia e leitura
+   ========================================================================== */
+
+/* Reserva o espaço da barra de rolagem: abrir o lightbox (que trava o scroll do body)
+   deixa de empurrar o layout para o lado. */
+html {
+  scrollbar-gutter: stable;
+}
+
+/* Títulos com quebras equilibradas e textos corridos sem viúvas ou linhas apertadas. */
+h1,
+h2,
+h3,
+h4 {
+  text-wrap: balance;
+}
+.section-head p,
+.hero-lead,
+.download-copy > p,
+.perf-copy > p,
+.customizer-foot,
+.faq-a-inner p,
+.step p,
+.footer-brand p {
+  text-wrap: pretty;
+}
+
+/* Palavras longas (comandos, caminhos, URLs, IDs) nunca estouram o container. */
+.hero-lead,
+.download-copy p,
+.note p,
+.faq-a-inner p,
+.faq-q span:first-child,
+.card p,
+.step p {
+  overflow-wrap: anywhere;
 }

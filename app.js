@@ -98,7 +98,12 @@
   });
   function setActiveSection(id) {
     sectionIds.forEach(function (key) {
-      if (navLinks[key]) navLinks[key].classList.toggle("is-active", key === id);
+      var link = navLinks[key];
+      if (!link) return;
+      var active = key === id;
+      link.classList.toggle("is-active", active);
+      if (active) link.setAttribute("aria-current", "location");
+      else link.removeAttribute("aria-current");
     });
   }
   if ("IntersectionObserver" in window) {
@@ -241,56 +246,56 @@
       key: "home",
       title: "Início",
       desc: "Resumo da sessão: status do Roblox, flags carregadas, offsets, console ao vivo, FPS e avisos de atualização.",
-      src: "assets/shots/home.png",
+      src: "assets/shots/home.webp",
       alt: "Tela inicial do BRStrap 3.0 com status do Roblox, flags carregadas, offsets e console ao vivo"
     },
     {
       key: "flags",
       title: "FastFlags",
       desc: "Onde você cadastra, importa, filtra e exporta flags. Também dá para aplicar no Roblox, salvar, reverter a sessão ou escanear offsets pela própria tabela.",
-      src: "assets/shots/flags.png",
+      src: "assets/shots/flags.webp",
       alt: "Tela FastFlags do BRStrap 3.0 com formulário de nova flag, busca, filtros e tabela de flags salvas"
     },
     {
       key: "presets",
       title: "Presets",
       desc: "Salva o conjunto atual de flags com um nome e carrega ou apaga quando quiser.",
-      src: "assets/shots/presets.png",
+      src: "assets/shots/presets.webp",
       alt: "Tela de Presets do BRStrap 3.0 com o preset salvo e botões para carregar ou apagar"
     },
     {
       key: "settings",
       title: "Configurações",
       desc: "Versão do Roblox, compatibilidade de offsets, Modo Desempenho, backups, catálogo e o resto das opções do app.",
-      src: "assets/shots/settings.png",
+      src: "assets/shots/settings.webp",
       alt: "Tela de Configurações do BRStrap 3.0 com versão do Roblox, offsets compatíveis e Modo Desempenho"
     },
     {
       key: "custom",
       title: "Customização",
       desc: "Cor de destaque e dos botões, efeito vidro, imagem de fundo e layout horizontal ou vertical.",
-      src: "assets/shots/custom.png",
+      src: "assets/shots/custom.webp",
       alt: "Tela de Customização do BRStrap 3.0 com paleta de cores, efeito vidro e formato da janela"
     },
     {
       key: "assistant",
       title: "IA local",
       desc: "Assistente offline que explica flags, faz diagnóstico do BRStrap e ajuda a achar o problema sem mandar nada para a internet.",
-      src: "assets/shots/assistant.png",
+      src: "assets/shots/assistant.webp",
       alt: "Tela de IA local do BRStrap 3.0 com conversa, sugestões de perguntas e painel de estado do app"
     },
     {
       key: "logs",
       title: "Logs",
       desc: "Histórico de injeção, memória e arquivos, com busca, filtro por nível, exportação e fundo claro para leitura.",
-      src: "assets/shots/logs.png",
+      src: "assets/shots/logs.webp",
       alt: "Tela de Logs do BRStrap 3.0 com busca, filtros e histórico de flags aplicadas na memória"
     },
     {
       key: "support",
       title: "Suporte",
       desc: "O Discord do S7HU e os servidores da comunidade, com links diretos e botão de copiar.",
-      src: "assets/shots/support.png",
+      src: "assets/shots/support.webp",
       alt: "Tela de Suporte do BRStrap 3.0 com perfil do S7hu no Discord e servidores da comunidade"
     }
   ];
@@ -393,6 +398,37 @@
 
     if (galleryPrev) galleryPrev.addEventListener("click", function () { selectSlide(currentSlide - 1); });
     if (galleryNext) galleryNext.addEventListener("click", function () { selectSlide(currentSlide + 1); });
+
+    /* Deslizar com o dedo troca de captura na galeria e no lightbox (esquerda avança, direita volta). */
+    function addSwipe(el) {
+      if (!el) return;
+      var start = null;
+      el.addEventListener("touchstart", function (e) {
+        if (e.touches.length !== 1) { start = null; return; }
+        var t = e.touches[0];
+        var ctrl = e.target && e.target.closest ? e.target.closest("button") : null;
+        start = {
+          x: t.clientX,
+          y: t.clientY,
+          at: Date.now(),
+          onControl: !!(ctrl && !ctrl.classList.contains("gallery-stage"))
+        };
+      }, { passive: true });
+      el.addEventListener("touchend", function (e) {
+        if (!start || !e.changedTouches || e.changedTouches.length !== 1) { start = null; return; }
+        var t = e.changedTouches[0];
+        var dx = t.clientX - start.x;
+        var dy = t.clientY - start.y;
+        var dt = Date.now() - start.at;
+        var onControl = start.onControl;
+        start = null;
+        if (onControl || dt > 700 || Math.abs(dx) < 44 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+        selectSlide(currentSlide + (dx < 0 ? 1 : -1));
+      }, { passive: true });
+      el.addEventListener("touchcancel", function () { start = null; }, { passive: true });
+    }
+    addSwipe(galleryPanel);
+    addSwipe(lightbox);
 
     /* Carrega as outras capturas em segundo plano só quando a galeria se aproxima da tela.
        Assim o primeiro acesso não baixa ~520 KB de imagens que talvez nem sejam vistas. */
