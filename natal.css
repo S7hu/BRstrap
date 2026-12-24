@@ -94,6 +94,9 @@ html[data-tema="natal"] .tema-toggle {
 .natal-seal,
 .natal-lights,
 .natal-baubles,
+.natal-stars,
+.natal-sleigh,
+.natal-snowcap,
 svg.brand-hat {
   display: none;
 }
@@ -176,6 +179,7 @@ html[data-tema="natal"] .natal-lights {
 .natal-lights .bulb {
   width: 12px;
   height: 19px;
+  filter: drop-shadow(0 0 5px currentColor);
   animation: natal-bulb 3.6s ease-in-out var(--d, 0s) infinite;
 }
 .natal-lights .bulb-red { color: #ff6f61; }
@@ -184,7 +188,7 @@ html[data-tema="natal"] .natal-lights {
 .natal-lights .bulb-cream { color: #fff1d6; }
 @keyframes natal-bulb {
   0%, 100% { opacity: 1; }
-  50% { opacity: 0.5; }
+  50% { opacity: 0.38; }
 }
 
 /* Bolas de Natal penduradas no canto da prévia do app: SVG com traço de tinta
@@ -206,8 +210,9 @@ html[data-tema="natal"] .natal-baubles {
   animation: natal-sway 7s ease-in-out var(--d, 0s) infinite alternate;
 }
 @keyframes natal-sway {
-  from { transform: rotate(-1.6deg); }
-  to { transform: rotate(1.6deg); }
+  0% { transform: rotate(-2.2deg); }
+  50% { transform: rotate(1.4deg); }
+  100% { transform: rotate(2.6deg); }
 }
 .bauble-red { --cap: #f2c45a; --b1: #f07a6b; --b2: #d94a41; --b3: #8c2a22; --b4: #4d120e; --band: #f6d488; }
 .bauble-gold { --cap: #e7b651; --b1: #ffe6a8; --b2: #e9b846; --b3: #96690f; --b4: #4d3407; --band: #b83a33; }
@@ -215,6 +220,107 @@ html[data-tema="natal"] .natal-baubles {
 .bauble-a { right: 64px; top: -70px; --s: 34px; --d: -1.2s; }
 .bauble-b { right: 22px; top: -43px; --s: 24px; --d: -3.4s; }
 .bauble-c { right: 106px; top: -32px; --s: 19px; --d: -5.1s; }
+
+/* Estrelas de papel recortado cintilando no céu do hero (SVG de cinco pontas, dourado e creme). */
+html[data-tema="natal"] .natal-stars {
+  display: block;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.natal-stars .star {
+  position: absolute;
+  width: var(--s, 14px);
+  height: var(--s, 14px);
+  color: var(--c, #f2c45a);
+  opacity: 0.2;
+  transform: scale(0.7);
+  animation: natal-twinkle var(--t, 3.4s) ease-in-out var(--d, 0s) infinite;
+  will-change: opacity, transform;
+}
+.natal-stars .star:nth-child(1) { left: 5%; top: 14%; --s: 14px; --d: -0.4s; --t: 3.2s; }
+.natal-stars .star:nth-child(2) { left: 22%; top: 21%; --s: 9px; --c: #fff1d6; --d: -1.9s; --t: 4.1s; }
+.natal-stars .star:nth-child(3) { left: 36%; top: 11%; --s: 11px; --d: -2.7s; --t: 3.7s; }
+.natal-stars .star:nth-child(4) { left: 51%; top: 19%; --s: 8px; --c: #fff1d6; --d: -0.9s; --t: 4.6s; }
+.natal-stars .star:nth-child(5) { left: 65%; top: 13%; --s: 16px; --d: -1.2s; --t: 3.9s; }
+.natal-stars .star:nth-child(6) { left: 80%; top: 24%; --s: 10px; --d: -3.1s; --t: 3.4s; }
+.natal-stars .star:nth-child(7) { left: 94%; top: 32%; --s: 12px; --c: #fff1d6; --d: -2.2s; --t: 4.3s; }
+@keyframes natal-twinkle {
+  0%, 100% { opacity: 0.16; transform: scale(0.62) rotate(0deg); }
+  50% { opacity: 0.92; transform: scale(1.08) rotate(12deg); }
+}
+
+/* Trenó do Papai Noel atravessando o alto do hero de tempos em tempos.
+   O trilho vai de 112% (fora à direita) até -34% (fora à esquerda); a cada volta de 46 s ele
+   cruza uma vez, some por ~10 s e volta. As faíscas surgem depois que o trenó já passou do ponto. */
+html[data-tema="natal"] .natal-sleigh {
+  display: block;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 7%, #000 93%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 7%, #000 93%, transparent 100%);
+}
+.natal-sleigh .sleigh-rig {
+  position: absolute;
+  top: calc(var(--header-h) + 34px);
+  left: 0;
+  width: clamp(136px, 17vw, 228px);
+  animation: natal-sleigh-run 46s linear infinite;
+  will-change: transform;
+}
+.natal-sleigh .sleigh-rig svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  opacity: 0.94;
+  filter: drop-shadow(0 6px 7px rgba(0, 0, 0, 0.42));
+  animation: natal-sleigh-bob 2.4s ease-in-out infinite;
+}
+.natal-sleigh .spark {
+  position: absolute;
+  top: calc(var(--header-h) + var(--y, 40px));
+  width: var(--s, 12px);
+  height: var(--s, 12px);
+  color: var(--c, #f2c45a);
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.3);
+  animation: natal-spark 46s linear infinite;
+  /* O pico do brilho cai em --at (+ o atraso em cascata de --k); 1,4% de 46 s = 0,64 s. */
+  animation-delay: calc(var(--at, 2s) - 0.64s + var(--k, 0) * 0.07s);
+  will-change: opacity, transform;
+}
+@keyframes natal-sleigh-run {
+  0% { transform: translateX(112vw) translateY(0); }
+  23% { transform: translateX(-34vw) translateY(-10px); }
+  100% { transform: translateX(-34vw) translateY(-10px); }
+}
+@keyframes natal-sleigh-bob {
+  0%, 100% { transform: translateY(0) rotate(-1.6deg); }
+  50% { transform: translateY(-5px) rotate(1.4deg); }
+}
+@keyframes natal-spark {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.28); }
+  1.4% { opacity: 0.95; transform: translate(-50%, -50%) scale(1.06); }
+  4.8% { opacity: 0; transform: translate(-50%, -50%) scale(0.16); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(0.28); }
+}
+
+/* Neve acumulada na borda de cima da moldura do app: SVG de traço solto, cinza-esverdeado. */
+html[data-tema="natal"] .natal-snowcap {
+  display: block;
+  position: absolute;
+  top: -1px;
+  left: 9%;
+  z-index: 4;
+  width: 82%;
+  height: 8px;
+  pointer-events: none;
+  opacity: 0.92;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35));
+}
 
 /* ---------- Neve (canvas em tela cheia, atrás do header e dos overlays) ---------- */
 .natal-snow {
@@ -409,6 +515,11 @@ html[data-tema="natal"] .hero-bg::after {
   border-radius: 50%;
   background: radial-gradient(circle, rgba(242, 196, 90, 0.2), transparent 65%);
   filter: blur(90px);
+  animation: natal-glow 9s ease-in-out infinite;
+}
+@keyframes natal-glow {
+  0%, 100% { opacity: 0.6; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.1); }
 }
 html[data-tema="natal"] .version-pill {
   border-color: rgba(242, 196, 90, 0.28);
@@ -1230,6 +1341,16 @@ html[data-tema="natal"] .to-top {
   html[data-tema="natal"] .site-footer {
     padding-top: 68px;
   }
+  /* No celular as estrelas ficam só nas margens, longe do título. */
+  .natal-stars .star:nth-child(2),
+  .natal-stars .star:nth-child(4),
+  .natal-stars .star:nth-child(6) {
+    display: none;
+  }
+  .natal-stars .star:nth-child(1) { left: 4%; top: 11%; }
+  .natal-stars .star:nth-child(3) { left: 91%; top: 17%; }
+  .natal-stars .star:nth-child(5) { left: 7%; top: 19%; --s: 11px; }
+  .natal-stars .star:nth-child(7) { left: 92%; top: 30%; }
   /* No mobile o gorro fica um pouco menor e as bolas se aproximam do canto. */
   svg.brand-hat {
     left: 14px;
@@ -1248,17 +1369,26 @@ html[data-tema="natal"] .to-top {
   }
 }
 
-/* ---------- Menos movimento: sem neve e sem pisca-pisca animado ---------- */
+/* ---------- Menos movimento: sem neve, trenó, estrelas animadas nem pisca-pisca ---------- */
 @media (prefers-reduced-motion: reduce) {
   html[data-tema="natal"] .natal-snow {
     display: none !important;
   }
-  .natal-snowfall {
+  .natal-snowfall,
+  .natal-sleigh {
     display: none !important;
   }
   html[data-tema="natal"] .natal-lights .bulb,
   .bauble {
     animation: none;
     opacity: 1;
+  }
+  .natal-stars .star {
+    animation: none;
+    opacity: 0.55;
+    transform: none;
+  }
+  html[data-tema="natal"] .hero-bg::after {
+    animation: none;
   }
 }

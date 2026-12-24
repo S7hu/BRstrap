@@ -29,10 +29,11 @@
   var lastFrame = 0;
   var elapsed = 0;
 
-  /* Redemoinhos ocasionais e brisa que segue o ponteiro. */
+  /* Redemoinhos ocasionais, brisa que segue o ponteiro e a explosão de brilhos ao ativar o Natal. */
   var gusts = [];
   var nextGustIn = 1800;
   var pointer = { x: -1, y: -1, active: false };
+  var bursts = [];
 
   function rand(min, max) {
     return min + Math.random() * (max - min);
@@ -63,6 +64,42 @@
       alpha: Math.min(0.82, rand(0.34, 0.72) * (0.72 + depth * 0.32)),
       gold: Math.random() < 0.1
     };
+  }
+
+  /* Estrela de quatro pontas preenchida (para os brilhos da explosão). */
+  function starPath(x, y, r, rot) {
+    ctx.beginPath();
+    for (var a = 0; a < 8; a++) {
+      var rr = a % 2 === 0 ? r : r * 0.3;
+      var ang = rot + a * Math.PI / 4;
+      var px = x + Math.cos(ang) * rr;
+      var py = y + Math.sin(ang) * rr;
+      if (a === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+  }
+
+  /* Explosão de neve e brilhos dourados saindo de um ponto (o botão de tema). */
+  function spawnBurst(x, y) {
+    var count = 42;
+    for (var i = 0; i < count; i++) {
+      var ang = rand(0, Math.PI * 2);
+      var speed = rand(0.06, 0.44);
+      bursts.push({
+        x: x + rand(-8, 8),
+        y: y + rand(-6, 6),
+        vx: Math.cos(ang) * speed,
+        vy: Math.sin(ang) * speed - rand(0.02, 0.12),
+        life: 0,
+        maxLife: rand(760, 1700),
+        r: rand(1.1, 3.1),
+        gold: Math.random() < 0.42,
+        glint: Math.random() < 0.55,
+        rot: rand(0, Math.PI),
+        spin: rand(-0.012, 0.012)
+      });
+    }
   }
 
   /* Monta o caminho de um floco de seis pontas com raminhos. Quem chama define
@@ -166,6 +203,30 @@
         ctx.fill();
       }
     }
+
+    /* Brilhos da explosão: desaceleram, caem de leve e somem. */
+    for (var b = 0; b < bursts.length; b++) {
+      var bp = bursts[b];
+      var bt = bp.life / bp.maxLife;
+      if (bt <= 0 || bt >= 1) continue;
+      var fade = (1 - bt) * (bt < 0.1 ? bt / 0.1 : 1);
+      var brgb = bp.gold ? "246, 215, 143" : "244, 249, 255";
+      if (bp.glint) {
+        var size = bp.r * 2.5 * (1 - bt * 0.35);
+        ctx.beginPath();
+        ctx.arc(bp.x, bp.y, size * 0.5, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(" + brgb + ", " + (fade * 0.22).toFixed(3) + ")";
+        ctx.fill();
+        starPath(bp.x, bp.y, size, bp.rot);
+        ctx.fillStyle = "rgba(" + brgb + ", " + Math.min(0.95, fade * 1.05).toFixed(3) + ")";
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.arc(bp.x, bp.y, bp.r * (0.85 + (1 - bt) * 0.35), 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(" + brgb + ", " + Math.min(0.92, fade * 1.1).toFixed(3) + ")";
+        ctx.fill();
+      }
+    }
   }
 
   function spawnGust() {
@@ -258,6 +319,20 @@
       if (!alive) gusts.splice(g, 1);
     }
 
+    for (var bb = bursts.length - 1; bb >= 0; bb--) {
+      var p = bursts[bb];
+      p.life += delta;
+      if (p.life >= p.maxLife) {
+        bursts.splice(bb, 1);
+        continue;
+      }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= Math.pow(0.984, dt);
+      p.vy = p.vy * Math.pow(0.984, dt) + 0.0001 * dt;
+      p.rot += p.spin * dt;
+    }
+
     drawSnow(elapsed);
     rafId = window.requestAnimationFrame(step);
   }
@@ -282,6 +357,7 @@
     }
     lastFrame = 0;
     gusts.length = 0;
+    bursts.length = 0;
     nextGustIn = 1800;
     pointer.active = false;
     if (ctx && width && height) ctx.clearRect(0, 0, width, height);
@@ -329,6 +405,7 @@
           rafId = 0;
         }
         gusts.length = 0;
+        bursts.length = 0;
         resizeSnow();
         drawSnow(0);
       } else if (!rafId && !document.hidden) {
@@ -356,8 +433,22 @@
     root.setAttribute("data-tema", isNatal ? "natal" : "normal");
     syncThemeUi();
 
-    if (isNatal) startSnow();
-    else stopSnow();
+    if (isNatal) {
+      startSnow();
+      /* Ao ligar o Natal pelo botão, solta uma explosão de neve e brilhos dourados dali. */
+      if (persist && ctx && !motionQuery.matches && !document.hidden) {
+        var bx = width * 0.5;
+        var by = height * 0.4;
+        if (toggle && toggle.getBoundingClientRect) {
+          var rect = toggle.getBoundingClientRect();
+          bx = rect.left + rect.width / 2;
+          by = rect.top + rect.height / 2;
+        }
+        spawnBurst(bx, by);
+      }
+    } else {
+      stopSnow();
+    }
 
     if (persist) {
       try {
