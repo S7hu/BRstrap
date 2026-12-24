@@ -394,13 +394,45 @@
     if (galleryPrev) galleryPrev.addEventListener("click", function () { selectSlide(currentSlide - 1); });
     if (galleryNext) galleryNext.addEventListener("click", function () { selectSlide(currentSlide + 1); });
 
-    /* Preload the remaining screenshots after the page settles. */
-    window.addEventListener("load", function () {
-      slides.forEach(function (slide) {
+    /* Carrega as outras capturas em segundo plano só quando a galeria se aproxima da tela.
+       Assim o primeiro acesso não baixa ~520 KB de imagens que talvez nem sejam vistas. */
+    var galleryPreloaded = false;
+    function preloadGallery() {
+      if (galleryPreloaded) return;
+      var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+      if (conn && (conn.saveData || /(^|-)2g$/.test(conn.effectiveType || ""))) return;
+      galleryPreloaded = true;
+      var queue = slides.filter(function (slide) { return slide.src !== slides[0].src; });
+      var schedule = window.requestIdleCallback
+        ? function (fn) { window.requestIdleCallback(fn, { timeout: 1200 }); }
+        : function (fn) { window.setTimeout(fn, 200); };
+      function next() {
+        var slide = queue.shift();
+        if (!slide) return;
         var img = new Image();
+        img.onload = next;
+        img.onerror = next;
         img.src = slide.src;
-      });
-    });
+      }
+      schedule(next);
+    }
+    var gallerySection = $("#telas");
+    if (gallerySection && "IntersectionObserver" in window) {
+      var galleryObserver = new IntersectionObserver(
+        function (entries, observer) {
+          for (var i = 0; i < entries.length; i++) {
+            if (!entries[i].isIntersecting) continue;
+            observer.disconnect();
+            preloadGallery();
+            break;
+          }
+        },
+        { rootMargin: "600px 0px" }
+      );
+      galleryObserver.observe(gallerySection);
+    } else {
+      window.addEventListener("load", preloadGallery);
+    }
 
     /* ---------- Lightbox ---------- */
     function openLightbox() {

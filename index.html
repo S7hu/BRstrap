@@ -25,13 +25,17 @@
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:locale" content="pt_BR">
+  <meta property="og:site_name" content="BRStrap">
   <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="BRStrap 3.0: FastFlags do Roblox no Windows">
+  <meta name="twitter:description" content="Catálogo com 18.073 flags, presets, aplicação na memória, backup automático, Modo Desempenho e IA local offline. Grátis para Windows 10/11.">
   <meta name="twitter:image" content="https://s7hu.github.io/BRstrap/assets/og-image-natal.png">
   <link rel="icon" href="favicon.ico" sizes="any">
-  <link rel="icon" type="image/png" href="assets/badge-128.png">
+  <link rel="icon" type="image/png" href="assets/badge-128.png" sizes="128x128">
+  <link rel="apple-touch-icon" href="assets/badge-128.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800;900&family=Fraunces:ital,opsz,wght@0,9..144,600..800;1,9..144,600..800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800;900&amp;family=Fraunces:ital,opsz,wght@0,9..144,600..800;1,9..144,600..800&amp;family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="natal.css">
   <script type="application/ld+json">
@@ -156,8 +160,8 @@
           Baixar
         </a>
         <button class="icon-btn nav-toggle" id="nav-toggle" type="button" aria-label="Abrir menu" aria-expanded="false" aria-controls="primary-nav">
-          <svg class="icon icon-open"><use href="#i-menu"/></svg>
-          <svg class="icon icon-close"><use href="#i-close"/></svg>
+          <svg class="icon icon-open" aria-hidden="true"><use href="#i-menu"/></svg>
+          <svg class="icon icon-close" aria-hidden="true"><use href="#i-close"/></svg>
         </button>
       </div>
     </div>
@@ -232,7 +236,7 @@
             v3.0 · Windows 10 e 11
             <svg class="icon"><use href="#i-arrow-right"/></svg>
           </a>
-          <p class="natal-seal" aria-label="Feliz Natal">
+          <p class="natal-seal">
             <svg class="icon" aria-hidden="true"><use href="#i-holly"/></svg>
             Feliz Natal
           </p>
@@ -259,10 +263,10 @@
           </ul>
         </div>
 
-        <div class="hero-visual" aria-label="Captura de tela do BRStrap 3.0 na página inicial">
+        <div class="hero-visual">
           <div class="hero-visual-glow" aria-hidden="true"></div>
           <figure class="app-frame hero-frame">
-            <img src="assets/shots/home.png" alt="Tela inicial do BRStrap 3.0 mostrando status do Roblox, flags carregadas, offsets e console ao vivo" width="1180" height="790" fetchpriority="high">
+            <img src="assets/shots/home.png" alt="Tela inicial do BRStrap 3.0 mostrando status do Roblox, flags carregadas, offsets e console ao vivo" width="1180" height="790" fetchpriority="high" decoding="async">
             <figcaption class="frame-caption"><span>Início</span><span>BRStrap 3.0 · 1180 × 790</span></figcaption>
           </figure>
 
@@ -568,7 +572,7 @@
 
           <div class="gallery-panel" id="gallery-panel" role="tabpanel" aria-labelledby="tab-home">
             <button class="gallery-stage" id="gallery-zoom" type="button" aria-label="Ampliar captura de tela">
-              <img id="gallery-image" src="assets/shots/home.png" alt="Tela inicial do BRStrap 3.0" width="1180" height="790">
+              <img id="gallery-image" src="assets/shots/home.png" alt="Tela inicial do BRStrap 3.0" width="1180" height="790" decoding="async">
               <span class="gallery-zoom-hint"><svg class="icon"><use href="#i-plus"/></svg> Clique para ampliar</span>
             </button>
 
@@ -687,7 +691,7 @@
           <div class="perf-visual" data-reveal>
             <div class="perf-glow" aria-hidden="true"></div>
             <figure class="app-frame perf-frame">
-              <img src="assets/shots/settings.png" alt="Tela de Configurações do BRStrap 3.0 com versão do Roblox, compatibilidade de offsets e Modo Desempenho" width="1180" height="1100" loading="lazy">
+              <img src="assets/shots/settings.png" alt="Tela de Configurações do BRStrap 3.0 com versão do Roblox, compatibilidade de offsets e Modo Desempenho" width="1180" height="1100" loading="lazy" decoding="async">
             </figure>
             <div class="perf-badge" aria-hidden="true">
               <span class="chip-icon chip-icon-green"><svg class="icon"><use href="#i-gauge"/></svg></span>
@@ -803,7 +807,7 @@
 
           <div class="download-card" data-reveal>
             <div class="download-card-head">
-              <img src="assets/badge-128.png" alt="" width="56" height="56" class="download-badge">
+              <img src="assets/badge-128.png" alt="" width="56" height="56" class="download-badge" decoding="async">
               <div>
                 <span class="download-os"><svg class="icon"><use href="#i-windows"/></svg> Windows 10/11<span class="os-extra"> · 64 bits</span></span>
                 <h3>BRStrap 3.0</h3>
@@ -985,7 +989,7 @@
             </div>
             <ul class="server-list">
               <li class="server-row">
-                <img src="assets/server-blr.png" alt="Logo BR Rankings" width="48" height="48" loading="lazy">
+                <img src="assets/server-blr.png" alt="Logo BR Rankings" width="48" height="48" loading="lazy" decoding="async">
                 <div class="server-info">
                   <strong>BR Rankings | BLR</strong>
                   <span>discord.gg/blrbr</span>
@@ -993,7 +997,7 @@
                 <a class="btn btn-blurple btn-sm" href="https://discord.gg/blrbr" target="_blank" rel="noopener noreferrer">Entrar</a>
               </li>
               <li class="server-row">
-                <img src="assets/server-dr.png" alt="Logo DR Rankings" width="48" height="48" loading="lazy">
+                <img src="assets/server-dr.png" alt="Logo DR Rankings" width="48" height="48" loading="lazy" decoding="async">
                 <div class="server-info">
                   <strong>DR Rankings | BLR</strong>
                   <span>discord.gg/drrankings</span>
@@ -1001,7 +1005,7 @@
                 <a class="btn btn-blurple btn-sm" href="https://discord.gg/drrankings" target="_blank" rel="noopener noreferrer">Entrar</a>
               </li>
               <li class="server-row">
-                <img src="assets/server-sr.png" alt="Logo SR Rankings" width="48" height="48" loading="lazy">
+                <img src="assets/server-sr.png" alt="Logo SR Rankings" width="48" height="48" loading="lazy" decoding="async">
                 <div class="server-info">
                   <strong>SR Rankings | BLR</strong>
                   <span>discord.gg/9DqaXz3vpQ</span>
@@ -1079,7 +1083,7 @@
   <!-- ===== Lightbox ===== -->
   <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Visualizador de captura de tela" hidden>
     <button class="lightbox-close" id="lightbox-close" type="button" aria-label="Fechar visualizador">
-      <svg class="icon"><use href="#i-close"/></svg>
+      <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
     </button>
     <figure class="lightbox-figure">
       <img id="lightbox-image" src="" alt="">
