@@ -313,13 +313,20 @@
   var swapToken = 0;
 
   var lightbox = $("#lightbox");
+  var lightboxStage = $("#lightbox-stage");
   var lightboxImg = $("#lightbox-image");
   var lightboxCaption = $("#lightbox-caption");
   var lightboxCount = $("#lightbox-count");
   var lightboxClose = $("#lightbox-close");
   var lightboxPrev = $("#lightbox-prev");
   var lightboxNext = $("#lightbox-next");
+  var lightboxZoom = $("#lightbox-zoom");
+  var lightboxZoomToggle = $("#lightbox-zoom-toggle");
+  var lightboxZoomLabel = $("#lightbox-zoom-label");
   var lightboxReturnFocus = null;
+  var lightboxZoomed = false;
+  var suppressZoomClick = 0;
+  var panState = null;
 
   function slideSrc(slide) {
     return new URL(slide.src, window.location.href).href;
@@ -352,12 +359,48 @@
     window.setTimeout(done, 500);
   }
 
+  /* Ampliar em tamanho real: a captura passa a ser exibida em 1180 px dentro de um
+     quadro com rolagem. Trocar de captura, fechar ou reabrir sempre volta ao tamanho ajustado. */
+  function setLightboxZoom(zoomed) {
+    if (!lightbox) return;
+    lightboxZoomed = !!zoomed;
+    lightbox.classList.toggle("is-zoomed", lightboxZoomed);
+    lightbox.classList.remove("is-panning");
+    panState = null;
+    suppressZoomClick = 0;
+    if (lightboxZoom) {
+      lightboxZoom.setAttribute("aria-pressed", lightboxZoomed ? "true" : "false");
+      lightboxZoom.setAttribute("aria-label", lightboxZoomed ? "Reduzir captura" : "Ampliar captura em tamanho real");
+    }
+    if (lightboxZoomToggle) lightboxZoomToggle.setAttribute("aria-pressed", lightboxZoomed ? "true" : "false");
+    if (lightboxZoomLabel) lightboxZoomLabel.textContent = lightboxZoomed ? "Reduzir" : "Ampliar";
+    if (lightboxStage) {
+      lightboxStage.scrollLeft = 0;
+      lightboxStage.scrollTop = 0;
+    }
+  }
+
+  /* Só oferece "Ampliar" quando a captura está sendo exibida menor que o tamanho real
+     (telas estreitas ou baixas). Em telas grandes ela já aparece em 1180 px e o botão some. */
+  function updateZoomAvailability() {
+    if (!lightbox || lightbox.hidden || !lightboxStage || !lightboxImg || !lightboxZoom) return;
+    if (!lightboxImg.naturalWidth || !lightboxStage.clientWidth) return;
+    var canZoom = lightboxStage.clientWidth < lightboxImg.naturalWidth || lightboxStage.clientHeight < lightboxImg.naturalHeight;
+    if (!canZoom && lightboxZoomed) setLightboxZoom(false);
+    lightbox.classList.toggle("can-zoom", canZoom);
+    if (lightboxZoomToggle) lightboxZoomToggle.hidden = !canZoom;
+    lightboxZoom.disabled = !canZoom;
+    lightboxZoom.tabIndex = canZoom ? 0 : -1;
+  }
+
   function updateLightbox() {
     var slide = slides[currentSlide];
     lightboxImg.src = slide.src;
     lightboxImg.alt = slide.alt;
     lightboxCaption.textContent = slide.title + " · captura real do BRStrap 3.0";
     if (lightboxCount) lightboxCount.textContent = (currentSlide + 1) + " / " + slides.length;
+    setLightboxZoom(false);
+    if (lightboxImg.complete) window.requestAnimationFrame(updateZoomAvailability);
   }
 
   function selectSlide(index, options) {
@@ -403,23 +446,24 @@
     if (galleryPrev) galleryPrev.addEventListener("click", function () { selectSlide(currentSlide - 1); });
     if (galleryNext) galleryNext.addEventListener("click", function () { selectSlide(currentSlide + 1); });
 
-    /* Deslizar com o dedo troca de captura na galeria e no lightbox (esquerda avança, direita volta). */
-    function addSwipe(el) {
+    /* Deslizar com o dedo troca de captura na galeria e no lightbox (esquerda avança, direita volta).
+       Com a captura ampliada, o gesto horizontal rola a imagem em vez de trocar de slide. */
+    function addSwipe(el, ignoreWhen) {
       if (!el) return;
       var start = null;
       el.addEventListener("touchstart", function (e) {
-        if (e.touches.length !== 1) { start = null; return; }
+        if ((ignoreWhen && ignoreWhen()) || e.touches.length !== 1) { start = null; return; }
         var t = e.touches[0];
         var ctrl = e.target && e.target.closest ? e.target.closest("button") : null;
         start = {
           x: t.clientX,
           y: t.clientY,
           at: Date.now(),
-          onControl: !!(ctrl && !ctrl.classList.contains("gallery-stage"))
+          onControl: !!(ctrl && !ctrl.classList.contains("gallery-stage") && !ctrl.classList.contains("lightbox-zoom"))
         };
       }, { passive: true });
       el.addEventListener("touchend", function (e) {
-        if (!start || !e.changedTouches || e.changedTouches.length !== 1) { start = null; return; }
+        if ((ignoreWhen && ignoreWhen()) || !start || !e.changedTouches || e.changedTouches.length !== 1) { start = null; return; }
         var t = e.changedTouches[0];
         var dx = t.clientX - start.x;
         var dy = t.clientY - start.y;
@@ -432,7 +476,7 @@
       el.addEventListener("touchcancel", function () { start = null; }, { passive: true });
     }
     addSwipe(galleryPanel);
-    addSwipe(lightbox);
+    addSwipe(lightbox, function () { return lightboxZoomed; });
 
     /* Carrega as outras capturas em segundo plano só quando a galeria se aproxima da tela.
        Assim o primeiro acesso não baixa ~520 KB de imagens que talvez nem sejam vistas. */
@@ -489,6 +533,7 @@
     function closeLightbox() {
       if (!lightbox || lightbox.hidden) return;
       lightbox.classList.remove("is-open");
+      setLightboxZoom(false);
       document.body.classList.remove("no-scroll");
       var finish = function () {
         lightbox.hidden = true;
@@ -512,6 +557,62 @@
         selectSlide(currentSlide + 1);
       });
     }
+    if (lightboxZoom) {
+      lightboxZoom.addEventListener("click", function () {
+        /* Um arrasto com o mouse termina em clique; esse clique não deve reduzir a captura. */
+        if (Date.now() < suppressZoomClick) return;
+        setLightboxZoom(!lightboxZoomed);
+      });
+      lightboxZoom.addEventListener("dragstart", function (e) { e.preventDefault(); });
+    }
+    if (lightboxZoomToggle) {
+      lightboxZoomToggle.addEventListener("click", function () {
+        setLightboxZoom(!lightboxZoomed);
+      });
+    }
+    if (lightboxStage) {
+      /* Com o mouse, arrastar move a captura ampliada. No toque, a rolagem nativa do quadro cuida disso. */
+      lightboxStage.addEventListener("pointerdown", function (e) {
+        if (!lightboxZoomed || e.pointerType === "touch" || e.button !== 0) return;
+        panState = {
+          id: e.pointerId,
+          x: e.clientX,
+          y: e.clientY,
+          left: lightboxStage.scrollLeft,
+          top: lightboxStage.scrollTop,
+          moved: false
+        };
+        lightbox.classList.add("is-panning");
+        try { lightboxStage.setPointerCapture(e.pointerId); } catch (err) {}
+      });
+      lightboxStage.addEventListener("pointermove", function (e) {
+        if (!panState || e.pointerId !== panState.id) return;
+        var dx = e.clientX - panState.x;
+        var dy = e.clientY - panState.y;
+        if (Math.abs(dx) > 4 || Math.abs(dy) > 4) panState.moved = true;
+        if (!panState.moved) return;
+        lightboxStage.scrollLeft = panState.left - dx;
+        lightboxStage.scrollTop = panState.top - dy;
+      });
+      var endPan = function (e) {
+        if (!panState || (e && e.pointerId !== panState.id)) return;
+        if (panState.moved) suppressZoomClick = Date.now() + 350;
+        try { lightboxStage.releasePointerCapture(panState.id); } catch (err) {}
+        panState = null;
+        lightbox.classList.remove("is-panning");
+      };
+      lightboxStage.addEventListener("pointerup", endPan);
+      lightboxStage.addEventListener("pointercancel", endPan);
+      lightboxStage.addEventListener("lostpointercapture", endPan);
+    }
+    if (lightboxImg) {
+      lightboxImg.addEventListener("load", function () {
+        if (lightbox && !lightbox.hidden) window.requestAnimationFrame(updateZoomAvailability);
+      });
+    }
+    window.addEventListener("resize", function () {
+      if (lightbox && !lightbox.hidden) updateZoomAvailability();
+    });
     if (lightbox) {
       lightbox.addEventListener("click", function (e) {
         if (e.target === lightbox) closeLightbox();
@@ -522,23 +623,36 @@
       if (e.key === "Escape") {
         e.preventDefault();
         closeLightbox();
-      } else if (e.key === "ArrowRight") {
+      } else if (e.key === "+" || e.key === "=" || e.key === "-") {
+        if (lightbox.classList.contains("can-zoom")) {
+          e.preventDefault();
+          setLightboxZoom(!lightboxZoomed);
+        }
+      } else if (e.key === "ArrowRight" || e.key === "ArrowLeft" || e.key === "ArrowUp" || e.key === "ArrowDown") {
         e.preventDefault();
-        selectSlide(currentSlide + 1);
-      } else if (e.key === "ArrowLeft") {
-        e.preventDefault();
-        selectSlide(currentSlide - 1);
+        if (lightboxZoomed && lightboxStage) {
+          /* Ampliada: as setas percorrem a captura em vez de trocar de slide. */
+          var step = 84;
+          if (e.key === "ArrowRight") lightboxStage.scrollLeft += step;
+          else if (e.key === "ArrowLeft") lightboxStage.scrollLeft -= step;
+          else if (e.key === "ArrowDown") lightboxStage.scrollTop += step;
+          else lightboxStage.scrollTop -= step;
+        } else if (e.key === "ArrowRight") {
+          selectSlide(currentSlide + 1);
+        } else if (e.key === "ArrowLeft") {
+          selectSlide(currentSlide - 1);
+        }
       } else if (e.key === "Tab") {
-        /* Mantém o foco entre fechar, anterior e próxima, na ordem visual. */
-        var focusables = [lightboxClose, lightboxPrev, lightboxNext].filter(function (el) {
+        /* Mantém o foco entre fechar, anterior, ampliar/reduzir e próxima, na ordem visual. */
+        var focusables = [lightboxClose, lightboxPrev, lightboxZoom, lightboxZoomToggle, lightboxNext].filter(function (el) {
           return el && !el.disabled && el.offsetWidth > 0;
         });
         if (!focusables.length) return;
         e.preventDefault();
         var at = focusables.indexOf(document.activeElement);
-        var step = e.shiftKey ? -1 : 1;
-        var next = at === -1 ? (e.shiftKey ? focusables.length - 1 : 0) : (at + step + focusables.length) % focusables.length;
-        focusables[next].focus();
+        var shift = e.shiftKey ? -1 : 1;
+        var nextFocus = at === -1 ? (e.shiftKey ? focusables.length - 1 : 0) : (at + shift + focusables.length) % focusables.length;
+        focusables[nextFocus].focus();
       }
     });
 

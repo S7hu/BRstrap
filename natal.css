@@ -1074,7 +1074,7 @@ html[data-tema="natal"] .natal-greeting {
 html[data-tema="natal"] .lightbox {
   background: rgba(3, 9, 7, 0.9);
 }
-html[data-tema="natal"] .lightbox-figure img {
+html[data-tema="natal"] .lightbox-stage {
   border-color: var(--line-strong);
 }
 html[data-tema="natal"] .lightbox-figure figcaption {
@@ -1089,23 +1089,33 @@ html[data-tema="natal"] .lightbox-nav {
   background: rgba(8, 20, 15, 0.88);
   color: var(--cream);
 }
-html[data-tema="natal"] .lightbox-count {
+html[data-tema="natal"] .lightbox-count,
+html[data-tema="natal"] .lightbox-zoom-toggle {
   border-color: var(--line-strong);
   background: rgba(8, 20, 15, 0.78);
   color: var(--gold-soft);
 }
+html[data-tema="natal"] .lightbox.is-zoomed .lightbox-stage {
+  scrollbar-color: var(--line-strong) transparent;
+}
 @media (hover: hover) {
   html[data-tema="natal"] .lightbox-nav:hover,
-  html[data-tema="natal"] .lightbox-close:hover {
+  html[data-tema="natal"] .lightbox-close:hover,
+  html[data-tema="natal"] .lightbox-zoom-toggle:hover {
     border-color: var(--gold);
     background: #10281e;
     color: var(--cream);
   }
 }
 html[data-tema="natal"] .lightbox-nav:focus-visible,
-html[data-tema="natal"] .lightbox-close:focus-visible {
+html[data-tema="natal"] .lightbox-close:focus-visible,
+html[data-tema="natal"] .lightbox-zoom-toggle:focus-visible {
   outline: 2px solid var(--gold);
   outline-offset: 3px;
+}
+html[data-tema="natal"] .lightbox-zoom:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: -2px;
 }
 html[data-tema="natal"] .toast {
   border-color: var(--line-strong);

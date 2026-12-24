@@ -1973,15 +1973,36 @@ h1, h2, h3, h4 {
 .lightbox.is-open .lightbox-figure {
   transform: none;
 }
-.lightbox-figure img {
-  width: auto;
-  height: auto;
+.lightbox-stage {
+  display: block;
   max-width: 100%;
   max-height: calc(100vh - 140px);
+  overflow: hidden;
   border-radius: 14px;
   border: 1px solid rgba(255, 255, 255, 0.14);
   background: #05080f;
   box-shadow: 0 44px 100px -30px rgba(0, 0, 0, 0.95);
+}
+.lightbox-zoom {
+  display: block;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  line-height: 0;
+  cursor: zoom-in;
+  -webkit-tap-highlight-color: transparent;
+}
+.lightbox-figure img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: calc(100vh - 140px);
+  -webkit-user-drag: none;
+  user-select: none;
 }
 .lightbox-figure figcaption {
   color: var(--text-soft);
@@ -3325,7 +3346,7 @@ body::after {
 }
 
 /* Lightbox / toast */
-.lightbox-figure img {
+.lightbox-stage {
   border-radius: 16px;
   border-color: rgba(148, 179, 255, 0.24);
   box-shadow: 0 50px 120px -30px rgba(0, 0, 0, 0.98), 0 0 80px -40px rgba(59, 130, 246, 0.6);
@@ -4570,7 +4591,7 @@ h1, h2, h3 {
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
 }
-.lightbox-figure img {
+.lightbox-stage {
   border: 1px solid var(--line-strong);
   border-radius: 8px;
   box-shadow: 0 40px 90px -30px rgba(0, 0, 0, 0.95);
@@ -4921,7 +4942,8 @@ h4 {
   max-width: 100%;
   line-height: 1.5;
 }
-.lightbox-count {
+.lightbox-count,
+.lightbox-zoom-toggle {
   padding: 3px 9px;
   border: 1px solid #2a3646;
   border-radius: 999px;
@@ -4932,8 +4954,36 @@ h4 {
   letter-spacing: 0.04em;
   white-space: nowrap;
 }
+.lightbox-zoom-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px 3px 8px;
+  letter-spacing: 0.02em;
+  line-height: 1.5;
+  cursor: pointer;
+  transition: border-color 0.2s, background-color 0.2s, color 0.2s;
+}
+.lightbox-zoom-toggle .icon {
+  width: 13px;
+  height: 13px;
+}
+.lightbox-zoom-toggle .icon-zoom-out,
+.lightbox-zoom-toggle[aria-pressed="true"] .icon-zoom-in {
+  display: none;
+}
+.lightbox-zoom-toggle[aria-pressed="true"] .icon-zoom-out {
+  display: inline-block;
+}
+.lightbox-zoom-toggle[hidden] {
+  display: none;
+}
+.lightbox-zoom:disabled {
+  cursor: default;
+}
 @media (hover: hover) {
-  .lightbox-nav:hover {
+  .lightbox-nav:hover,
+  .lightbox-zoom-toggle:hover {
     border-color: #5c9bff;
     background: #131c29;
     color: #fff;
@@ -4942,9 +4992,40 @@ h4 {
 .lightbox-nav:active {
   transform: scale(0.96);
 }
-.lightbox-nav:focus-visible {
+.lightbox-nav:focus-visible,
+.lightbox-zoom-toggle:focus-visible {
   outline: 2px solid #8ab6ff;
   outline-offset: 3px;
+}
+.lightbox-zoom:focus-visible {
+  outline: 2px solid #8ab6ff;
+  outline-offset: -2px;
+}
+
+/* Captura ampliada em tamanho real (1180 px): o quadro vira uma área de rolagem.
+   No toque a rolagem é nativa; com o mouse, arrastar move a imagem. */
+.lightbox.is-zoomed .lightbox-stage {
+  overflow: auto;
+  overscroll-behavior: contain;
+  cursor: grab;
+  scrollbar-width: thin;
+  scrollbar-color: #3a4a60 transparent;
+}
+.lightbox.is-zoomed.is-panning {
+  user-select: none;
+}
+.lightbox.is-zoomed.is-panning .lightbox-stage,
+.lightbox.is-zoomed.is-panning .lightbox-zoom {
+  cursor: grabbing;
+}
+.lightbox.is-zoomed .lightbox-zoom {
+  width: max-content;
+  max-width: none;
+  cursor: grab;
+}
+.lightbox.is-zoomed .lightbox-figure img {
+  max-width: none;
+  max-height: none;
 }
 @media (max-width: 720px) {
   .lightbox {
@@ -4963,8 +5044,9 @@ h4 {
   .lightbox-next {
     right: 16px;
   }
+  .lightbox-stage,
   .lightbox-figure img {
-    max-height: calc(100vh - 196px);
+    max-height: calc(100vh - 214px);
   }
   .lightbox-close {
     top: 12px;
