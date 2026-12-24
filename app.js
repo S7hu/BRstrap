@@ -519,19 +519,23 @@
     }
 
     /* ---------- Lightbox ---------- */
+    var lightboxCloseTimer = 0;
     function openLightbox() {
       if (!lightbox) return;
+      window.clearTimeout(lightboxCloseTimer);
       lightboxReturnFocus = galleryZoom || document.activeElement;
       updateLightbox();
       lightbox.hidden = false;
       document.body.classList.add("no-scroll");
-      window.requestAnimationFrame(function () {
-        lightbox.classList.add("is-open");
-      });
+      /* Força o navegador a registrar o estado inicial (opacidade 0) antes de abrir.
+         Assim a transição roda na hora, sem depender do próximo frame em aparelhos lentos. */
+      void lightbox.offsetWidth;
+      lightbox.classList.add("is-open");
       if (lightboxClose) lightboxClose.focus();
     }
     function closeLightbox() {
       if (!lightbox || lightbox.hidden) return;
+      window.clearTimeout(lightboxCloseTimer);
       lightbox.classList.remove("is-open");
       setLightboxZoom(false);
       document.body.classList.remove("no-scroll");
@@ -542,7 +546,7 @@
         }
       };
       if (reduceMotion) finish();
-      else window.setTimeout(finish, 200);
+      else lightboxCloseTimer = window.setTimeout(finish, 200);
     }
 
     if (galleryZoom) galleryZoom.addEventListener("click", openLightbox);
