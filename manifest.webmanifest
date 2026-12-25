@@ -1,7 +1,7 @@
 {
   "name": "BRStrap 3.0",
   "short_name": "BRStrap",
-  "description": "Gerenciador de FastFlags do Roblox para Windows, com catálogo de 18.073 flags, presets, backup automático e Modo Desempenho.",
+  "description": "Injetor de flags BR para Roblox no Windows, com catálogo de 18.073 flags, presets, backup automático e Modo Desempenho.",
   "lang": "pt-BR",
   "dir": "ltr",
   "start_url": "./",
