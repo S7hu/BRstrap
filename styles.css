@@ -5188,3 +5188,13 @@ h4 {
     background: rgba(255, 255, 255, 0.06);
   }
 }
+
+/* Título da seção de dúvidas: só a palavra, um pouco maior que os outros títulos. */
+.section-head.faq-head {
+  margin-bottom: 34px;
+}
+.faq-head h2 {
+  margin-bottom: 0;
+  font-size: clamp(2.4rem, 5vw, 3.75rem);
+  line-height: 1.02;
+}

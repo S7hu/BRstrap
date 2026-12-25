@@ -421,7 +421,6 @@
             </a>
           </div>
           <ul class="hero-trust" aria-label="Highlights">
-            <li><svg class="icon"><use href="#i-check"/></svg> Open source</li>
             <li><svg class="icon"><use href="#i-check"/></svg> Windows 10/11 (64-bit)</li>
             <li><svg class="icon"><use href="#i-check"/></svg> .NET Framework 4.8</li>
           </ul>
@@ -820,8 +819,8 @@
       <div class="container">
         <div class="section-head" data-reveal>
           <span class="eyebrow">Transparency</span>
-          <h2>Predictable from start to finish: <span class="hl">you can see what it does</span>.</h2>
-          <p>You know what BRStrap writes, where it writes it and how to undo it. No swapped launcher, hijacked protocol or hidden process.</p>
+          <h2>No mystery: <span class="hl">you can see what it does</span>.</h2>
+          <p>BRStrap shows what it writes, where it writes it and how to undo it. No swapped launcher, hijacked protocol or hidden process.</p>
         </div>
 
         <div class="trust-grid">
@@ -971,88 +970,67 @@
     <!-- ===== FAQ ===== -->
     <section class="section section-alt" id="faq">
       <div class="container container-narrow">
-        <div class="section-head" data-reveal>
-          <span class="eyebrow">FAQ</span>
-          <h2>The questions we <span class="hl">get the most</span>.</h2>
+        <div class="section-head faq-head" data-reveal>
+          <h2>FAQ</h2>
         </div>
 
         <div class="faq" data-reveal>
           <div class="faq-item">
             <button class="faq-q" id="faq-q1" type="button" aria-expanded="true" aria-controls="faq-a1">
-              <span>Is BRStrap free?</span>
-              <span class="faq-icon" aria-hidden="true"><svg class="icon"><use href="#i-plus"/></svg></span>
-            </button>
-            <div class="faq-a" id="faq-a1" role="region" aria-labelledby="faq-q1">
-              <div class="faq-a-inner"><p>Yes. BRStrap is an open project on GitHub, written and maintained by S7HU. There's no sign-up, subscription or paid version.</p></div>
-            </div>
-          </div>
-
-          <div class="faq-item">
-            <button class="faq-q" id="faq-q2" type="button" aria-expanded="false" aria-controls="faq-a2">
               <span>What are FastFlags?</span>
               <span class="faq-icon" aria-hidden="true"><svg class="icon"><use href="#i-plus"/></svg></span>
             </button>
-            <div class="faq-a" id="faq-a2" role="region" aria-labelledby="faq-q2">
+            <div class="faq-a" id="faq-a1" role="region" aria-labelledby="faq-q1">
               <div class="faq-a-inner"><p>They are internal Roblox client settings (the FFlags) that affect rendering, network, interface and performance. BRStrap lets you edit them without memorizing technical names: the built-in catalog includes the type and description of each flag.</p></div>
             </div>
           </div>
 
           <div class="faq-item">
-            <button class="faq-q" id="faq-q3" type="button" aria-expanded="false" aria-controls="faq-a3">
+            <button class="faq-q" id="faq-q2" type="button" aria-expanded="false" aria-controls="faq-a2">
               <span>Do I need to reinstall when Roblox updates?</span>
               <span class="faq-icon" aria-hidden="true"><svg class="icon"><use href="#i-plus"/></svg></span>
             </button>
-            <div class="faq-a" id="faq-a3" role="region" aria-labelledby="faq-q3">
+            <div class="faq-a" id="faq-a2" role="region" aria-labelledby="faq-q2">
               <div class="faq-a-inner"><p>No. The app detects the installed build and rebuilds the offset cache per version on its own. If the offsets become incompatible, use <strong>Fix offsets</strong> in Settings. You can also choose or install Roblox versions from the CDN.</p></div>
             </div>
           </div>
 
           <div class="faq-item">
-            <button class="faq-q" id="faq-q4" type="button" aria-expanded="false" aria-controls="faq-a4">
+            <button class="faq-q" id="faq-q3" type="button" aria-expanded="false" aria-controls="faq-a3">
               <span>Do flags apply with Roblox already open?</span>
               <span class="faq-icon" aria-hidden="true"><svg class="icon"><use href="#i-plus"/></svg></span>
             </button>
-            <div class="faq-a" id="faq-a4" role="region" aria-labelledby="faq-q4">
+            <div class="faq-a" id="faq-a3" role="region" aria-labelledby="faq-q3">
               <div class="faq-a-inner"><p>Yes. Besides writing <code>ClientAppSettings.json</code>, BRStrap tries to apply them to the memory of the running process. Some changes, like the FPS cap, only fully take effect after restarting the game.</p></div>
             </div>
           </div>
 
           <div class="faq-item">
-            <button class="faq-q" id="faq-q5" type="button" aria-expanded="false" aria-controls="faq-a5">
+            <button class="faq-q" id="faq-q4" type="button" aria-expanded="false" aria-controls="faq-a4">
               <span>Does BRStrap bypass anti-cheat or Roblox protections?</span>
               <span class="faq-icon" aria-hidden="true"><svg class="icon"><use href="#i-plus"/></svg></span>
             </button>
-            <div class="faq-a" id="faq-a5" role="region" aria-labelledby="faq-q5">
+            <div class="faq-a" id="faq-a4" role="region" aria-labelledby="faq-q4">
               <div class="faq-a-inner"><p>No. It doesn't touch the executable, doesn't swap the launcher and doesn't get around Byfron/Hyperion or any client protection. Its job is managing FastFlags and Windows performance tweaks, always in a reversible way.</p></div>
             </div>
           </div>
 
           <div class="faq-item">
-            <button class="faq-q" id="faq-q6" type="button" aria-expanded="false" aria-controls="faq-a6">
+            <button class="faq-q" id="faq-q5" type="button" aria-expanded="false" aria-controls="faq-a5">
               <span>Does my data go anywhere?</span>
               <span class="faq-icon" aria-hidden="true"><svg class="icon"><use href="#i-plus"/></svg></span>
             </button>
-            <div class="faq-a" id="faq-a6" role="region" aria-labelledby="faq-q6">
+            <div class="faq-a" id="faq-a5" role="region" aria-labelledby="faq-q5">
               <div class="faq-a-inner"><p>No. Flags, presets, backups, logs and the offset cache are stored in <code>%LOCALAPPDATA%\BRStrap</code>. The AI is local and offline. The only external connections are checking Roblox versions and checking for updates on GitHub.</p></div>
             </div>
           </div>
 
           <div class="faq-item">
-            <button class="faq-q" id="faq-q7" type="button" aria-expanded="false" aria-controls="faq-a7">
-              <span>What if I get a flag wrong?</span>
-              <span class="faq-icon" aria-hidden="true"><svg class="icon"><use href="#i-plus"/></svg></span>
-            </button>
-            <div class="faq-a" id="faq-a7" role="region" aria-labelledby="faq-q7">
-              <div class="faq-a-inner"><p>Every write creates an automatic backup with a manifest, and the last backup comes back with one click from the home screen or Settings. On the FastFlags screen you can also roll changes back to the session state.</p></div>
-            </div>
-          </div>
-
-          <div class="faq-item">
-            <button class="faq-q" id="faq-q8" type="button" aria-expanded="false" aria-controls="faq-a8">
+            <button class="faq-q" id="faq-q6" type="button" aria-expanded="false" aria-controls="faq-a6">
               <span>How do I uninstall BRStrap?</span>
               <span class="faq-icon" aria-hidden="true"><svg class="icon"><use href="#i-plus"/></svg></span>
             </button>
-            <div class="faq-a" id="faq-a8" role="region" aria-labelledby="faq-q8">
+            <div class="faq-a" id="faq-a6" role="region" aria-labelledby="faq-q6">
               <div class="faq-a-inner"><p>Open <code>BRstrap-Setup-3.0.exe</code> again and click <strong>Uninstall</strong>: the app and shortcuts are removed. Your data in <code>%LOCALAPPDATA%\BRStrap</code> stays on the PC and can be deleted by hand if you want.</p></div>
             </div>
           </div>
@@ -1066,7 +1044,7 @@
         <div class="section-head" data-reveal>
           <span class="eyebrow">Support</span>
           <h2>Something went wrong? <span class="hl-blurple">Reach out on Discord.</span></h2>
-          <p>Talk to S7HU or join the partner servers to ask about flags, get help or just hang out.</p>
+          <p>Talk to S7HU or join the partner servers to ask about flags, get help or just chat.</p>
         </div>
 
         <div class="support-grid">
@@ -1128,7 +1106,7 @@
 
         <p class="support-note" data-reveal>
           <svg class="icon"><use href="#i-lock"/></svg>
-          All support happens on Discord. Never send your password, token or personal data.
+          BRStrap will never ask for your password.
         </p>
       </div>
     </section>
@@ -1173,6 +1151,7 @@
         <a href="https://discord.com/users/1528773284202549380" target="_blank" rel="noopener noreferrer">S7HU's Discord</a>
         <a href="https://discord.gg/blrbr" target="_blank" rel="noopener noreferrer">BR Rankings</a>
         <a href="https://discord.gg/drrankings" target="_blank" rel="noopener noreferrer">DR Rankings</a>
+        <a href="https://discord.gg/9DqaXz3vpQ" target="_blank" rel="noopener noreferrer">SR Rankings</a>
       </nav>
     </div>
 
