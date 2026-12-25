@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Página não encontrada (404) · BRStrap</title>
-  <meta name="description" content="O endereço aberto não existe no site do BRStrap. Volte para o início ou baixe o instalador do BRStrap 3.0.">
+  <title id="nf-doc-title">Página não encontrada (404) · BRStrap</title>
+  <meta id="nf-doc-desc" name="description" content="O endereço aberto não existe no site do BRStrap. Volte para o início ou baixe o instalador do BRStrap 3.0.">
   <meta name="robots" content="noindex, follow">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#07130f">
@@ -192,6 +192,34 @@
       letter-spacing: 0.04em;
       text-wrap: balance;
     }
+    /* Seletor de idioma: leva para a página inicial de cada idioma. */
+    .langs {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px 14px;
+      margin-top: 16px;
+      font-size: 0.8rem;
+    }
+    .langs a {
+      color: var(--muted);
+      text-decoration: none;
+      padding: 4px 2px;
+      border-bottom: 1px solid transparent;
+      transition: color 0.2s, border-color 0.2s;
+    }
+    .langs a:hover {
+      color: var(--text);
+    }
+    .langs a:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 3px;
+      border-radius: 3px;
+    }
+    .langs a[aria-current="true"] {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+    }
     @media (max-width: 480px) {
       .card { padding: 36px 22px 30px; border-radius: 18px; }
       .btn { flex: 1 1 100%; }
@@ -212,24 +240,82 @@
     </a>
 
     <p class="code" aria-hidden="true">404</p>
-    <h1>Essa página não existe.</h1>
-    <p>O endereço que você abriu não está aqui. Pode ter sido movido ou o link veio com algum erro de digitação.</p>
+    <h1 id="nf-title">Essa página não existe.</h1>
+    <p id="nf-text">O endereço que você abriu não está aqui. Pode ter sido movido ou o link veio com algum erro de digitação.</p>
 
     <div class="actions">
-      <a class="btn btn-primary" href="/BRstrap/" data-home="">Voltar para o início</a>
-      <a class="btn btn-ghost" href="/BRstrap/#download" data-home="#download">Baixar o BRStrap 3.0</a>
+      <a class="btn btn-primary" id="nf-home" href="/BRstrap/">Voltar para o início</a>
+      <a class="btn btn-ghost" id="nf-download" href="/BRstrap/#download">Baixar o BRStrap 3.0</a>
     </div>
 
-    <p class="foot">BRStrap 3.0 · Injetor de flags BR para Roblox no Windows</p>
+    <p class="foot" id="nf-foot">BRStrap 3.0 · Injetor de flags BR para Roblox no Windows</p>
+
+    <nav class="langs" id="nf-langs" aria-label="Idioma">
+      <a href="/BRstrap/" hreflang="pt-BR" lang="pt-BR" data-lang="pt">Português</a>
+      <a href="/BRstrap/en/" hreflang="en" lang="en" data-lang="en">English</a>
+      <a href="/BRstrap/es/" hreflang="es" lang="es" data-lang="es">Español</a>
+    </nav>
   </main>
 
   <script>
-    /* Funciona em qualquer profundidade do endereço: /BRstrap/qualquer/rota volta para /BRstrap/. */
+    /* Funciona em qualquer profundidade do endereço: /BRstrap/qualquer/rota volta para /BRstrap/.
+       Se o endereço começa com /en/ ou /es/ (ex.: /BRstrap/en/pagina-que-nao-existe), a página
+       aparece no idioma correspondente; senão, usa o último idioma escolhido no site. */
     (function () {
-      var base = location.pathname.indexOf("/BRstrap/") === 0 ? "/BRstrap/" : "/";
-      var links = document.querySelectorAll("[data-home]");
-      for (var i = 0; i < links.length; i++) {
-        links[i].setAttribute("href", base + (links[i].getAttribute("data-home") || ""));
+      var parts = location.pathname.split("/").filter(Boolean);
+      var base = parts[0] === "BRstrap" ? "/BRstrap/" : "/";
+      var lang = "";
+      for (var i = 0; i < Math.min(parts.length, 2); i++) {
+        if (parts[i] === "en" || parts[i] === "es") lang = parts[i];
+      }
+      /* Endereço sem idioma (ex.: /BRstrap/rota-errada): usa o último idioma escolhido no site. */
+      if (!lang) {
+        try { lang = localStorage.getItem("brstrap-idioma") || ""; } catch (err) {}
+      }
+      if (lang !== "en" && lang !== "es") lang = "pt";
+      var textos = {
+        en: {
+          title: "Page not found (404) · BRStrap",
+          desc: "The address you opened doesn't exist on the BRStrap site. Go back to the home page or download the BRStrap 3.0 installer.",
+          h1: "This page doesn't exist.",
+          p: "The address you opened isn't here. It may have been moved, or the link has a typo.",
+          home: "Back to home",
+          download: "Download BRStrap 3.0",
+          foot: "BRStrap 3.0 · Brazilian flags injector for Roblox on Windows",
+          langAria: "Language"
+        },
+        es: {
+          title: "Página no encontrada (404) · BRStrap",
+          desc: "La dirección que abriste no existe en el sitio de BRStrap. Vuelve al inicio o descarga el instalador de BRStrap 3.0.",
+          h1: "Esta página no existe.",
+          p: "La dirección que abriste no está aquí. Puede que se haya movido o que el enlace tenga alguna errata.",
+          home: "Volver al inicio",
+          download: "Descargar BRStrap 3.0",
+          foot: "BRStrap 3.0 · Inyector de flags BR para Roblox en Windows",
+          langAria: "Idioma"
+        }
+      };
+      function langUrl(l) { return base + (l === "pt" ? "" : l + "/"); }
+      var home = langUrl(lang);
+      var t = textos[lang];
+      if (t) {
+        document.documentElement.lang = lang;
+        document.getElementById("nf-doc-title").textContent = t.title;
+        document.getElementById("nf-doc-desc").setAttribute("content", t.desc);
+        document.getElementById("nf-title").textContent = t.h1;
+        document.getElementById("nf-text").textContent = t.p;
+        document.getElementById("nf-home").textContent = t.home;
+        document.getElementById("nf-download").textContent = t.download;
+        document.getElementById("nf-foot").textContent = t.foot;
+        document.getElementById("nf-langs").setAttribute("aria-label", t.langAria);
+      }
+      document.getElementById("nf-home").setAttribute("href", home);
+      document.getElementById("nf-download").setAttribute("href", home + "#download");
+      var languageLinks = document.querySelectorAll("#nf-langs a");
+      for (var j = 0; j < languageLinks.length; j++) {
+        var l = languageLinks[j].getAttribute("data-lang");
+        languageLinks[j].setAttribute("href", langUrl(l));
+        if (l === lang) languageLinks[j].setAttribute("aria-current", "true");
       }
     })();
   </script>

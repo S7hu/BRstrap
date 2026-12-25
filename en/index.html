@@ -1,0 +1,1278 @@
+<!DOCTYPE html>
+<html lang="en" data-tema="natal">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BRStrap 3.0: Brazilian flags injector for Roblox on Windows</title>
+  <meta name="description" content="BRStrap is a Brazilian flags injector for Roblox on Windows, made by S7HU. Catalog with 18,073 flags, presets, in-memory application, automatic backup, Performance Mode and offline local AI. Free.">
+  <meta name="theme-color" content="#07130f">
+  <script>
+    /* Se o visitante já escolheu o tema normal, aplica antes de pintar a página.
+       Também antecipa a fonte de destaque do tema ativo (Fraunces no Natal, Archivo no normal)
+       para o título principal não trocar de fonte depois que a página aparece. */
+    try {
+      if (window.localStorage && localStorage.getItem("brstrap-natal-ativo") === "0") {
+        document.documentElement.setAttribute("data-tema", "normal");
+      }
+    } catch (e) {}
+    (function () {
+      var normal = document.documentElement.getAttribute("data-tema") === "normal";
+      var fontes = normal
+        ? ["../assets/fonts/archivo-latin.woff2"]
+        : ["../assets/fonts/fraunces-latin.woff2", "../assets/fonts/fraunces-latin-italic.woff2"];
+      for (var i = 0; i < fontes.length; i++) {
+        var link = document.createElement("link");
+        link.rel = "preload";
+        link.as = "font";
+        link.type = "font/woff2";
+        link.crossOrigin = "anonymous";
+        link.href = fontes[i];
+        document.head.appendChild(link);
+      }
+    })();
+  </script>
+  <meta name="color-scheme" content="dark">
+  <link rel="preload" as="image" href="../assets/shots/home.webp" fetchpriority="high">
+  <link rel="canonical" href="https://s7hu.github.io/BRstrap/en/">
+  <link rel="alternate" hreflang="pt-BR" href="https://s7hu.github.io/BRstrap/">
+  <link rel="alternate" hreflang="en" href="https://s7hu.github.io/BRstrap/en/">
+  <link rel="alternate" hreflang="es" href="https://s7hu.github.io/BRstrap/es/">
+  <link rel="alternate" hreflang="x-default" href="https://s7hu.github.io/BRstrap/">
+  <meta property="og:url" content="https://s7hu.github.io/BRstrap/en/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="BRStrap 3.0: Brazilian flags injector for Roblox on Windows">
+  <meta property="og:description" content="Catalog with 18,073 flags, presets, in-memory application, automatic backup, Performance Mode and offline local AI. Free for Windows 10/11.">
+  <meta property="og:image" content="https://s7hu.github.io/BRstrap/assets/og-image-natal-en.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Cover of the BRStrap 3.0 site in the Christmas theme: BR badge, the title Brazilian flags injector and a preview of the app.">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="pt_BR">
+  <meta property="og:locale:alternate" content="es_ES">
+  <meta property="og:site_name" content="BRStrap">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="BRStrap 3.0: Brazilian flags injector for Roblox on Windows">
+  <meta name="twitter:description" content="Catalog with 18,073 flags, presets, in-memory application, automatic backup, Performance Mode and offline local AI. Free for Windows 10/11.">
+  <meta name="twitter:image" content="https://s7hu.github.io/BRstrap/assets/og-image-natal-en.png">
+  <meta name="twitter:image:alt" content="Cover of the BRStrap 3.0 site in the Christmas theme: BR badge, the title Brazilian flags injector and a preview of the app.">
+  <link rel="icon" href="../favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" href="../assets/badge-128.png" sizes="128x128">
+  <link rel="apple-touch-icon" href="../assets/badge-128.png">
+  <link rel="manifest" href="../manifest.webmanifest">
+  <!-- Fontes do próprio site (WOFF2 variáveis em assets/fonts), sem conexão com o Google Fonts -->
+  <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/inter-latin.woff2" crossorigin>
+  <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/jetbrains-mono-latin.woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../natal.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "BRStrap",
+    "softwareVersion": "3.0",
+    "operatingSystem": "Windows 10, Windows 11",
+    "applicationCategory": "UtilitiesApplication",
+    "description": "Brazilian flags injector for Roblox on Windows: catalog with 18,073 flags, presets, in-memory application, automatic backup, Performance Mode and offline local AI.",
+    "inLanguage": "en",
+    "url": "https://s7hu.github.io/BRstrap/en/",
+    "downloadUrl": "https://s7hu.github.io/BRstrap/downloads/BRstrap-Setup-3.0.exe",
+    "fileSize": "3.4MB",
+    "softwareRequirements": "Windows 10 or 11 (64-bit) with .NET Framework 4.8",
+    "image": "https://s7hu.github.io/BRstrap/assets/og-image-natal-en.png",
+    "screenshot": "https://s7hu.github.io/BRstrap/assets/shots/home.webp",
+    "author": { "@type": "Person", "name": "S7HU", "url": "https://s7hu.github.io/BRstrap/en/" },
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "BRL" },
+    "sameAs": ["https://github.com/S7hu/BRstrap"]
+  }
+  </script>
+  <script>
+    document.documentElement.classList.add('js');
+    /* Segurança: se o app.js não carregar, libera o conteúdo sem animações. */
+    setTimeout(function () {
+      if (!document.documentElement.classList.contains('app-ready')) {
+        document.documentElement.classList.remove('js');
+      }
+    }, 2500);
+  </script>
+</head>
+<body>
+
+  <!-- ===== SVG sprite ===== -->
+  <svg xmlns="http://www.w3.org/2000/svg" class="sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-bolt" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></symbol>
+    <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></symbol>
+    <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M12 14l3.5-3.5"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></symbol>
+    <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H16c3.3 0 6-2.7 6-6 0-4.9-4.5-8.6-10-8.6z"/><circle cx="7.5" cy="11.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="10.5" cy="7.3" r="1.1" fill="currentColor" stroke="none"/><circle cx="15" cy="7.7" r="1.1" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></symbol>
+    <symbol id="i-arrow-down" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></symbol>
+    <symbol id="i-chevron-left" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+    <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></symbol>
+    <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></symbol>
+    <symbol id="i-zoom-in" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></symbol>
+    <symbol id="i-zoom-out" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="8" y1="11" x2="14" y2="11"/></symbol>
+    <symbol id="i-discord" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.865-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.058a.082.082 0 0 0 .031.056 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128c.126-.094.252-.192.372-.291a.074.074 0 0 1 .078-.01c3.928 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .079.01c.12.099.246.198.373.292a.077.077 0 0 1-.007.128 12.3 12.3 0 0 1-1.873.891.077.077 0 0 0-.04.107c.36.698.772 1.363 1.225 1.993a.076.076 0 0 0 .084.029 19.84 19.84 0 0 0 6.002-3.03.077.077 0 0 0 .032-.055c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.029zM8.02 15.331c-1.182 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.211 0 2.176 1.095 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.095 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></symbol>
+    <symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></symbol>
+    <symbol id="i-windows" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M3 5.6l7.4-1v6.9H3V5.6zm8.4-1.2L21 3v8.5h-9.6V4.4zM3 12.5h7.4v6.9L3 18.4v-5.9zm8.4 0H21V21l-9.6-1.4v-7.1z"/></symbol>
+    <symbol id="i-snow" viewBox="0 0 24 24"><line x1="2" y1="12" x2="22" y2="12"/><line x1="12" y1="2" x2="12" y2="22"/><path d="m20 16-4-4 4-4"/><path d="m4 8 4 4-4 4"/><path d="m16 4-4 4-4-4"/><path d="m8 20 4-4 4 4"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.7 2.5 4.2 5.5 4.2 9s-1.5 6.5-4.2 9c-2.7-2.5-4.2-5.5-4.2-9S9.3 5.5 12 3z"/></symbol>
+    <!-- Enfeites de Natal desenhados à mão (traço de tinta, cores chapadas) -->
+    <clippath id="clip-bauble"><circle cx="20" cy="41.4" r="17.1"/></clipPath>
+    <symbol id="i-santahat" viewBox="0 0 64 54">
+      <path d="M9.5 36.5 C10.5 27 18.5 15.5 32 9.6 C42 5.2 52.5 5.6 57.2 11.2 C59 13.4 57.6 16.6 54.4 16.4 C50.5 16.1 46.8 14.4 42.8 16.4 C38.6 18.6 37.2 26 39.6 36.2 Z" fill="#d94a41" stroke="#24120e" stroke-width="2.3" stroke-linejoin="round"/>
+      <path d="M36.6 35.6 C36.4 26.2 42.6 16.8 54.2 12.4 C56.8 11.4 57.4 13.8 55.4 15.8 C49.6 15.8 45.4 17.8 42.8 21.4 C40 25.4 38.6 30.4 38.8 35.8 Z" fill="#a8322c" opacity=".85"/>
+      <path d="M18.5 23.2 C21.4 18.6 25.2 15.2 29.6 12.8" fill="none" stroke="#f18d7f" stroke-width="2.1" stroke-linecap="round" opacity=".65"/>
+      <g transform="rotate(-5 24 38)">
+        <rect x="6.6" y="31.4" width="36.2" height="12.8" rx="5.6" fill="#f7eedc" stroke="#24120e" stroke-width="2.3"/>
+        <path d="M11.6 37.2 c1.6 2.4 4.2 3 7 2.6 M19.4 35.2 c1.5 2.3 3.8 2.8 6.4 2.5 M28.2 37.6 c1.3 1.9 3.2 2.3 5.4 2" fill="none" stroke="#cdb99c" stroke-width="1.6" stroke-linecap="round"/>
+      </g>
+      <path d="M54.6 6.2 c2.7-1 5 0 5.6 1.9 .6 1.9-.5 3.6-2.3 4 .7 1.6 0 3.6-1.8 4.2-1.8.6-3.7-.3-4.3-1.9-.2-.4-.4-.8-.4-1.2-1.4-.2-2.7-1.2-3.1-2.6-.7-2.4.8-4.9 3.3-5.6 .9-.3 2-.3 3 .1z" fill="#f7eedc" stroke="#24120e" stroke-width="2.1" stroke-linejoin="round"/>
+      <path d="M53.4 8.6 c1.4-.4 2.6-.2 3.3.5" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".8"/>
+    </symbol>
+    <symbol id="i-holly" viewBox="0 0 34 24">
+      <path d="M17.4 15.2 C13.6 14 8.4 11.2 3.2 6.2 C9.2 5.6 14.6 8.4 17.4 15.2 Z" fill="#2f7d5d" stroke="#13241b" stroke-width="1.25" stroke-linejoin="round"/>
+      <path d="M15.4 13.4 C11.8 11.4 8.2 9.4 4.8 7.2" fill="none" stroke="#13241b" stroke-width=".9" stroke-linecap="round" opacity=".65"/>
+      <path d="M17.6 15.4 C19 10.4 22.8 6.8 29.6 5.2 C29.2 11.4 24.8 15.4 17.6 17 Z" fill="#4a9f74" stroke="#13241b" stroke-width="1.25" stroke-linejoin="round"/>
+      <path d="M18.8 15.2 C21.4 11.6 24.4 9 27.6 7.2" fill="none" stroke="#13241b" stroke-width=".9" stroke-linecap="round" opacity=".65"/>
+      <path d="M16.8 13.4 C15.6 9.6 16.6 6 19.8 2.4 C21.8 6.2 20.8 10.8 16.8 14.6 Z" fill="#3b8f68" stroke="#13241b" stroke-width="1.25" stroke-linejoin="round"/>
+      <circle cx="11.8" cy="17.6" r="2.9" fill="#e2564a" stroke="#13241b" stroke-width="1.25"/>
+      <circle cx="17.6" cy="19.4" r="2.7" fill="#c8403a" stroke="#13241b" stroke-width="1.25"/>
+      <circle cx="22.6" cy="16.6" r="2.5" fill="#ef6a5e" stroke="#13241b" stroke-width="1.25"/>
+      <circle cx="10.9" cy="16.6" r=".75" fill="#fff4e0" opacity=".85"/>
+      <circle cx="16.7" cy="18.4" r=".7" fill="#fff4e0" opacity=".85"/>
+      <circle cx="21.8" cy="15.6" r=".65" fill="#fff4e0" opacity=".85"/>
+    </symbol>
+    <symbol id="i-bulb" viewBox="0 0 12 18">
+      <rect x="3" y="0.4" width="6" height="4.2" rx="1.2" fill="#274436" stroke="#0f1d17" stroke-width="1.1"/>
+      <path d="M2.7 3.9 h6.6" fill="none" stroke="#0f1d17" stroke-width="1.1" stroke-linecap="round"/>
+      <path d="M6 3.6 c2.9 0 4.6 2.4 4.6 5.5 0 3.5-2.7 7.1-4.6 7.1 s-4.6-3.6-4.6-7.1 C1.4 6 3.1 3.6 6 3.6 z" fill="currentColor" stroke="#0f1d17" stroke-width="1.15" stroke-linejoin="round"/>
+      <path d="M4 6.8 C3.3 7.9 3 9.2 3.1 10.5" fill="none" stroke="#fff" stroke-width="1.15" stroke-linecap="round" opacity=".55"/>
+      <path d="M6 14 c1.2 0 2.2-.8 2.8-2.2" fill="none" stroke="#0f1d17" stroke-width=".95" stroke-linecap="round" opacity=".22"/>
+    </symbol>
+    <symbol id="i-bauble" viewBox="0 0 40 66">
+      <path d="M20 0.6 C20.8 5 19.2 10 20 16.8" fill="none" stroke="#d9b567" stroke-width="1.5" stroke-linecap="round"/>
+      <circle cx="20" cy="11.6" r="2.6" fill="none" stroke="#e6bd6a" stroke-width="1.7"/>
+      <rect x="15" y="17" width="10" height="7.8" rx="2.4" fill="var(--cap,#f2c45a)" stroke="#1a100d" stroke-width="2"/>
+      <path d="M17.6 19.4 v3" fill="none" stroke="#fff" stroke-width="1.1" stroke-linecap="round" opacity=".45"/>
+      <circle cx="20" cy="41.4" r="18.2" fill="var(--b2,#d94a41)" stroke="#1a100d" stroke-width="2.2"/>
+      <g clip-path="url(#clip-bauble)">
+        <path d="M20 23.2 a18.2 18.2 0 0 1 18.2 18.2 c0 7.4-4.4 13.8-10.8 16.6 A17 17 0 0 0 8.2 30.6 C11 26 15.2 23.2 20 23.2 Z" fill="var(--b3,#8c2a22)" opacity=".82"/>
+        <path d="M3.4 40.4 C5.2 34.4 9.6 29.8 15.4 27.6" fill="none" stroke="var(--b1,#f07a6b)" stroke-width="5.2" stroke-linecap="round"/>
+        <path d="M37.6 37.4 C39.2 46 35.2 54.6 27.4 58.8" fill="none" stroke="var(--b4,#4d120e)" stroke-width="3.6" stroke-linecap="round" opacity=".8"/>
+        <g fill="var(--band,#f6d488)">
+          <path d="M2 44.2 C11.6 36.6 28.4 36.6 38 44.2 L36.6 47.8 C27.2 41.2 12.8 41.2 3.4 47.8 Z"/>
+          <path d="M20 27.2 l4 4 -4 4 -4-4 Z"/>
+        </g>
+        <path d="M2 44.2 C11.6 36.6 28.4 36.6 38 44.2 M3.4 47.8 C12.8 41.2 27.2 41.2 36.6 47.8" fill="none" stroke="#1a100d" stroke-width="1.5" opacity=".75"/>
+        <path d="M9.6 34.6 C11.2 30.6 14.2 28 17.8 26.8" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round" opacity=".72"/>
+        <circle cx="12.4" cy="29.6" r="1.5" fill="#fff" opacity=".6"/>
+      </g>
+    </symbol>
+    <symbol id="i-sprig" viewBox="0 0 96 22">
+      <path d="M4 17.6 h25 M90 17.6 H66" fill="none" stroke="#a3926a" stroke-width="1.3" stroke-linecap="round"/>
+      <g transform="translate(31 0)">
+        <path d="M16 16.4 C12.8 13.8 9.2 10.4 6.2 5 C11.2 5 15.4 8.2 16 16.4 Z" fill="#2f7d5d" stroke="#0d1d16" stroke-width="1.1" stroke-linejoin="round"/>
+        <path d="M16.2 16.4 C17.4 11.2 21 7 26.6 4.6 C27 10.8 23.2 15.4 16.2 16.4 Z" fill="#4a9f74" stroke="#0d1d16" stroke-width="1.1" stroke-linejoin="round"/>
+        <path d="M16.2 14.4 C15.6 10.8 17 7.4 20.2 4.6 C21.6 8 20.4 12 16.2 14.4 Z" fill="#3b8f68" stroke="#0d1d16" stroke-width="1.1" stroke-linejoin="round"/>
+        <circle cx="12" cy="17.4" r="2.3" fill="#e2564a" stroke="#0d1d16" stroke-width="1.05"/>
+        <circle cx="17.2" cy="18.6" r="2.1" fill="#c8403a" stroke="#0d1d16" stroke-width="1.05"/>
+        <circle cx="21.4" cy="16.2" r="1.9" fill="#ef6a5e" stroke="#0d1d16" stroke-width="1.05"/>
+      </g>
+    </symbol>
+    <symbol id="i-star" viewBox="0 0 24 24">
+      <path d="M12 1.5 L 14.9 8.5 L 22.5 9.1 L 16.7 14 L 18.5 21.7 L 12 17.5 L 5.6 21.9 L 7.2 14.1 L 1.5 9.2 L 9.1 8.7 Z" fill="currentColor" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-glint" viewBox="0 0 24 24">
+      <path d="M12 1.2 C 13.1 7 14.9 8.9 20.8 10 C 14.9 11.1 13.1 13 12 18.8 C 10.9 13 9.1 11.1 3.2 10 C 9.1 8.9 10.9 7 12 1.2 Z" fill="currentColor" stroke="none"/>
+    </symbol>
+    <symbol id="i-sleigh" viewBox="0 0 236 104">
+      <path d="M58 44 C 84 47 114 51 138 56" fill="none" stroke="#f2c45a" stroke-width="2.2" stroke-linecap="round"/>
+      <g stroke="#1a130e" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M70 56 C 60 62 48 68 34 70 L 32 75 C 48 75 64 69 78 61 Z" fill="#efdfbe"/>
+        <path d="M78 58 C 70 66 60 73 48 78 L 51 82 C 65 77 77 68 85 61 Z" fill="#e3cda4"/>
+        <path d="M106 56 C 116 62 128 67 142 69 L 142 74 C 126 74 112 68 100 61 Z" fill="#efdfbe"/>
+        <path d="M100 59 C 108 67 120 74 134 80 L 131 84 C 115 78 103 70 94 62 Z" fill="#e3cda4"/>
+        <path d="M60 47 C 64 37 88 34 104 41 C 111 45 112 54 105 58 C 94 64 72 64 62 58 C 56 54 56 50 60 47 Z" fill="#efdfbe"/>
+        <path d="M108 42 C 114 37 119 36 124 38" fill="none" stroke="#efdfbe" stroke-width="3"/>
+        <path d="M64 51 C 60 42 54 35 47 30 L 56 21 C 63 28 70 37 75 47 Z" fill="#efdfbe"/>
+        <path d="M47 21 C 42 21 35 24 26 28 C 21 30 21 36 27 37 C 33 38 43 37 52 33 C 57 30 56 23 51 21 Z" fill="#efdfbe"/>
+        <path d="M46 21 C 47 14 51 11 56 12 C 55 16 52 20 49 24 Z" fill="#e3cda4"/>
+      </g>
+      <g fill="none" stroke="#efdfbe" stroke-width="2.5" stroke-linecap="round">
+        <path d="M48 20 C 45 13 41 8 37 5"/>
+        <path d="M43 13 L 33 11"/>
+        <path d="M40 9 L 41 3"/>
+        <path d="M50 19 C 53 11 58 6 64 4"/>
+        <path d="M55 12 L 65 10"/>
+        <path d="M58 8 L 60 2"/>
+      </g>
+      <circle cx="25" cy="32" r="3" fill="#e2564a" stroke="#1a130e" stroke-width="1.8"/>
+      <circle cx="42" cy="28" r="1.4" fill="#1a130e"/>
+      <path d="M184 48 C 180 32 190 22 202 23 C 214 24 220 35 214 48 Z" fill="#e7b651" stroke="#1a130e" stroke-width="2.3" stroke-linejoin="round"/>
+      <path d="M188 30 C 194 27 202 27 208 30" fill="none" stroke="#1a130e" stroke-width="1.6" stroke-linecap="round" opacity=".6"/>
+      <path d="M128 78 C 138 86 154 87 168 86 L 208 84 C 224 83 230 74 222 67" fill="none" stroke="#1a130e" stroke-width="6.5" stroke-linecap="round"/>
+      <path d="M128 78 C 138 86 154 87 168 86 L 208 84 C 224 83 230 74 222 67" fill="none" stroke="#f2c45a" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M140 46 C 130 50 132 58 142 60 C 156 68 186 70 204 62 C 214 58 216 50 208 46 Z" fill="#d94a41" stroke="#1a130e" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M146 52 C 162 56 186 56 206 50" fill="none" stroke="#f2c45a" stroke-width="2.4" stroke-linecap="round" opacity=".9"/>
+      <path d="M150 48 C 148 36 156 29 167 29 C 178 29 184 38 182 48 Z" fill="#e2564a" stroke="#1a130e" stroke-width="2.3" stroke-linejoin="round"/>
+      <path d="M162 38 C 152 40 144 48 138 56" fill="none" stroke="#1a130e" stroke-width="7.5" stroke-linecap="round"/>
+      <path d="M162 38 C 152 40 144 48 138 56" fill="none" stroke="#e2564a" stroke-width="4.2" stroke-linecap="round"/>
+      <circle cx="137" cy="57" r="3.4" fill="#f7eedc" stroke="#1a130e" stroke-width="1.8"/>
+      <circle cx="166" cy="25" r="7" fill="#f3c9a5" stroke="#1a130e" stroke-width="2.1"/>
+      <path d="M158 26 C 156 35 161 41 167 41 C 173 41 177 35 175 26 C 171 30 163 30 158 26 Z" fill="#fbf4e4" stroke="#1a130e" stroke-width="2.1" stroke-linejoin="round"/>
+      <path d="M156 22 C 161 12 173 7 187 10 C 182 14 177 18 174 23 C 168 20 162 20 156 22 Z" fill="#e2564a" stroke="#1a130e" stroke-width="2.1" stroke-linejoin="round"/>
+      <path d="M156 22 C 162 19 168 19 174 23 L 173 26 C 168 23 162 23 157 25 Z" fill="#f7eedc" stroke="#1a130e" stroke-width="1.8" stroke-linejoin="round"/>
+      <circle cx="188" cy="10.6" r="3.6" fill="#f7eedc" stroke="#1a130e" stroke-width="2"/>
+      <g fill="#f2c45a">
+        <path d="M226 46 l2 4 4 2 -4 2 -2 4 -2-4 -4-2 4-2 Z" opacity=".85"/>
+        <circle cx="224" cy="64" r="1.6" opacity=".7"/>
+        <circle cx="228" cy="30" r="1.3" opacity=".65"/>
+      </g>
+    </symbol>
+  </svg>
+
+  <a class="skip-link" href="#conteudo">Skip to content</a>
+
+  <!-- ===== Header ===== -->
+  <header class="site-header" id="topo">
+    <div class="scroll-progress" id="scroll-progress" aria-hidden="true"></div>
+    <div class="container header-inner">
+      <a class="brand" href="#inicio" aria-label="BRStrap, home">
+        <img src="../assets/badge-128.png" alt="" width="34" height="34" class="brand-badge">
+        <svg class="brand-hat" viewBox="0 0 64 54" aria-hidden="true"><use href="#i-santahat"/></svg>
+        <span class="brand-text">
+          <span class="brand-name">BRStrap</span>
+          <span class="brand-sub">by S7HU</span>
+        </span>
+        <span class="brand-version">v3.0</span>
+      </a>
+
+      <nav class="main-nav" id="primary-nav" aria-label="Main navigation">
+        <a href="#recursos" class="nav-link">Features</a>
+        <a href="#telas" class="nav-link">Screens</a>
+        <a href="#personalize" class="nav-link">Theme</a>
+        <a href="#desempenho" class="nav-link">Performance</a>
+        <a href="#como-funciona" class="nav-link">How it works</a>
+        <a href="#faq" class="nav-link">FAQ</a>
+        <a href="#suporte" class="nav-link">Support</a>
+        <div class="nav-lang" role="group" aria-label="Language">
+          <a class="nav-lang-link" href="../" hreflang="pt-BR" lang="pt-BR">Português</a>
+          <a class="nav-lang-link is-active" href="./" hreflang="en" lang="en" aria-current="true">English</a>
+          <a class="nav-lang-link" href="../es/" hreflang="es" lang="es">Español</a>
+        </div>
+      </nav>
+
+      <div class="header-actions">
+        <details class="lang-menu" id="lang-menu">
+          <summary class="icon-btn lang-toggle" aria-label="Language: English" title="Language">
+            <svg class="icon" aria-hidden="true"><use href="#i-globe"/></svg>
+            <span class="lang-code" lang="en">EN</span>
+          </summary>
+          <ul class="lang-list">
+            <li><a class="lang-option" href="../" hreflang="pt-BR" lang="pt-BR">Português</a></li>
+            <li><a class="lang-option is-active" href="./" hreflang="en" lang="en" aria-current="true">English</a></li>
+            <li><a class="lang-option" href="../es/" hreflang="es" lang="es">Español</a></li>
+          </ul>
+        </details>
+        <button class="icon-btn tema-toggle" id="tema-toggle" type="button" aria-pressed="true" aria-label="Back to the normal theme" title="Back to the normal theme">
+          <svg class="icon icon-normal" aria-hidden="true"><use href="#i-snow"/></svg>
+          <svg class="icon icon-natal" aria-hidden="true"><use href="#i-sun"/></svg>
+        </button>
+        <a class="icon-btn header-gh" href="https://github.com/S7hu/BRstrap" target="_blank" rel="noopener noreferrer" aria-label="BRStrap on GitHub" title="Source code on GitHub">
+          <svg class="icon"><use href="#i-github"/></svg>
+        </a>
+        <a class="btn btn-primary btn-sm header-cta" href="#download">
+          <svg class="icon"><use href="#i-download"/></svg>
+          Download
+        </a>
+        <button class="icon-btn nav-toggle" id="nav-toggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="primary-nav">
+          <svg class="icon icon-open" aria-hidden="true"><use href="#i-menu"/></svg>
+          <svg class="icon icon-close" aria-hidden="true"><use href="#i-close"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="conteudo">
+
+    <!-- ===== Hero ===== -->
+    <section class="hero" id="inicio">
+      <div class="hero-bg" aria-hidden="true">
+        <div class="hero-grid"></div>
+        <div class="hero-glow hero-glow-a"></div>
+        <div class="hero-glow hero-glow-b"></div>
+        <div class="natal-snowfall" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="natal-stars">
+          <svg class="star" viewBox="0 0 24 24" focusable="false"><use href="#i-star"/></svg>
+          <svg class="star" viewBox="0 0 24 24" focusable="false"><use href="#i-star"/></svg>
+          <svg class="star" viewBox="0 0 24 24" focusable="false"><use href="#i-star"/></svg>
+          <svg class="star" viewBox="0 0 24 24" focusable="false"><use href="#i-star"/></svg>
+          <svg class="star" viewBox="0 0 24 24" focusable="false"><use href="#i-star"/></svg>
+          <svg class="star" viewBox="0 0 24 24" focusable="false"><use href="#i-star"/></svg>
+          <svg class="star" viewBox="0 0 24 24" focusable="false"><use href="#i-star"/></svg>
+        </div>
+        <div class="natal-sleigh">
+          <div class="sleigh-rig">
+            <svg viewBox="0 0 236 104" focusable="false"><use href="#i-sleigh"/></svg>
+          </div>
+          <svg class="spark" viewBox="0 0 24 24" style="left:90vw;--y:26px;--s:13px;--c:#f2c45a;--at:2s;--k:0" focusable="false"><use href="#i-glint"/></svg>
+          <svg class="spark" viewBox="0 0 24 24" style="left:86.5vw;--y:44px;--s:9px;--c:#fff1d6;--at:2.3s;--k:1" focusable="false"><use href="#i-glint"/></svg>
+          <svg class="spark" viewBox="0 0 24 24" style="left:62vw;--y:32px;--s:15px;--c:#f2c45a;--at:4.1s;--k:2" focusable="false"><use href="#i-glint"/></svg>
+          <svg class="spark" viewBox="0 0 24 24" style="left:57vw;--y:52px;--s:10px;--c:#fff1d6;--at:4.5s;--k:3" focusable="false"><use href="#i-glint"/></svg>
+          <svg class="spark" viewBox="0 0 24 24" style="left:29vw;--y:30px;--s:12px;--c:#f2c45a;--at:6.4s;--k:4" focusable="false"><use href="#i-glint"/></svg>
+          <svg class="spark" viewBox="0 0 24 24" style="left:23vw;--y:50px;--s:9px;--c:#fff1d6;--at:6.9s;--k:5" focusable="false"><use href="#i-glint"/></svg>
+          <svg class="spark" viewBox="0 0 24 24" style="left:2vw;--y:36px;--s:13px;--c:#f2c45a;--at:8.6s;--k:6" focusable="false"><use href="#i-glint"/></svg>
+        </div>
+        <div class="natal-lights natal-lights-hero">
+          <svg viewBox="0 0 1440 84" preserveAspectRatio="xMidYMin slice" focusable="false">
+            <g transform="translate(0 0)">
+              <path d="M0 2 Q120 62 240 2"/>
+              <use href="#i-bulb" x="35" y="16.6" width="10" height="16" class="bulb bulb-red" style="--d:0s"/>
+              <use href="#i-bulb" x="75" y="26.7" width="10" height="16" class="bulb bulb-gold" style="--d:0.4s"/>
+              <use href="#i-bulb" x="115" y="30.6" width="10" height="16" class="bulb bulb-green" style="--d:0.9s"/>
+              <use href="#i-bulb" x="155" y="26.7" width="10" height="16" class="bulb bulb-cream" style="--d:1.3s"/>
+              <use href="#i-bulb" x="195" y="16.6" width="10" height="16" class="bulb bulb-red" style="--d:1.7s"/>
+            </g>
+            <g transform="translate(240 0)">
+              <path d="M0 2 Q120 62 240 2"/>
+              <use href="#i-bulb" x="35" y="16.6" width="10" height="16" class="bulb bulb-green" style="--d:2.2s"/>
+              <use href="#i-bulb" x="75" y="26.7" width="10" height="16" class="bulb bulb-red" style="--d:2.6s"/>
+              <use href="#i-bulb" x="115" y="30.6" width="10" height="16" class="bulb bulb-gold" style="--d:3s"/>
+              <use href="#i-bulb" x="155" y="26.7" width="10" height="16" class="bulb bulb-red" style="--d:3.4s"/>
+              <use href="#i-bulb" x="195" y="16.6" width="10" height="16" class="bulb bulb-green" style="--d:0.3s"/>
+            </g>
+            <g transform="translate(480 0)">
+              <path d="M0 2 Q120 62 240 2"/>
+              <use href="#i-bulb" x="35" y="16.6" width="10" height="16" class="bulb bulb-gold" style="--d:0.7s"/>
+              <use href="#i-bulb" x="75" y="26.7" width="10" height="16" class="bulb bulb-green" style="--d:1.1s"/>
+              <use href="#i-bulb" x="115" y="30.6" width="10" height="16" class="bulb bulb-red" style="--d:1.6s"/>
+              <use href="#i-bulb" x="155" y="26.7" width="10" height="16" class="bulb bulb-gold" style="--d:2s"/>
+              <use href="#i-bulb" x="195" y="16.6" width="10" height="16" class="bulb bulb-cream" style="--d:2.4s"/>
+            </g>
+            <g transform="translate(720 0)">
+              <path d="M0 2 Q120 62 240 2"/>
+              <use href="#i-bulb" x="35" y="16.6" width="10" height="16" class="bulb bulb-red" style="--d:2.8s"/>
+              <use href="#i-bulb" x="75" y="26.7" width="10" height="16" class="bulb bulb-cream" style="--d:3.3s"/>
+              <use href="#i-bulb" x="115" y="30.6" width="10" height="16" class="bulb bulb-gold" style="--d:0.1s"/>
+              <use href="#i-bulb" x="155" y="26.7" width="10" height="16" class="bulb bulb-green" style="--d:0.5s"/>
+              <use href="#i-bulb" x="195" y="16.6" width="10" height="16" class="bulb bulb-red" style="--d:1s"/>
+            </g>
+            <g transform="translate(960 0)">
+              <path d="M0 2 Q120 62 240 2"/>
+              <use href="#i-bulb" x="35" y="16.6" width="10" height="16" class="bulb bulb-green" style="--d:1.4s"/>
+              <use href="#i-bulb" x="75" y="26.7" width="10" height="16" class="bulb bulb-gold" style="--d:1.8s"/>
+              <use href="#i-bulb" x="115" y="30.6" width="10" height="16" class="bulb bulb-red" style="--d:2.3s"/>
+              <use href="#i-bulb" x="155" y="26.7" width="10" height="16" class="bulb bulb-cream" style="--d:2.7s"/>
+              <use href="#i-bulb" x="195" y="16.6" width="10" height="16" class="bulb bulb-gold" style="--d:3.1s"/>
+            </g>
+            <g transform="translate(1200 0)">
+              <path d="M0 2 Q120 62 240 2"/>
+              <use href="#i-bulb" x="35" y="16.6" width="10" height="16" class="bulb bulb-red" style="--d:3.6s"/>
+              <use href="#i-bulb" x="75" y="26.7" width="10" height="16" class="bulb bulb-green" style="--d:0.4s"/>
+              <use href="#i-bulb" x="115" y="30.6" width="10" height="16" class="bulb bulb-cream" style="--d:0.8s"/>
+              <use href="#i-bulb" x="155" y="26.7" width="10" height="16" class="bulb bulb-red" style="--d:1.2s"/>
+              <use href="#i-bulb" x="195" y="16.6" width="10" height="16" class="bulb bulb-green" style="--d:1.7s"/>
+            </g>
+          </svg>
+        </div>
+      </div>
+
+      <div class="container hero-inner">
+        <div class="hero-copy">
+          <a class="version-pill" href="#download">
+            <span class="pulse-dot" aria-hidden="true"></span>
+            v3.0 · Windows 10 &amp; 11
+            <svg class="icon"><use href="#i-arrow-right"/></svg>
+          </a>
+          <p class="natal-seal">
+            <svg class="icon" aria-hidden="true"><use href="#i-holly"/></svg>
+            Merry Christmas
+          </p>
+          <h1>Brazilian <span class="hl">flags injector</span>.</h1>
+          <p class="hero-lead">
+            BRStrap stores, applies and undoes your flags in one place. There are
+            <strong>18,073 flags</strong> in the catalog, per-game presets, in-memory application for the client and a backup before every write. Free, in English, and only on your PC.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-primary btn-lg" href="../downloads/BRstrap-Setup-3.0.exe" download>
+              <svg class="icon"><use href="#i-download"/></svg>
+              Download installer 3.0
+            </a>
+            <a class="btn btn-ghost btn-lg" href="#telas">
+              See the app screens
+              <svg class="icon"><use href="#i-arrow-down"/></svg>
+            </a>
+          </div>
+          <ul class="hero-trust" aria-label="Highlights">
+            <li><svg class="icon"><use href="#i-check"/></svg> Free and open source</li>
+            <li><svg class="icon"><use href="#i-check"/></svg> Windows 10/11 (64-bit)</li>
+            <li><svg class="icon"><use href="#i-check"/></svg> .NET Framework 4.8</li>
+          </ul>
+        </div>
+
+        <div class="hero-visual">
+          <div class="hero-visual-glow" aria-hidden="true"></div>
+          <figure class="app-frame hero-frame">
+            <img src="../assets/shots/home.webp" alt="BRStrap 3.0 Home screen showing Roblox status, loaded flags, offsets and live console" width="1180" height="790" fetchpriority="high" decoding="async">
+            <svg class="natal-snowcap" viewBox="0 0 400 14" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+              <path d="M0 12 C 10 7 24 6 36 9 C 46 4 62 4 74 8 C 88 3 106 3 118 8 C 128 5 140 5 148 9 C 164 4 184 4 198 8 C 212 3 232 3 246 8 C 258 5 272 5 284 9 C 298 4 318 4 332 8 C 344 4 362 4 376 8 C 386 6 394 7 400 10 L 400 14 L 0 14 Z" fill="#cfdcd2"/>
+              <path d="M118 8 C 122 11 127 11 132 9 C 150 6 164 6 176 8 C 180 11 185 11 190 8 C 208 4 224 4 238 8 C 252 4 268 4 280 8 C 286 11 292 11 297 8 C 312 5 326 5 338 8" fill="none" stroke="#8fa89a" stroke-width="1.1" stroke-linecap="round" opacity=".65"/>
+            </svg>
+            <figcaption class="frame-caption"><span>Home</span><span>BRStrap 3.0 · 1180 × 790</span></figcaption>
+          </figure>
+
+          <div class="natal-baubles" aria-hidden="true">
+            <svg class="bauble bauble-red bauble-a" viewBox="0 0 40 66" focusable="false"><use href="#i-bauble"/></svg>
+            <svg class="bauble bauble-gold bauble-b" viewBox="0 0 40 66" focusable="false"><use href="#i-bauble"/></svg>
+            <svg class="bauble bauble-green bauble-c" viewBox="0 0 40 66" focusable="false"><use href="#i-bauble"/></svg>
+          </div>
+
+          <div class="float-chip chip-a" aria-hidden="true">
+            <span class="chip-icon chip-icon-blue"><svg class="icon"><use href="#i-bolt"/></svg></span>
+            <span><strong>18,073</strong><small>flags in the catalog</small></span>
+          </div>
+          <div class="float-chip chip-b" aria-hidden="true">
+            <span class="chip-icon chip-icon-green"><svg class="icon"><use href="#i-shield"/></svg></span>
+            <span><strong>Automatic backup</strong><small>before every write</small></span>
+          </div>
+          <div class="float-chip chip-c" aria-hidden="true">
+            <span class="chip-icon chip-icon-violet"><svg class="icon"><use href="#i-cpu"/></svg></span>
+            <span><strong>Offline local AI</strong><small>nothing leaves your PC</small></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Stats ===== -->
+    <section class="stats-band" aria-label="BRStrap in numbers">
+      <div class="container">
+        <div class="stats-grid">
+          <div class="stat" data-reveal>
+            <span class="stat-value" data-count="18073">18,073</span>
+            <span class="stat-label">flags in the built-in catalog, on top of the ones found in your Roblox installation</span>
+          </div>
+          <div class="stat" data-reveal>
+            <span class="stat-value" data-count="9">9</span>
+            <span class="stat-label">built-in screens: Home, FastFlags, Presets, Customization, Logs, AI, Update, Support and Settings</span>
+          </div>
+          <div class="stat" data-reveal>
+            <span class="stat-value" data-count="3">3</span>
+            <span class="stat-label">interface languages: Portuguese, English and Spanish</span>
+          </div>
+          <div class="stat" data-reveal>
+            <span class="stat-value" data-count="100" data-suffix="%">100%</span>
+            <span class="stat-label">local: flags, presets, backups and logs stay only on your machine</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Faixa rolante ===== -->
+    <div class="marquee" aria-hidden="true">
+      <div class="marquee-track">
+        <div class="marquee-group">
+          <span><strong>18,073 flags</strong> in the catalog</span>
+          <span>Per-game presets</span>
+          <span>In-memory application</span>
+          <span>Automatic backup</span>
+          <span>Performance Mode</span>
+          <span>Offline local AI</span>
+          <span>CLI with --apply</span>
+          <span>Portuguese, English and Spanish</span>
+          <span>Adjustable theme and layout</span>
+        </div>
+        <div class="marquee-group">
+          <span><strong>18,073 flags</strong> in the catalog</span>
+          <span>Per-game presets</span>
+          <span>In-memory application</span>
+          <span>Automatic backup</span>
+          <span>Performance Mode</span>
+          <span>Offline local AI</span>
+          <span>CLI with --apply</span>
+          <span>Portuguese, English and Spanish</span>
+          <span>Adjustable theme and layout</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== Recursos ===== -->
+    <section class="section" id="recursos">
+      <div class="container">
+        <div class="section-head" data-reveal>
+          <span class="eyebrow">Features</span>
+          <h2>What you can do with <span class="hl">BRStrap</span>.</h2>
+          <p>From a single flag to a full preset: editor, in-memory application, backup, Performance Mode, local AI and CLI, all in the same window.</p>
+        </div>
+
+        <div class="bento">
+          <!-- FastFlags -->
+          <article class="card card-span-7 feature-card" data-reveal data-spotlight>
+            <div class="feature-top">
+              <span class="feature-icon"><svg class="icon"><use href="#i-bookmark"/></svg></span>
+              <span class="feature-kicker">FastFlags</span>
+            </div>
+            <h3>A real flag editor</h3>
+            <p>
+              You can add a flag in the form or paste JSON and text in the <code>Name=Value</code> format. Then just search, filter by type and source, select several at once, export or roll back to the session state.
+            </p>
+            <div class="flag-demo" aria-hidden="true">
+              <div class="flag-row">
+                <span class="flag-check"><svg class="icon"><use href="#i-check"/></svg></span>
+                <span class="flag-name">DFIntTaskSchedulerTargetFps</span>
+                <span class="flag-value">240</span>
+                <span class="flag-type">Int</span>
+              </div>
+              <div class="flag-row">
+                <span class="flag-check"><svg class="icon"><use href="#i-check"/></svg></span>
+                <span class="flag-name">FFlagDebugFRMQualityLevelOverride</span>
+                <span class="flag-value">1</span>
+                <span class="flag-type">Int</span>
+              </div>
+              <div class="flag-row">
+                <span class="flag-check"><svg class="icon"><use href="#i-check"/></svg></span>
+                <span class="flag-name">DFFlagDisableDPIScale</span>
+                <span class="flag-value">true</span>
+                <span class="flag-type">Bool</span>
+              </div>
+            </div>
+            <ul class="tag-row">
+              <li>Import and export</li>
+              <li>Bulk selection</li>
+              <li>Roll back session</li>
+            </ul>
+          </article>
+
+          <!-- Aplicação -->
+          <article class="card card-span-5 feature-card" data-reveal data-spotlight>
+            <div class="feature-top">
+              <span class="feature-icon"><svg class="icon"><use href="#i-bolt"/></svg></span>
+              <span class="feature-kicker">Application</span>
+            </div>
+            <h3>Writes to the file and applies to memory</h3>
+            <p>
+              BRStrap writes to <code>ClientAppSettings.json</code> without erasing what's already there and applies the flags to the memory of open Roblox clients, so the change takes effect right away.
+            </p>
+            <ul class="check-list">
+              <li><svg class="icon"><use href="#i-check"/></svg> Automatic backup before every write</li>
+              <li><svg class="icon"><use href="#i-check"/></svg> Auto-reapply when the client reverts the file</li>
+              <li><svg class="icon"><use href="#i-check"/></svg> Offsets resolved per build, with local cache</li>
+            </ul>
+          </article>
+
+          <!-- Presets -->
+          <article class="card card-span-4 feature-card" data-reveal data-spotlight>
+            <div class="feature-top">
+              <span class="feature-icon"><svg class="icon"><use href="#i-layers"/></svg></span>
+              <span class="feature-kicker">Presets</span>
+            </div>
+            <h3>A preset for every game</h3>
+            <p>
+              Save the set of flags that works in a game and load it with one click. In presets-only mode, only what's saved in the preset is applied.
+            </p>
+          </article>
+
+          <!-- Modo desempenho -->
+          <article class="card card-span-4 feature-card feature-card-accent" data-reveal data-spotlight>
+            <div class="feature-top">
+              <span class="feature-icon feature-icon-green"><svg class="icon"><use href="#i-gauge"/></svg></span>
+              <span class="feature-kicker">Performance Mode</span>
+            </div>
+            <h3>Extra FPS with one click</h3>
+            <p>
+              It turns on an allowlisted profile that sets graphics quality to minimum, puts Roblox in borderless fullscreen and adjusts power and GPU. Turn it off and everything goes back to normal.
+            </p>
+          </article>
+
+          <!-- IA local -->
+          <article class="card card-span-4 feature-card" data-reveal data-spotlight>
+            <div class="feature-top">
+              <span class="feature-icon feature-icon-violet"><svg class="icon"><use href="#i-cpu"/></svg></span>
+              <span class="feature-kicker">Local AI</span>
+            </div>
+            <h3>An assistant that explains flags</h3>
+            <p>
+              Ask what a flag does, request a full diagnosis or describe the problem. The AI runs offline, using the catalog and the app state, and sends nothing to the internet.
+            </p>
+          </article>
+
+          <!-- Versão e offsets -->
+          <article class="card card-span-4 feature-card" data-reveal data-spotlight>
+            <div class="feature-top">
+              <span class="feature-icon"><svg class="icon"><use href="#i-refresh"/></svg></span>
+              <span class="feature-kicker">Versions and offsets</span>
+            </div>
+            <h3>Keeps up with every Roblox update</h3>
+            <p>
+              The app detects the installed build, warns if the offsets are compatible and lists CDN versions to install. If the cache breaks, the <em>Fix offsets</em> button rebuilds it.
+            </p>
+          </article>
+
+          <!-- Customização -->
+          <article class="card card-span-4 feature-card" data-reveal data-spotlight>
+            <div class="feature-top">
+              <span class="feature-icon"><svg class="icon"><use href="#i-palette"/></svg></span>
+              <span class="feature-kicker">Customization</span>
+            </div>
+            <h3>Colors, background and layout your way</h3>
+            <p>
+              Change the accent and button colors, turn on the translucent glass effect, use a background image and choose between a horizontal or vertical window.
+            </p>
+          </article>
+
+          <!-- Logs e atualizações -->
+          <article class="card card-span-4 feature-card" data-reveal data-spotlight>
+            <div class="feature-top">
+              <span class="feature-icon"><svg class="icon"><use href="#i-history"/></svg></span>
+              <span class="feature-kicker">Logs and updates</span>
+            </div>
+            <h3>Everything logged, nothing hidden</h3>
+            <p>
+              See the session events and the history of flags applied to memory, with search and filter. Updates come from GitHub and have size, SHA-256 and signature checked before installing.
+            </p>
+          </article>
+
+          <!-- CLI -->
+          <article class="card card-span-12 cli-card" data-reveal data-spotlight>
+            <div class="cli-copy">
+              <div class="feature-top">
+                <span class="feature-icon"><svg class="icon"><use href="#i-terminal"/></svg></span>
+                <span class="feature-kicker">Command line</span>
+              </div>
+              <h3>If you prefer, use the command line</h3>
+              <p>
+                The same installation ships with a CLI to apply flags, set the FPS cap, restore a backup or run the built-in tests without opening the window.
+              </p>
+              <ul class="tag-row">
+                <li>--apply</li>
+                <li>--apply-memory</li>
+                <li>--fps</li>
+                <li>--restore</li>
+                <li>--list</li>
+                <li>--selftest</li>
+              </ul>
+            </div>
+            <div class="terminal" role="img" aria-label="Example of BRStrap CLI commands">
+              <div class="terminal-bar">
+                <span class="terminal-dot dot-red"></span>
+                <span class="terminal-dot dot-yellow"></span>
+                <span class="terminal-dot dot-green"></span>
+                <span class="terminal-title">BRStrap.exe</span>
+              </div>
+              <pre class="terminal-body"><code><span class="t-prompt">&gt;</span> BRStrap.exe --list TaskScheduler
+<span class="t-dim">DFIntTaskSchedulerTargetFps = 240</span>
+
+<span class="t-prompt">&gt;</span> BRStrap.exe --fps 144
+<span class="t-ok">FPS cap set: 144</span>
+
+<span class="t-prompt">&gt;</span> BRStrap.exe --apply my-flags.json
+<span class="t-ok">flags applied • backup created</span>
+
+<span class="t-prompt">&gt;</span> BRStrap.exe --restore
+<span class="t-ok">backup restored</span></code></pre>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Galeria / Telas ===== -->
+    <section class="section section-alt" id="telas">
+      <div class="container">
+        <div class="section-head" data-reveal>
+          <span class="eyebrow">Screens</span>
+          <h2>Inside <span class="hl">BRStrap</span>.</h2>
+          <p>Screenshots taken from the 3.0 app itself, no mockups. Click any of them to zoom in.</p>
+        </div>
+
+        <div class="gallery" data-reveal>
+          <div class="gallery-tabs" role="tablist" aria-label="BRStrap screens">
+            <button class="gallery-tab is-active" role="tab" id="tab-home" aria-selected="true" aria-controls="gallery-panel" data-shot="home" type="button">
+              <svg class="icon"><use href="#i-monitor"/></svg> Home
+            </button>
+            <button class="gallery-tab" role="tab" id="tab-flags" aria-selected="false" aria-controls="gallery-panel" tabindex="-1" data-shot="flags" type="button">
+              <svg class="icon"><use href="#i-bookmark"/></svg> FastFlags
+            </button>
+            <button class="gallery-tab" role="tab" id="tab-presets" aria-selected="false" aria-controls="gallery-panel" tabindex="-1" data-shot="presets" type="button">
+              <svg class="icon"><use href="#i-layers"/></svg> Presets
+            </button>
+            <button class="gallery-tab" role="tab" id="tab-settings" aria-selected="false" aria-controls="gallery-panel" tabindex="-1" data-shot="settings" type="button">
+              <svg class="icon"><use href="#i-refresh"/></svg> Settings
+            </button>
+            <button class="gallery-tab" role="tab" id="tab-custom" aria-selected="false" aria-controls="gallery-panel" tabindex="-1" data-shot="custom" type="button">
+              <svg class="icon"><use href="#i-palette"/></svg> Customization
+            </button>
+            <button class="gallery-tab" role="tab" id="tab-assistant" aria-selected="false" aria-controls="gallery-panel" tabindex="-1" data-shot="assistant" type="button">
+              <svg class="icon"><use href="#i-cpu"/></svg> Local AI
+            </button>
+            <button class="gallery-tab" role="tab" id="tab-logs" aria-selected="false" aria-controls="gallery-panel" tabindex="-1" data-shot="logs" type="button">
+              <svg class="icon"><use href="#i-history"/></svg> Logs
+            </button>
+            <button class="gallery-tab" role="tab" id="tab-support" aria-selected="false" aria-controls="gallery-panel" tabindex="-1" data-shot="support" type="button">
+              <svg class="icon"><use href="#i-users"/></svg> Support
+            </button>
+          </div>
+
+          <div class="gallery-panel" id="gallery-panel" role="tabpanel" aria-labelledby="tab-home">
+            <button class="gallery-stage" id="gallery-zoom" type="button" aria-label="Zoom in on screenshot">
+              <img id="gallery-image" src="../assets/shots/home.webp" alt="BRStrap 3.0 Home screen" width="1180" height="790" decoding="async">
+              <span class="gallery-zoom-hint"><svg class="icon"><use href="#i-plus"/></svg> Click to zoom in</span>
+            </button>
+
+            <div class="gallery-bar">
+              <div class="gallery-caption">
+                <h3 id="gallery-title">Home</h3>
+                <p id="gallery-desc">Session summary: Roblox status, loaded flags, offsets, live console, FPS and update notices.</p>
+              </div>
+              <div class="gallery-controls">
+                <span class="gallery-count" id="gallery-count" aria-live="polite">1 / 8</span>
+                <button class="icon-btn" id="gallery-prev" type="button" aria-label="Previous screenshot">
+                  <svg class="icon"><use href="#i-chevron-left"/></svg>
+                </button>
+                <button class="icon-btn" id="gallery-next" type="button" aria-label="Next screenshot">
+                  <svg class="icon"><use href="#i-chevron-right"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Personalize ===== -->
+    <section class="section customize" id="personalize">
+      <div class="container">
+        <div class="section-head" data-reveal>
+          <span class="eyebrow">App theme</span>
+          <h2>Change the color, change the <span class="hl">layout</span>.</h2>
+          <p>In BRStrap 3.0 you can change the accent color, turn on the glass effect and choose between a horizontal or vertical window. Try it right here: it's a simplified preview.</p>
+        </div>
+        <div class="customizer" data-reveal>
+          <div class="customizer-controls">
+            <fieldset class="swatch-group">
+              <legend>Accent color</legend>
+              <div class="swatches" role="radiogroup" aria-label="Accent color">
+                <button class="swatch" type="button" role="radio" aria-checked="true" aria-label="Blue, app default" data-accent="#2f72e8" data-name="Azul (padrão do app)" style="--sw:#2f72e8"><span></span></button>
+                <button class="swatch" type="button" role="radio" aria-checked="false" aria-label="Cyan" data-accent="#14b8a6" data-name="Ciano" style="--sw:#14b8a6" tabindex="-1"><span></span></button>
+                <button class="swatch" type="button" role="radio" aria-checked="false" aria-label="Green" data-accent="#22c55e" data-name="Verde" style="--sw:#22c55e" tabindex="-1"><span></span></button>
+                <button class="swatch" type="button" role="radio" aria-checked="false" aria-label="Violet" data-accent="#a855f7" data-name="Violeta" style="--sw:#a855f7" tabindex="-1"><span></span></button>
+                <button class="swatch" type="button" role="radio" aria-checked="false" aria-label="Pink" data-accent="#ec4899" data-name="Rosa" style="--sw:#ec4899" tabindex="-1"><span></span></button>
+                <button class="swatch" type="button" role="radio" aria-checked="false" aria-label="Orange" data-accent="#f97316" data-name="Laranja" style="--sw:#f97316" tabindex="-1"><span></span></button>
+                <button class="swatch" type="button" role="radio" aria-checked="false" aria-label="Amber" data-accent="#eab308" data-name="Âmbar" style="--sw:#eab308" tabindex="-1"><span></span></button>
+              </div>
+              <p class="swatch-name" id="swatch-name" aria-live="polite">Blue (app default)</p>
+            </fieldset>
+            <div class="switch-row">
+              <div><strong>Glass effect</strong><small>Translucent window with blur</small></div>
+              <button class="switch" type="button" role="switch" aria-checked="false" aria-label="Glass effect" data-toggle="glass"><span></span></button>
+            </div>
+            <div class="layout-row" role="group" aria-label="Window shape">
+              <button class="seg-btn is-active" type="button" aria-pressed="true" data-layout="horizontal">Horizontal</button>
+              <button class="seg-btn" type="button" aria-pressed="false" data-layout="vertical">Vertical</button>
+            </div>
+          </div>
+          <div class="app-mock" id="app-mock" data-layout="horizontal">
+            <div class="mock-bg" aria-hidden="true"></div>
+            <div class="mock-bar"><img class="mock-badge" src="../assets/badge-128.png" alt="" width="20" height="20"><strong>BRStrap</strong><small>3.0</small><span class="mock-dots" aria-hidden="true"></span></div>
+            <div class="mock-body">
+              <div class="mock-nav"><span class="is-active">Home</span><span>FastFlags</span><span>Presets</span><span>Logs</span><span>Settings</span></div>
+              <div class="mock-main">
+                <div class="mock-row"><div class="mock-card"><small>FLAGS LOADED</small><strong>159</strong></div><div class="mock-card"><small>OFFSETS</small><strong>18,073</strong></div><div class="mock-card"><small>ROBLOX</small><strong>Running</strong></div></div>
+                <div class="mock-title"><strong>Welcome to BRStrap</strong><small>simplified window preview</small></div>
+                <div class="mock-actions"><span class="mock-btn is-primary">Apply flags</span><span class="mock-btn">Flag editor</span><span class="mock-btn">Restore backup</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="customizer-foot" data-reveal>The preview is saved only in this browser. In the app, the same options are in <strong>Customization</strong>.</p>
+      </div>
+    </section>
+
+    <!-- ===== Modo Desempenho ===== -->
+    <section class="section perf" id="desempenho">
+      <div class="container">
+        <div class="perf-grid">
+          <div class="perf-copy" data-reveal>
+            <span class="eyebrow eyebrow-green">Performance Mode</span>
+            <h2>More FPS <span class="hl-green">without touching</span> your Windows resolution.</h2>
+            <p class="perf-lead">
+              Turn on Performance Mode and BRStrap applies a conservative profile, with allowlisted flags only, while Roblox is open. Turn the mode off or close the app and everything returns to the original state.
+            </p>
+            <ul class="check-list check-list-lg">
+              <li>
+                <svg class="icon"><use href="#i-check"/></svg>
+                <span><strong>Graphics at minimum:</strong> quality level 1 in <code>GlobalBasicSettings</code>, no grass, simple sky, no MSAA and voxelizer paused.</span>
+              </li>
+              <li>
+                <svg class="icon"><use href="#i-check"/></svg>
+                <span><strong>Borderless fullscreen Roblox</strong> while it's focused, without changing the Windows resolution.</span>
+              </li>
+              <li>
+                <svg class="icon"><use href="#i-check"/></svg>
+                <span><strong>High performance power plan</strong> and dedicated GPU for the Roblox executable.</span>
+              </li>
+              <li>
+                <svg class="icon"><use href="#i-check"/></svg>
+                <span><strong>Game DVR off, Game Mode on</strong> and above-normal priority for Roblox.</span>
+              </li>
+              <li>
+                <svg class="icon"><use href="#i-check"/></svg>
+                <span><strong>Everything reversible:</strong> the original values are saved in <code>system-tweaks.json</code> and restored when you turn it off.</span>
+              </li>
+            </ul>
+
+            <div class="note note-info">
+              <svg class="icon"><use href="#i-info"/></svg>
+              <p>
+                No blocked flags: BRStrap doesn't force a fixed internal resolution. The reduction comes from Roblox's own dynamic resolution at low quality levels, and the interface stays sharp.
+              </p>
+            </div>
+          </div>
+
+          <div class="perf-visual" data-reveal>
+            <div class="perf-glow" aria-hidden="true"></div>
+            <figure class="app-frame perf-frame">
+              <img src="../assets/shots/settings.webp" alt="BRStrap 3.0 Settings screen with Roblox version, offset compatibility and Performance Mode" width="1180" height="1100" loading="lazy" decoding="async">
+            </figure>
+            <div class="perf-badge" aria-hidden="true">
+              <span class="chip-icon chip-icon-green"><svg class="icon"><use href="#i-gauge"/></svg></span>
+              <span><strong>Allowlisted profile</strong><small>reversible when turned off</small></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Segurança / transparência ===== -->
+    <section class="section section-tight" id="seguranca">
+      <div class="container">
+        <div class="section-head" data-reveal>
+          <span class="eyebrow">Transparency</span>
+          <h2>Predictable from start to finish: <span class="hl">you can see what it does</span>.</h2>
+          <p>You know what BRStrap writes, where it writes it and how to undo it. No swapped launcher, hijacked protocol or hidden process.</p>
+        </div>
+
+        <div class="trust-grid">
+          <article class="card trust-card" data-reveal>
+            <span class="feature-icon"><svg class="icon"><use href="#i-undo"/></svg></span>
+            <h3>Backup before writing</h3>
+            <p>Every write creates a backup with a manifest. You can restore the last state in one click, from the home screen or from Settings.</p>
+          </article>
+          <article class="card trust-card" data-reveal>
+            <span class="feature-icon"><svg class="icon"><use href="#i-shield"/></svg></span>
+            <h3>Launcher untouched</h3>
+            <p>BRStrap doesn't touch the Roblox launcher or system protocols. The only thing it does is open the game.</p>
+          </article>
+          <article class="card trust-card" data-reveal>
+            <span class="feature-icon"><svg class="icon"><use href="#i-lock"/></svg></span>
+            <h3>Your data never leaves your PC</h3>
+            <p>Flags, presets, logs and backups live in the BRStrap data folder, inside your user profile. The AI assistant also runs offline.</p>
+          </article>
+          <article class="card trust-card" data-reveal>
+            <span class="feature-icon"><svg class="icon"><use href="#i-shield"/></svg></span>
+            <h3>Update checked before it runs</h3>
+            <p>The installer downloaded by the app only runs after checking size, SHA-256 and Authenticode signature.</p>
+          </article>
+        </div>
+
+        <div class="note note-warn" data-reveal>
+          <svg class="icon"><use href="#i-info"/></svg>
+          <p>
+            <strong>Clean game:</strong> BRStrap does not bypass Byfron/Hyperion, anti-cheat or client protections, and does not modify the Roblox executable. It is a FastFlags and performance manager. Use it responsibly.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Como funciona ===== -->
+    <section class="section section-alt" id="como-funciona">
+      <div class="container">
+        <div class="section-head" data-reveal>
+          <span class="eyebrow">How it works</span>
+          <h2>From download to your first FPS in <span class="hl">just a few minutes</span>.</h2>
+          <p>No setting paths or hunting for the Roblox folder: BRStrap finds the game, takes care of the files and keeps everything up to date.</p>
+        </div>
+
+        <ol class="steps">
+          <li class="step" data-reveal>
+            <span class="step-num">1</span>
+            <h3>Download and install</h3>
+            <p>Run the installer and follow the wizard. BRStrap goes into your user folder and can create shortcuts on the desktop and in the Start menu.</p>
+          </li>
+          <li class="step" data-reveal>
+            <span class="step-num">2</span>
+            <h3>Build your set of flags</h3>
+            <p>Type, paste a JSON or search the catalog of 18,073 flags. When you find a combination that works, save it in Presets.</p>
+          </li>
+          <li class="step" data-reveal>
+            <span class="step-num">3</span>
+            <h3>Hit Apply</h3>
+            <p>BRStrap writes <code>ClientAppSettings.json</code> (with an automatic backup first) and applies it to the memory of Roblox clients that are already open.</p>
+          </li>
+          <li class="step" data-reveal>
+            <span class="step-num">4</span>
+            <h3>Open Roblox and play</h3>
+            <p>What was written to the file applies the next time the game opens, and auto-reapply makes sure nothing gets lost. The FPS cap is on the home screen.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- ===== Download ===== -->
+    <section class="section download" id="download">
+      <div class="container">
+        <div class="download-grid">
+          <div class="download-copy" data-reveal>
+            <span class="eyebrow">Download</span>
+            <h2>Download <span class="hl">BRStrap 3.0</span>.</h2>
+            <p>
+              The installer is 3.4 MB, doesn't ask for sign-up and sends nothing out of your PC. If you don't want to install, use the portable version right next to it.
+            </p>
+
+            <ul class="req-list">
+              <li><svg class="icon"><use href="#i-windows"/></svg> Windows 10 or 11, 64-bit</li>
+              <li><svg class="icon"><use href="#i-cpu"/></svg> .NET Framework 4.8</li>
+              <li><svg class="icon"><use href="#i-monitor"/></svg> Roblox Player installed</li>
+            </ul>
+
+            <div class="note note-info">
+              <svg class="icon"><use href="#i-info"/></svg>
+              <p>
+                Windows SmartScreen may show a warning, because the installer isn't commercially signed. If it appears, click <strong>More info</strong> and then <strong>Run anyway</strong>.
+              </p>
+            </div>
+          </div>
+
+          <div class="download-card" data-reveal>
+            <div class="download-card-head">
+              <img src="../assets/badge-128.png" alt="" width="56" height="56" class="download-badge" decoding="async">
+              <div>
+                <span class="download-os"><svg class="icon"><use href="#i-windows"/></svg> Windows 10/11<span class="os-extra"> · 64-bit</span></span>
+                <h3>BRStrap 3.0</h3>
+              </div>
+              <span class="pill pill-green">v3.0</span>
+            </div>
+
+            <p class="download-desc">
+              Full installer: copies the app to your user programs folder, creates shortcuts and includes the uninstaller.
+            </p>
+
+            <div class="download-actions">
+              <a class="btn btn-primary btn-lg btn-block" href="../downloads/BRstrap-Setup-3.0.exe" download>
+                <svg class="icon"><use href="#i-download"/></svg>
+                Download installer
+                <span class="btn-meta">3.4 MB</span>
+              </a>
+              <a class="btn btn-ghost btn-block" href="../downloads/BRStrap.exe" download>
+                <svg class="icon"><use href="#i-download"/></svg>
+                Portable version (no install)
+                <span class="btn-meta">2.6 MB</span>
+              </a>
+            </div>
+
+            <div class="hash-box">
+              <div class="hash-head">
+                <span>Installer SHA-256</span>
+                <button class="copy-btn" type="button" data-copy="b2f2874aa3e2fa3852a7303509f7a7389399bb5489319015fcbf00cd0ff9e532" aria-label="Copy installer SHA-256">
+                  <svg class="icon"><use href="#i-copy"/></svg>
+                  <span>Copy</span>
+                </button>
+              </div>
+              <code class="hash-value">b2f2874aa3e2fa3852a7303509f7a7389399bb5489319015fcbf00cd0ff9e532</code>
+            </div>
+
+            <div class="download-links">
+              <a href="https://github.com/S7hu/BRstrap/releases" target="_blank" rel="noopener noreferrer">
+                <svg class="icon"><use href="#i-github"/></svg> Releases on GitHub
+                <svg class="icon icon-sm"><use href="#i-external"/></svg>
+              </a>
+              <a href="https://github.com/S7hu/BRstrap" target="_blank" rel="noopener noreferrer">
+                <svg class="icon"><use href="#i-github"/></svg> Source code on GitHub
+                <svg class="icon icon-sm"><use href="#i-external"/></svg>
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== FAQ ===== -->
+    <section class="section section-alt" id="faq">
+      <div class="container container-narrow">
+        <div class="section-head" data-reveal>
+          <span class="eyebrow">FAQ</span>
+          <h2>The questions we <span class="hl">get the most</span>.</h2>
+        </div>
+
+        <div class="faq" data-reveal>
+          <div class="faq-item">
+            <button class="faq-q" id="faq-q1" type="button" aria-expanded="true" aria-controls="faq-a1">
+              <span>Is BRStrap free?</span>
+              <span class="faq-icon" aria-hidden="true"><svg class="icon"><use href="#i-plus"/></svg></span>
+            </button>
+            <div class="faq-a" id="faq-a1" role="region" aria-labelledby="faq-q1">
+              <div class="faq-a-inner"><p>Yes. BRStrap is an open project on GitHub, written and maintained by S7HU. There's no sign-up, subscription or paid version.</p></div>
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-q" id="faq-q2" type="button" aria-expanded="false" aria-controls="faq-a2">
+              <span>What are FastFlags?</span>
+              <span class="faq-icon" aria-hidden="true"><svg class="icon"><use href="#i-plus"/></svg></span>
+            </button>
+            <div class="faq-a" id="faq-a2" role="region" aria-labelledby="faq-q2">
+              <div class="faq-a-inner"><p>They are internal Roblox client settings (the FFlags) that affect rendering, network, interface and performance. BRStrap lets you edit them without memorizing technical names: the built-in catalog includes the type and description of each flag.</p></div>
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-q" id="faq-q3" type="button" aria-expanded="false" aria-controls="faq-a3">
+              <span>Do I need to reinstall when Roblox updates?</span>
+              <span class="faq-icon" aria-hidden="true"><svg class="icon"><use href="#i-plus"/></svg></span>
+            </button>
+            <div class="faq-a" id="faq-a3" role="region" aria-labelledby="faq-q3">
+              <div class="faq-a-inner"><p>No. The app detects the installed build and rebuilds the offset cache per version on its own. If the offsets become incompatible, use <strong>Fix offsets</strong> in Settings. You can also choose or install Roblox versions from the CDN.</p></div>
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-q" id="faq-q4" type="button" aria-expanded="false" aria-controls="faq-a4">
+              <span>Do flags apply with Roblox already open?</span>
+              <span class="faq-icon" aria-hidden="true"><svg class="icon"><use href="#i-plus"/></svg></span>
+            </button>
+            <div class="faq-a" id="faq-a4" role="region" aria-labelledby="faq-q4">
+              <div class="faq-a-inner"><p>Yes. Besides writing <code>ClientAppSettings.json</code>, BRStrap tries to apply them to the memory of the running process. Some changes, like the FPS cap, only fully take effect after restarting the game.</p></div>
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-q" id="faq-q5" type="button" aria-expanded="false" aria-controls="faq-a5">
+              <span>Does BRStrap bypass anti-cheat or Roblox protections?</span>
+              <span class="faq-icon" aria-hidden="true"><svg class="icon"><use href="#i-plus"/></svg></span>
+            </button>
+            <div class="faq-a" id="faq-a5" role="region" aria-labelledby="faq-q5">
+              <div class="faq-a-inner"><p>No. It doesn't touch the executable, doesn't swap the launcher and doesn't get around Byfron/Hyperion or any client protection. Its job is managing FastFlags and Windows performance tweaks, always in a reversible way.</p></div>
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-q" id="faq-q6" type="button" aria-expanded="false" aria-controls="faq-a6">
+              <span>Does my data go anywhere?</span>
+              <span class="faq-icon" aria-hidden="true"><svg class="icon"><use href="#i-plus"/></svg></span>
+            </button>
+            <div class="faq-a" id="faq-a6" role="region" aria-labelledby="faq-q6">
+              <div class="faq-a-inner"><p>No. Flags, presets, backups, logs and the offset cache are stored in <code>%LOCALAPPDATA%\BRStrap</code>. The AI is local and offline. The only external connections are checking Roblox versions and checking for updates on GitHub.</p></div>
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-q" id="faq-q7" type="button" aria-expanded="false" aria-controls="faq-a7">
+              <span>What if I get a flag wrong?</span>
+              <span class="faq-icon" aria-hidden="true"><svg class="icon"><use href="#i-plus"/></svg></span>
+            </button>
+            <div class="faq-a" id="faq-a7" role="region" aria-labelledby="faq-q7">
+              <div class="faq-a-inner"><p>Every write creates an automatic backup with a manifest, and the last backup comes back with one click from the home screen or Settings. On the FastFlags screen you can also roll changes back to the session state.</p></div>
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-q" id="faq-q8" type="button" aria-expanded="false" aria-controls="faq-a8">
+              <span>How do I uninstall BRStrap?</span>
+              <span class="faq-icon" aria-hidden="true"><svg class="icon"><use href="#i-plus"/></svg></span>
+            </button>
+            <div class="faq-a" id="faq-a8" role="region" aria-labelledby="faq-q8">
+              <div class="faq-a-inner"><p>Open <code>BRstrap-Setup-3.0.exe</code> again and click <strong>Uninstall</strong>: the app and shortcuts are removed. Your data in <code>%LOCALAPPDATA%\BRStrap</code> stays on the PC and can be deleted by hand if you want.</p></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Suporte ===== -->
+    <section class="section support" id="suporte">
+      <div class="container">
+        <div class="section-head" data-reveal>
+          <span class="eyebrow">Support</span>
+          <h2>Something went wrong? <span class="hl-blurple">Reach out on Discord.</span></h2>
+          <p>Talk to S7HU or join the partner servers to ask about flags, get help or just hang out.</p>
+        </div>
+
+        <div class="support-grid">
+          <article class="card support-profile" data-reveal data-spotlight>
+            <div class="support-head">
+              <span class="feature-icon feature-icon-blurple"><svg class="icon"><use href="#i-discord"/></svg></span>
+              <span class="feature-kicker">My Discord</span>
+            </div>
+            <h3 class="support-name">S7hu</h3>
+            <p class="support-id-row">
+              <span>ID <code>1528773284202549380</code></span>
+              <button class="copy-btn" type="button" data-copy="1528773284202549380" aria-label="Copy Discord ID">
+                <svg class="icon"><use href="#i-copy"/></svg><span>Copy ID</span>
+              </button>
+            </p>
+            <p class="support-desc">
+              Support, flag questions, partnerships or just to chat. Send a direct message through the profile below.
+            </p>
+            <div class="support-actions">
+              <a class="btn btn-blurple" href="https://discord.com/users/1528773284202549380" target="_blank" rel="noopener noreferrer">
+                <svg class="icon"><use href="#i-discord"/></svg> Open profile
+              </a>
+            </div>
+          </article>
+
+          <div class="card support-servers" data-reveal data-spotlight>
+            <div class="support-head">
+              <span class="feature-icon feature-icon-blurple"><svg class="icon"><use href="#i-users"/></svg></span>
+              <span class="feature-kicker">Servers</span>
+            </div>
+            <ul class="server-list">
+              <li class="server-row">
+                <img src="../assets/server-blr.png" alt="BR Rankings logo" width="48" height="48" loading="lazy" decoding="async">
+                <div class="server-info">
+                  <strong>BR Rankings | BLR</strong>
+                  <span>discord.gg/blrbr</span>
+                </div>
+                <a class="btn btn-blurple btn-sm" href="https://discord.gg/blrbr" target="_blank" rel="noopener noreferrer">Join</a>
+              </li>
+              <li class="server-row">
+                <img src="../assets/server-dr.png" alt="DR Rankings logo" width="48" height="48" loading="lazy" decoding="async">
+                <div class="server-info">
+                  <strong>DR Rankings | BLR</strong>
+                  <span>discord.gg/drrankings</span>
+                </div>
+                <a class="btn btn-blurple btn-sm" href="https://discord.gg/drrankings" target="_blank" rel="noopener noreferrer">Join</a>
+              </li>
+              <li class="server-row">
+                <img src="../assets/server-sr.png" alt="SR Rankings logo" width="48" height="48" loading="lazy" decoding="async">
+                <div class="server-info">
+                  <strong>SR Rankings | BLR</strong>
+                  <span>discord.gg/9DqaXz3vpQ</span>
+                </div>
+                <a class="btn btn-blurple btn-sm" href="https://discord.gg/9DqaXz3vpQ" target="_blank" rel="noopener noreferrer">Join</a>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <p class="support-note" data-reveal>
+          <svg class="icon"><use href="#i-lock"/></svg>
+          All support happens on Discord. Never send your password, token or personal data.
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===== Footer ===== -->
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div class="footer-brand">
+        <a class="brand" href="#inicio" aria-label="BRStrap, home">
+          <img src="../assets/badge-128.png" alt="" width="36" height="36" class="brand-badge">
+          <svg class="brand-hat" viewBox="0 0 64 54" aria-hidden="true"><use href="#i-santahat"/></svg>
+          <span class="brand-text">
+            <span class="brand-name">BRStrap</span>
+            <span class="brand-sub">by S7HU</span>
+          </span>
+        </a>
+        <p>Brazilian flags injector for Roblox on Windows. Made by S7HU.</p>
+      </div>
+
+      <nav class="footer-col" aria-label="Product">
+        <h4>Product</h4>
+        <a href="#recursos">Features</a>
+        <a href="#telas">Screens</a>
+        <a href="#personalize">App theme</a>
+        <a href="#desempenho">Performance Mode</a>
+        <a href="#download">Download</a>
+      </nav>
+
+      <nav class="footer-col" aria-label="Help">
+        <h4>Help</h4>
+        <a href="#como-funciona">How it works</a>
+        <a href="#faq">FAQ</a>
+        <a href="#suporte">Support</a>
+        <a href="https://github.com/S7hu/BRstrap/releases" target="_blank" rel="noopener noreferrer">Updates</a>
+        <a href="https://github.com/S7hu/BRstrap/issues" target="_blank" rel="noopener noreferrer">Report an issue</a>
+      </nav>
+
+      <nav class="footer-col" aria-label="Community">
+        <h4>Community</h4>
+        <a href="https://github.com/S7hu/BRstrap" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://discord.com/users/1528773284202549380" target="_blank" rel="noopener noreferrer">S7HU's Discord</a>
+        <a href="https://discord.gg/blrbr" target="_blank" rel="noopener noreferrer">BR Rankings</a>
+        <a href="https://discord.gg/drrankings" target="_blank" rel="noopener noreferrer">DR Rankings</a>
+      </nav>
+    </div>
+
+    <div class="container footer-bottom">
+      <p>© 2026 S7HU · BRStrap 3.0</p>
+      <p class="natal-greeting">
+        <svg class="icon" aria-hidden="true"><use href="#i-holly"/></svg>
+        Happy holidays and happy flags.
+        <svg class="icon" aria-hidden="true"><use href="#i-holly"/></svg>
+      </p>
+      <p class="footer-disclaimer">
+        BRStrap is an independent project and is not affiliated with, associated with or endorsed by Roblox Corporation. Roblox is a trademark of Roblox Corporation.
+      </p>
+    </div>
+  </footer>
+
+  <!-- ===== Lightbox ===== -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Screenshot viewer" hidden>
+    <button class="lightbox-close" id="lightbox-close" type="button" aria-label="Close viewer">
+      <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+    </button>
+    <button class="lightbox-nav lightbox-prev" id="lightbox-prev" type="button" aria-label="Previous screenshot">
+      <svg class="icon" aria-hidden="true"><use href="#i-chevron-left"/></svg>
+    </button>
+    <figure class="lightbox-figure">
+      <div class="lightbox-stage" id="lightbox-stage">
+        <button class="lightbox-zoom" id="lightbox-zoom" type="button" aria-label="Zoom screenshot to actual size" aria-pressed="false">
+          <img id="lightbox-image" alt="" width="1180" height="790" draggable="false" decoding="async">
+        </button>
+      </div>
+      <figcaption aria-live="polite">
+        <span id="lightbox-caption"></span>
+        <span class="lightbox-count" id="lightbox-count" aria-hidden="true">1 / 8</span>
+        <button class="lightbox-zoom-toggle" id="lightbox-zoom-toggle" type="button" aria-pressed="false">
+          <svg class="icon icon-zoom-in" aria-hidden="true"><use href="#i-zoom-in"/></svg>
+          <svg class="icon icon-zoom-out" aria-hidden="true"><use href="#i-zoom-out"/></svg>
+          <span id="lightbox-zoom-label">Zoom in</span>
+        </button>
+      </figcaption>
+    </figure>
+    <button class="lightbox-nav lightbox-next" id="lightbox-next" type="button" aria-label="Next screenshot">
+      <svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+    </button>
+  </div>
+
+  <!-- ===== Toast ===== -->
+  <button class="to-top" id="to-top" type="button" aria-label="Back to top" title="Back to top">
+    <svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+  </button>
+
+  <canvas class="natal-snow" id="natal-snow" aria-hidden="true"></canvas>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="../i18n/strings.js"></script>
+  <script src="../app.js"></script>
+  <script src="../natal.js"></script>
+</body>
+</html>

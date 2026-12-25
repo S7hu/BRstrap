@@ -14,6 +14,27 @@
     return Array.prototype.slice.call((scope || document).querySelectorAll(selector));
   }
 
+  /* Textos dinâmicos no idioma da página (pt-BR, en ou es). O HTML já vem traduzido;
+     aqui ficam só os trechos que o JS troca na tela. */
+  var I18N = window.BRSTRAP_I18N || {};
+  var LANG = (document.documentElement.getAttribute("lang") || "pt-BR").toLowerCase();
+  var STR = (LANG.indexOf("en") === 0 ? I18N.en : LANG.indexOf("es") === 0 ? I18N.es : I18N.pt) || I18N.pt || {};
+  function pick(section, key, fallback) {
+    var s = STR && STR[section];
+    return s && typeof s[key] === "string" ? s[key] : fallback;
+  }
+
+  /* Caminho até a raiz do site: as páginas em /en/ e /es/ carregam ../app.js,
+     então os arquivos de assets continuam vindo da raiz ("../assets/..."). */
+  var BASE = "";
+  (function () {
+    var current = document.currentScript;
+    if (!current) return;
+    var src = (current.getAttribute("src") || "").split("?")[0].split("#")[0];
+    var idx = src.lastIndexOf("/");
+    if (idx >= 0) BASE = src.slice(0, idx + 1);
+  })();
+
   document.documentElement.classList.add("app-ready");
 
   /* ---------- Toast ---------- */
@@ -62,7 +83,7 @@
     if (!header || !navToggle) return;
     header.classList.toggle("nav-open", open);
     navToggle.setAttribute("aria-expanded", open ? "true" : "false");
-    navToggle.setAttribute("aria-label", open ? "Fechar menu" : "Abrir menu");
+    navToggle.setAttribute("aria-label", open ? pick("nav", "close", "Fechar menu") : pick("nav", "open", "Abrir menu"));
   }
   if (navToggle && nav) {
     navToggle.addEventListener("click", function (e) {
@@ -88,6 +109,30 @@
       if (window.innerWidth > 1020) setNav(false);
     });
   }
+
+  /* ---------- Menu de idioma (details no header) ---------- */
+  var langMenu = $("#lang-menu");
+  if (langMenu) {
+    document.addEventListener("click", function (e) {
+      if (langMenu.open && !langMenu.contains(e.target)) langMenu.open = false;
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && langMenu.open) {
+        langMenu.open = false;
+        var summary = $("summary", langMenu);
+        if (summary) summary.focus();
+      }
+    });
+  }
+  /* Lembra o idioma escolhido para a 404.html (o site em si já é estático por idioma). */
+  $$(".lang-option, .nav-lang-link").forEach(function (link) {
+    link.addEventListener("click", function () {
+      try {
+        var target = (link.getAttribute("hreflang") || "").toLowerCase();
+        window.localStorage.setItem("brstrap-idioma", target.indexOf("en") === 0 ? "en" : target.indexOf("es") === 0 ? "es" : "pt");
+      } catch (err) {}
+    });
+  });
 
   /* ---------- Active nav link ---------- */
   var sectionIds = ["recursos", "telas", "personalize", "desempenho", "como-funciona", "faq", "suporte"];
@@ -154,7 +199,7 @@
   var statEls = $$("[data-count]");
   function formatNumber(value) {
     try {
-      return Math.round(value).toLocaleString("pt-BR");
+      return Math.round(value).toLocaleString((STR && STR.numberLocale) || "pt-BR");
     } catch (err) {
       return String(Math.round(value));
     }
@@ -246,59 +291,71 @@
       key: "home",
       title: "Início",
       desc: "Resumo da sessão: status do Roblox, flags carregadas, offsets, console ao vivo, FPS e avisos de atualização.",
-      src: "assets/shots/home.webp",
+      src: BASE + "assets/shots/home.webp",
       alt: "Tela inicial do BRStrap 3.0 com status do Roblox, flags carregadas, offsets e console ao vivo"
     },
     {
       key: "flags",
       title: "FastFlags",
       desc: "Onde você cadastra, importa, filtra e exporta flags. Também dá para aplicar no Roblox, salvar, reverter a sessão ou escanear offsets pela própria tabela.",
-      src: "assets/shots/flags.webp",
+      src: BASE + "assets/shots/flags.webp",
       alt: "Tela FastFlags do BRStrap 3.0 com formulário de nova flag, busca, filtros e tabela de flags salvas"
     },
     {
       key: "presets",
       title: "Presets",
       desc: "Salva o conjunto atual de flags com um nome e carrega ou apaga quando quiser.",
-      src: "assets/shots/presets.webp",
+      src: BASE + "assets/shots/presets.webp",
       alt: "Tela de Presets do BRStrap 3.0 com o preset salvo e botões para carregar ou apagar"
     },
     {
       key: "settings",
       title: "Configurações",
       desc: "Versão do Roblox, compatibilidade de offsets, Modo Desempenho, backups, catálogo e o resto das opções do app.",
-      src: "assets/shots/settings.webp",
+      src: BASE + "assets/shots/settings.webp",
       alt: "Tela de Configurações do BRStrap 3.0 com versão do Roblox, offsets compatíveis e Modo Desempenho"
     },
     {
       key: "custom",
       title: "Customização",
       desc: "Cor de destaque e dos botões, efeito vidro, imagem de fundo e layout horizontal ou vertical.",
-      src: "assets/shots/custom.webp",
+      src: BASE + "assets/shots/custom.webp",
       alt: "Tela de Customização do BRStrap 3.0 com paleta de cores, efeito vidro e formato da janela"
     },
     {
       key: "assistant",
       title: "IA local",
       desc: "Assistente offline que explica flags, faz diagnóstico do BRStrap e ajuda a achar o problema sem mandar nada para a internet.",
-      src: "assets/shots/assistant.webp",
+      src: BASE + "assets/shots/assistant.webp",
       alt: "Tela de IA local do BRStrap 3.0 com conversa, sugestões de perguntas e painel de estado do app"
     },
     {
       key: "logs",
       title: "Logs",
       desc: "Histórico de injeção, memória e arquivos, com busca, filtro por nível, exportação e fundo claro para leitura.",
-      src: "assets/shots/logs.webp",
+      src: BASE + "assets/shots/logs.webp",
       alt: "Tela de Logs do BRStrap 3.0 com busca, filtros e histórico de flags aplicadas na memória"
     },
     {
       key: "support",
       title: "Suporte",
       desc: "O Discord do S7HU e os servidores da comunidade, com links diretos e botão de copiar.",
-      src: "assets/shots/support.webp",
+      src: BASE + "assets/shots/support.webp",
       alt: "Tela de Suporte do BRStrap 3.0 com perfil do S7hu no Discord e servidores da comunidade"
     }
   ];
+
+  /* Legendas da galeria no idioma da página (os textos acima são o padrão em português). */
+  (function () {
+    var localized = (STR && STR.gallery && STR.gallery.slides) || {};
+    slides.forEach(function (slide) {
+      var t = localized[slide.key];
+      if (!t) return;
+      if (t.title) slide.title = t.title;
+      if (t.desc) slide.desc = t.desc;
+      if (t.alt) slide.alt = t.alt;
+    });
+  })();
 
   var tabs = $$(".gallery-tab");
   var galleryImg = $("#gallery-image");
@@ -370,10 +427,10 @@
     suppressZoomClick = 0;
     if (lightboxZoom) {
       lightboxZoom.setAttribute("aria-pressed", lightboxZoomed ? "true" : "false");
-      lightboxZoom.setAttribute("aria-label", lightboxZoomed ? "Reduzir captura" : "Ampliar captura em tamanho real");
+      lightboxZoom.setAttribute("aria-label", lightboxZoomed ? pick("gallery", "reduceAria", "Reduzir captura") : pick("gallery", "zoomAria", "Ampliar captura em tamanho real"));
     }
     if (lightboxZoomToggle) lightboxZoomToggle.setAttribute("aria-pressed", lightboxZoomed ? "true" : "false");
-    if (lightboxZoomLabel) lightboxZoomLabel.textContent = lightboxZoomed ? "Reduzir" : "Ampliar";
+    if (lightboxZoomLabel) lightboxZoomLabel.textContent = lightboxZoomed ? pick("gallery", "reduceLabel", "Reduzir") : pick("gallery", "zoomLabel", "Ampliar");
     if (lightboxStage) {
       lightboxStage.scrollLeft = 0;
       lightboxStage.scrollTop = 0;
@@ -397,7 +454,7 @@
     var slide = slides[currentSlide];
     lightboxImg.src = slide.src;
     lightboxImg.alt = slide.alt;
-    lightboxCaption.textContent = slide.title + " · captura real do BRStrap 3.0";
+    lightboxCaption.textContent = slide.title + pick("gallery", "captionSuffix", " · captura real do BRStrap 3.0");
     if (lightboxCount) lightboxCount.textContent = (currentSlide + 1) + " / " + slides.length;
     setLightboxZoom(false);
     if (lightboxImg.complete) window.requestAnimationFrame(updateZoomAvailability);
@@ -727,15 +784,15 @@
       copyText(text).then(function (ok) {
         if (ok) {
           button.classList.add("is-copied");
-          if (label) label.textContent = "Copiado!";
+          if (label) label.textContent = pick("copy", "copied", "Copiado!");
           window.clearTimeout(resetTimer);
           resetTimer = window.setTimeout(function () {
             button.classList.remove("is-copied");
             if (label) label.textContent = original;
           }, 1800);
-          showToast("Copiado para a área de transferência");
+          showToast(pick("copy", "ok", "Copiado para a área de transferência"));
         } else {
-          showToast("Não foi possível copiar. Selecione o texto manualmente.");
+          showToast(pick("copy", "fail", "Não foi possível copiar. Selecione o texto manualmente."));
         }
       });
     });
@@ -749,14 +806,21 @@
     var mock = $("#app-mock");
     var glassSwitch = $('[data-toggle="glass"]', customSection);
     var layoutBtns = $$("[data-layout]", customSection).filter(function (el) { return el.classList.contains("seg-btn"); });
-    var preview = { accent: "#2f72e8", name: "Azul (padrão do app)", glass: false, layout: "horizontal" };
+    var COLOR_NAMES = (STR && STR.colors) || {};
+    var PT_COLOR_NAMES = (I18N.pt && I18N.pt.colors) || {};
+    function colorName(hex) {
+      var key = String(hex || "").toLowerCase();
+      return COLOR_NAMES[key] || PT_COLOR_NAMES[key] || "";
+    }
+    var defaultAccent = "#2f72e8";
+    var preview = { accent: defaultAccent, name: colorName(defaultAccent) || "Azul (padrão do app)", glass: false, layout: "horizontal" };
 
     try {
       var saved = JSON.parse(window.localStorage.getItem("brstrap-preview") || "null");
       if (saved && typeof saved.accent === "string" && /^#[0-9a-fA-F]{6}$/.test(saved.accent)) {
         preview = {
-          accent: saved.accent,
-          name: typeof saved.name === "string" ? saved.name : preview.name,
+          accent: saved.accent.toLowerCase(),
+          name: colorName(saved.accent) || (typeof saved.name === "string" ? saved.name : preview.name),
           glass: !!saved.glass,
           layout: saved.layout === "vertical" ? "vertical" : "horizontal"
         };
@@ -788,8 +852,8 @@
 
     swatches.forEach(function (sw, index) {
       sw.addEventListener("click", function () {
-        preview.accent = sw.getAttribute("data-accent");
-        preview.name = sw.getAttribute("data-name") || preview.name;
+        preview.accent = (sw.getAttribute("data-accent") || defaultAccent).toLowerCase();
+        preview.name = colorName(preview.accent) || sw.getAttribute("data-name") || preview.name;
         renderPreview();
         savePreview();
       });

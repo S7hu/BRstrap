@@ -34,6 +34,10 @@
   <meta name="color-scheme" content="dark">
   <link rel="preload" as="image" href="assets/shots/home.webp" fetchpriority="high">
   <link rel="canonical" href="https://s7hu.github.io/BRstrap/">
+  <link rel="alternate" hreflang="pt-BR" href="https://s7hu.github.io/BRstrap/">
+  <link rel="alternate" hreflang="en" href="https://s7hu.github.io/BRstrap/en/">
+  <link rel="alternate" hreflang="es" href="https://s7hu.github.io/BRstrap/es/">
+  <link rel="alternate" hreflang="x-default" href="https://s7hu.github.io/BRstrap/">
   <meta property="og:url" content="https://s7hu.github.io/BRstrap/">
   <meta property="og:type" content="website">
   <meta property="og:title" content="BRStrap 3.0: Injetor de flags BR para Roblox no Windows">
@@ -43,6 +47,8 @@
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Capa do site do BRStrap 3.0 no tema de Natal: badge BR, o título Injetor de flags BR e uma prévia do app.">
   <meta property="og:locale" content="pt_BR">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:locale:alternate" content="es_ES">
   <meta property="og:site_name" content="BRStrap">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="BRStrap 3.0: Injetor de flags BR para Roblox no Windows">
@@ -126,6 +132,7 @@
     <symbol id="i-windows" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M3 5.6l7.4-1v6.9H3V5.6zm8.4-1.2L21 3v8.5h-9.6V4.4zM3 12.5h7.4v6.9L3 18.4v-5.9zm8.4 0H21V21l-9.6-1.4v-7.1z"/></symbol>
     <symbol id="i-snow" viewBox="0 0 24 24"><line x1="2" y1="12" x2="22" y2="12"/><line x1="12" y1="2" x2="12" y2="22"/><path d="m20 16-4-4 4-4"/><path d="m4 8 4 4-4 4"/><path d="m16 4-4 4-4-4"/><path d="m8 20 4-4 4 4"/></symbol>
     <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.7 2.5 4.2 5.5 4.2 9s-1.5 6.5-4.2 9c-2.7-2.5-4.2-5.5-4.2-9S9.3 5.5 12 3z"/></symbol>
     <!-- Enfeites de Natal desenhados à mão (traço de tinta, cores chapadas) -->
     <clipPath id="clip-bauble"><circle cx="20" cy="41.4" r="17.1"/></clipPath>
     <symbol id="i-santahat" viewBox="0 0 64 54">
@@ -265,9 +272,25 @@
         <a href="#como-funciona" class="nav-link">Como funciona</a>
         <a href="#faq" class="nav-link">FAQ</a>
         <a href="#suporte" class="nav-link">Suporte</a>
+        <div class="nav-lang" role="group" aria-label="Idioma">
+          <a class="nav-lang-link is-active" href="./" hreflang="pt-BR" lang="pt-BR" aria-current="true">Português</a>
+          <a class="nav-lang-link" href="en/" hreflang="en" lang="en">English</a>
+          <a class="nav-lang-link" href="es/" hreflang="es" lang="es">Español</a>
+        </div>
       </nav>
 
       <div class="header-actions">
+        <details class="lang-menu" id="lang-menu">
+          <summary class="icon-btn lang-toggle" aria-label="Idioma: Português" title="Idioma">
+            <svg class="icon" aria-hidden="true"><use href="#i-globe"/></svg>
+            <span class="lang-code" lang="pt-BR">PT</span>
+          </summary>
+          <ul class="lang-list">
+            <li><a class="lang-option is-active" href="./" hreflang="pt-BR" lang="pt-BR" aria-current="true">Português</a></li>
+            <li><a class="lang-option" href="en/" hreflang="en" lang="en">English</a></li>
+            <li><a class="lang-option" href="es/" hreflang="es" lang="es">Español</a></li>
+          </ul>
+        </details>
         <button class="icon-btn tema-toggle" id="tema-toggle" type="button" aria-pressed="true" aria-label="Voltar ao tema normal" title="Voltar ao tema normal">
           <svg class="icon icon-normal" aria-hidden="true"><use href="#i-snow"/></svg>
           <svg class="icon icon-natal" aria-hidden="true"><use href="#i-sun"/></svg>
@@ -1264,6 +1287,7 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+  <script src="i18n/strings.js"></script>
   <script src="app.js"></script>
   <script src="natal.js"></script>
 </body>

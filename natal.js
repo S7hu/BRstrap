@@ -13,6 +13,9 @@
   var themeMeta = document.querySelector('meta[name="theme-color"]');
   var canvas = document.getElementById("natal-snow");
   var STORAGE_KEY = "brstrap-natal-ativo";
+  var I18N = window.BRSTRAP_I18N || {};
+  var LANG = (root.getAttribute("lang") || "pt-BR").toLowerCase();
+  var THEME_STR = ((LANG.indexOf("en") === 0 ? I18N.en : LANG.indexOf("es") === 0 ? I18N.es : I18N.pt) || I18N.pt || {}).theme || {};
 
   var motionQuery = window.matchMedia
     ? window.matchMedia("(prefers-reduced-motion: reduce)")
@@ -422,7 +425,7 @@
     if (themeMeta) themeMeta.setAttribute("content", isNatal ? "#07130f" : "#0a0c10");
     if (!toggle) return;
 
-    var label = isNatal ? "Voltar ao tema normal" : "Ativar tema de Natal";
+    var label = isNatal ? (THEME_STR.toNormal || "Voltar ao tema normal") : (THEME_STR.toNatal || "Ativar tema de Natal");
     toggle.setAttribute("aria-pressed", isNatal ? "true" : "false");
     toggle.setAttribute("aria-label", label);
     toggle.setAttribute("title", label);
