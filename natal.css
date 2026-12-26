@@ -1332,6 +1332,11 @@ html[data-tema="natal"] .to-top {
     margin-left: auto;
     margin-right: auto;
   }
+  /* Abaixo de 1020px o styles.css centraliza o cabeçalho; o raminho acompanha. */
+  html[data-tema="natal"] .section-head:not(.section-head-center) h2::after {
+    margin-left: auto;
+    margin-right: auto;
+  }
   html[data-tema="natal"] .stat {
     border-top-color: var(--line);
     border-left-color: var(--line);

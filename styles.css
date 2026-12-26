@@ -3595,6 +3595,9 @@ h1, h2, h3 {
   font-size: 1.02rem;
   line-height: 1.66;
 }
+.section-head > h2:last-child {
+  margin-bottom: 0;
+}
 
 /* Botões */
 .btn {
