@@ -4,6 +4,12 @@ FastFlags para Roblox no Windows. Feito por S7HU.
 
 O BRStrap grava as flags no `ClientAppSettings.json` e, com o Roblox já aberto, aplica na memória do processo para valer na hora. Também cuida do resto: versões do Roblox, offsets por build, presets, backups e logs.
 
+## Download
+
+- Site: https://s7hu.github.io/BRstrap/
+- Última versão: https://github.com/S7hu/BRstrap/releases/latest (`v3.0.0`: instalador `BRstrap-Setup-3.0.exe` e portátil `BRStrap.exe`)
+- Código-fonte: branch `main` deste repositório
+
 ## O que tem
 
 - Catálogo com ~18 mil flags no `offsets.json`, completado com as flags encontradas no build instalado do Roblox (inclusive as que não existiam no snapshot, como `CLI*`, `HTTP2CLI*`, `RBXASSERT_CLI*`, `mi_option_*` e `k*`).
