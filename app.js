@@ -1005,28 +1005,36 @@
       return;
     }
 
-    window.fetch(API, { headers: { Accept: "application/vnd.github+json" }, cache: "no-store" })
-      .then(function (response) {
-        if (!response.ok) throw new Error("HTTP " + response.status);
-        return response.json();
-      })
-      .then(function (releases) {
-        if (!Array.isArray(releases)) throw new Error("resposta inesperada");
-        var nextInstaller = 0;
-        var nextPortable = 0;
-        releases.forEach(function (rel) {
-          if (!rel || !Array.isArray(rel.assets)) return;
-          rel.assets.forEach(function (asset) {
-            if (!asset || typeof asset.download_count !== "number" || !asset.name) return;
-            if (/^BRstrap-Setup-.*\.exe$/i.test(asset.name)) nextInstaller += asset.download_count;
-            else if (/^BRStrap\.exe$/i.test(asset.name)) nextPortable += asset.download_count;
+    function load(attempt) {
+      window.fetch(API, { headers: { Accept: "application/vnd.github+json" }, cache: "no-store" })
+        .then(function (response) {
+          if (!response.ok) throw new Error("HTTP " + response.status);
+          return response.json();
+        })
+        .then(function (releases) {
+          if (!Array.isArray(releases)) throw new Error("resposta inesperada");
+          var nextInstaller = 0;
+          var nextPortable = 0;
+          releases.forEach(function (rel) {
+            if (!rel || !Array.isArray(rel.assets)) return;
+            rel.assets.forEach(function (asset) {
+              if (!asset || typeof asset.download_count !== "number" || !asset.name) return;
+              if (/^BRstrap-Setup-.*\.exe$/i.test(asset.name)) nextInstaller += asset.download_count;
+              else if (/^BRStrap\.exe$/i.test(asset.name)) nextPortable += asset.download_count;
+            });
           });
+          var data = { installer: nextInstaller, portable: nextPortable, savedAt: Date.now() };
+          applyCounts(data);
+          writeCache(data);
+          render();
+        })
+        .catch(function () {
+          /* Uma nova tentativa em caso de falha passageira de rede; se falhar
+             de novo (limite da API ou bloqueio), o bloco fica oculto. */
+          if (attempt < 1) window.setTimeout(function () { load(attempt + 1); }, 1500);
         });
-        var data = { installer: nextInstaller, portable: nextPortable, savedAt: Date.now() };
-        applyCounts(data);
-        writeCache(data);
-        render();
-      })
-      .catch(function () {});
+    }
+
+    load(0);
   })();
 })();
