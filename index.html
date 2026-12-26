@@ -1053,7 +1053,8 @@
       <div class="container">
         <div class="perf-grid">
           <div class="perf-copy" data-reveal>
-            <span class="eyebrow eyebrow-green">Modo Desempenho</span>
+            <h2 class="sr-only">Modo Desempenho</h2>
+            <span class="eyebrow eyebrow-green" aria-hidden="true">Modo Desempenho</span>
             <p class="perf-lead">
               O Modo Desempenho fica em Configurações e não grava flags: nada é adicionado ao <code>ClientAppSettings.json</code>
               nem à memória do Roblox. As flags continuam vindo dos seus presets e ajustes manuais.
@@ -1112,7 +1113,8 @@
     <section class="section section-tight" id="seguranca">
       <div class="container">
         <div class="section-head" data-reveal>
-          <span class="eyebrow">Transparência</span>
+          <h2 class="sr-only">Transparência</h2>
+          <span class="eyebrow" aria-hidden="true">Transparência</span>
           <p>O BRStrap mostra o que grava, onde grava e como desfazer. Nada de launcher trocado, protocolo sequestrado ou processo escondido.</p>
         </div>
 
@@ -1220,7 +1222,7 @@
             </div>
 
             <p class="download-desc">
-              Instalador completo: copia o app para a pasta de programas do usuário, cria atalhos e traz o desinstalador.
+              Instalador completo: copia o app para a pasta de programas do usuário, cria atalhos e traz o desinstalador. Build final de 26/12/2026.
             </p>
 
             <div class="download-actions">
@@ -1338,6 +1340,46 @@
             </button>
             <div class="faq-a" id="faq-a6" role="region" aria-labelledby="faq-q6">
               <div class="faq-a-inner"><p>Abra o <code>BRstrap-Setup-3.0.exe</code> de novo e clique em <strong>Desinstalar</strong>: o app e os atalhos saem. Seus dados em <code>%LOCALAPPDATA%\BRStrap</code> continuam no PC e podem ser apagados na mão se você quiser.</p></div>
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-q" id="faq-q7" type="button" aria-expanded="false" aria-controls="faq-a7">
+              <span>Por que o Windows ou o antivírus mostra aviso?</span>
+              <span class="faq-icon" aria-hidden="true"><svg class="icon"><use href="#i-plus"/></svg></span>
+            </button>
+            <div class="faq-a" id="faq-a7" role="region" aria-labelledby="faq-q7">
+              <div class="faq-a-inner"><p>Os executáveis não têm assinatura comercial, e o BRStrap lê e grava flags na memória do Roblox; por isso o SmartScreen e alguns antivírus podem mostrar aviso. No aviso do Windows, clique em Mais informações e depois em Executar assim mesmo. O instalador baixado pelo próprio app só roda depois de conferir tamanho, SHA-256 e assinatura Authenticode; se nada confirmar, o arquivo é recusado e apagado. O SHA-256 também está publicado nesta página e no GitHub.</p></div>
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-q" id="faq-q8" type="button" aria-expanded="false" aria-controls="faq-a8">
+              <span>Como atualizar o BRStrap?</span>
+              <span class="faq-icon" aria-hidden="true"><svg class="icon"><use href="#i-plus"/></svg></span>
+            </button>
+            <div class="faq-a" id="faq-a8" role="region" aria-labelledby="faq-q8">
+              <div class="faq-a-inner"><p>Na tela Atualizações do app, clique em Verificar agora. Se houver versão nova, Baixar e instalar baixa o instalador, e o app fecha, instala e abre de novo. Antes de executar, o app confere tamanho, SHA-256 e assinatura Authenticode; se nada confirmar, recusa e apaga o arquivo. A checagem automática fica desligada, mas Verificar agora funciona sempre. Também dá para baixar o instalador nesta página ou em Versões no GitHub e rodar por cima: configurações, presets, backups e logs ficam em %LOCALAPPDATA%\BRStrap e continuam lá.</p></div>
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-q" id="faq-q9" type="button" aria-expanded="false" aria-controls="faq-a9">
+              <span>Ativei uma flag e não vi efeito. O que conferir?</span>
+              <span class="faq-icon" aria-hidden="true"><svg class="icon"><use href="#i-plus"/></svg></span>
+            </button>
+            <div class="faq-a" id="faq-a9" role="region" aria-labelledby="faq-q9">
+              <div class="faq-a-inner"><p>Confira se a flag está marcada como ativa em FastFlags (não só salva) e se o modo presets da BR não está ligado, porque ele aplica só as flags de presets salvos. Reinicie o Roblox com o BRStrap aberto: o arquivo vale na próxima abertura e, com o jogo aberto, o app tenta aplicar na memória. Se o cache de offsets estiver desatualizado ou ilegível, use Corrigir offsets em Configurações. Algumas flags podem não existir neste build ou o valor pode não ser aceito: veja os WARN na tela Logs. Teste uma flag por vez.</p></div>
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-q" id="faq-q10" type="button" aria-expanded="false" aria-controls="faq-a10">
+              <span>Funciona em Windows 32 bits ou anterior ao Windows 10?</span>
+              <span class="faq-icon" aria-hidden="true"><svg class="icon"><use href="#i-plus"/></svg></span>
+            </button>
+            <div class="faq-a" id="faq-a10" role="region" aria-labelledby="faq-q10">
+              <div class="faq-a-inner"><p>Não. O BRStrap é feito para Windows 10 ou 11 de 64 bits, com .NET Framework 4.8 e o Roblox Player instalado. O executável é compilado só para x64, então não roda em Windows de 32 bits; versões anteriores ao Windows 10 não são suportadas.</p></div>
             </div>
           </div>
         </div>
