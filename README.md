@@ -8,7 +8,14 @@ O BRStrap grava as flags no `ClientAppSettings.json` e, com o Roblox já aberto,
 
 - Site: https://s7hu.github.io/BRstrap/
 - Última versão: https://github.com/S7hu/BRstrap/releases/latest (`v3.0.0`: instalador `BRstrap-Setup-3.0.exe` e portátil `BRStrap.exe`)
-- Código-fonte: branch `main` deste repositório
+- Código-fonte: branch `main` deste repositório privado
+
+## Repositórios
+
+- `S7hu/BRStrap-3.0` (privado): código-fonte (`main`), branch `gh-pages` e releases.
+- `S7hu/BRstrap` (público): só `README.md`, `assets/brstrap-badge.png`, branch `gh-pages` (site publicado) e releases (`v3.0.0`). Não tem código-fonte.
+- `S7hu/BRstrap-historico` (privado): histórico antigo do repositório público, com Pages desligado.
+- O app já instalado usa `https://api.github.com/repos/S7hu/BRstrap/releases/latest` para atualizações e `https://cdn.jsdelivr.net/gh/S7hu/BRstrap@main/assets/brstrap-badge.png` como ícone do Discord Rich Presence. Mantenha o `main` público com `README.md` e `assets/brstrap-badge.png`.
 
 ## O que tem
 
