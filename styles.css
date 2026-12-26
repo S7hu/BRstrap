@@ -1604,6 +1604,54 @@ h1, h2, h3, h4 {
   flex-direction: column;
   gap: 10px;
 }
+.download-count {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 11px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.025);
+  color: var(--text-soft);
+}
+.download-count[hidden] {
+  display: none;
+}
+.download-count > .icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 3px;
+  color: var(--green);
+}
+.download-count-text {
+  min-width: 0;
+}
+.download-count p {
+  margin: 0;
+}
+.download-count-total {
+  color: var(--text);
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+.download-count-total strong {
+  color: var(--green);
+  font-family: var(--mono);
+  font-size: 0.95em;
+  font-weight: 700;
+}
+.download-count-split {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 0.76rem;
+  line-height: 1.45;
+}
+html[data-tema="natal"] .download-count {
+  border-color: rgba(127, 214, 164, 0.22);
+  background: rgba(127, 214, 164, 0.06);
+}
 .hash-box {
   margin-top: 18px;
   padding: 12px 14px;

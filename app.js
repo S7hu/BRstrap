@@ -941,4 +941,92 @@
       if (brand && reduceMotion) brand.focus({ preventScroll: true });
     });
   }
+
+  /* ---------- Downloads no GitHub (contagem real das releases) ---------- */
+  (function () {
+    var box = $("[data-downloads]");
+    if (!box || typeof window.fetch !== "function") return;
+
+    /* O numero vem da API publica do GitHub. Se falhar (limite de requisicoes,
+       sem rede ou bloqueio), o bloco continua oculto. */
+    var API = "https://api.github.com/repos/S7hu/BRstrap/releases?per_page=100";
+    var CACHE_KEY = "brstrap-downloads-v1";
+    var CACHE_TTL = 10 * 60 * 1000;
+    var installer = 0;
+    var portable = 0;
+    var total = 0;
+
+    function applyCounts(data) {
+      if (!data || typeof data.installer !== "number" || typeof data.portable !== "number") return;
+      installer = data.installer;
+      portable = data.portable;
+      total = installer + portable;
+    }
+
+    function readCache() {
+      try {
+        var raw = window.localStorage.getItem(CACHE_KEY);
+        if (!raw) return null;
+        var data = JSON.parse(raw);
+        if (!data || !data.savedAt || Date.now() - data.savedAt > CACHE_TTL) return null;
+        return data;
+      } catch (err) {
+        return null;
+      }
+    }
+
+    function writeCache(data) {
+      try {
+        window.localStorage.setItem(CACHE_KEY, JSON.stringify(data));
+      } catch (err) {}
+    }
+
+    function render() {
+      var labels = STR.downloads;
+      if (!labels) return;
+      var locale = (I18N[LANG.indexOf("en") === 0 ? "en" : LANG.indexOf("es") === 0 ? "es" : "pt"] || {}).numberLocale || "pt-BR";
+      var fmt = function (n) {
+        try { return new Intl.NumberFormat(locale).format(n); } catch (err) { return String(n); }
+      };
+      var numberEl = $("[data-downloads-total]", box);
+      var labelEl = $("[data-downloads-label]", box);
+      var splitEl = $("[data-downloads-split]", box);
+      if (!numberEl || !labelEl || !splitEl) return;
+      numberEl.textContent = fmt(total);
+      labelEl.textContent = total === 1 ? labels.one : labels.many;
+      splitEl.textContent = labels.installer + ": " + fmt(installer) + " · " + labels.portable + ": " + fmt(portable);
+      box.hidden = false;
+    }
+
+    var cached = readCache();
+    if (cached) {
+      applyCounts(cached);
+      render();
+      return;
+    }
+
+    window.fetch(API, { headers: { Accept: "application/vnd.github+json" }, cache: "no-store" })
+      .then(function (response) {
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        return response.json();
+      })
+      .then(function (releases) {
+        if (!Array.isArray(releases)) throw new Error("resposta inesperada");
+        var nextInstaller = 0;
+        var nextPortable = 0;
+        releases.forEach(function (rel) {
+          if (!rel || !Array.isArray(rel.assets)) return;
+          rel.assets.forEach(function (asset) {
+            if (!asset || typeof asset.download_count !== "number" || !asset.name) return;
+            if (/^BRstrap-Setup-.*\.exe$/i.test(asset.name)) nextInstaller += asset.download_count;
+            else if (/^BRStrap\.exe$/i.test(asset.name)) nextPortable += asset.download_count;
+          });
+        });
+        var data = { installer: nextInstaller, portable: nextPortable, savedAt: Date.now() };
+        applyCounts(data);
+        writeCache(data);
+        render();
+      })
+      .catch(function () {});
+  })();
 })();

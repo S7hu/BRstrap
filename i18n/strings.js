@@ -8,6 +8,7 @@ window.BRSTRAP_I18N = {
     numberLocale: "pt-BR",
     nav: { open: "Abrir menu", close: "Fechar menu" },
     theme: { toNormal: "Voltar ao tema normal", toNatal: "Ativar tema de Natal" },
+    downloads: { one: "download no GitHub", many: "downloads no GitHub", installer: "Instalador", portable: "Portátil" },
     gallery: {
       prev: "Captura anterior",
       next: "Próxima captura",
@@ -85,6 +86,7 @@ window.BRSTRAP_I18N = {
     numberLocale: "en-US",
     nav: { open: "Open menu", close: "Close menu" },
     theme: { toNormal: "Back to the normal theme", toNatal: "Turn on the Christmas theme" },
+    downloads: { one: "download on GitHub", many: "downloads on GitHub", installer: "Installer", portable: "Portable" },
     gallery: {
       prev: "Previous screenshot",
       next: "Next screenshot",
@@ -162,6 +164,7 @@ window.BRSTRAP_I18N = {
     numberLocale: "es-ES",
     nav: { open: "Abrir menú", close: "Cerrar menú" },
     theme: { toNormal: "Volver al tema normal", toNatal: "Activar el tema de Navidad" },
+    downloads: { one: "descarga en GitHub", many: "descargas en GitHub", installer: "Instalador", portable: "Portátil" },
     gallery: {
       prev: "Captura anterior",
       next: "Captura siguiente",
