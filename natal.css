@@ -868,6 +868,52 @@ html[data-tema="natal"] .gallery-count {
   color: #93a697;
 }
 
+/* ---------- Opções por tela ---------- */
+html[data-tema="natal"] .options {
+  border-color: var(--line);
+  background: linear-gradient(180deg, #0f221a, #0b1a14);
+}
+html[data-tema="natal"] .opt-tab {
+  border-color: var(--line);
+  background: rgba(242, 196, 90, 0.03);
+  color: #93a697;
+}
+html[data-tema="natal"] .opt-tab:hover {
+  border-color: var(--line-strong);
+  background: rgba(242, 196, 90, 0.07);
+  color: var(--cream);
+}
+html[data-tema="natal"] .opt-tab.is-active {
+  border-color: rgba(242, 196, 90, 0.42);
+  background: rgba(226, 86, 74, 0.14);
+  color: var(--cream);
+  box-shadow: 0 12px 26px -18px rgba(0, 0, 0, 0.9);
+}
+html[data-tema="natal"] .opt-panel {
+  border-color: var(--line);
+  background: #07120e;
+}
+html[data-tema="natal"] .opt-icon {
+  border-color: rgba(242, 196, 90, 0.28);
+  background: rgba(242, 196, 90, 0.08);
+  color: var(--gold);
+}
+html[data-tema="natal"] .opt-kicker {
+  color: var(--gold);
+}
+html[data-tema="natal"] .opt-head {
+  border-bottom-color: var(--line);
+}
+html[data-tema="natal"] .opt-head h3 {
+  color: var(--cream);
+}
+html[data-tema="natal"] .opt-list li {
+  border-bottom-color: rgba(242, 196, 90, 0.09);
+}
+html[data-tema="natal"] .opt-key {
+  color: var(--cream);
+}
+
 /* ---------- Modo Desempenho ---------- */
 html[data-tema="natal"] .perf-glow {
   background: radial-gradient(circle at 50% 50%, rgba(127, 214, 164, 0.32), rgba(242, 196, 90, 0.12) 48%, transparent 70%);

@@ -135,7 +135,7 @@
   });
 
   /* ---------- Active nav link ---------- */
-  var sectionIds = ["recursos", "telas", "personalize", "desempenho", "como-funciona", "faq", "suporte"];
+  var sectionIds = ["recursos", "telas", "opcoes", "personalize", "desempenho", "faq", "suporte"];
   var navLinks = {};
   sectionIds.forEach(function (id) {
     var link = $('.nav-link[href="#' + id + '"]');
@@ -290,58 +290,65 @@
     {
       key: "home",
       title: "Início",
-      desc: "Resumo da sessão: status do Roblox, flags carregadas, offsets, console ao vivo, FPS e avisos de atualização.",
+      desc: "Status do Roblox, flags carregadas, offsets, perfil público, acesso rápido, Auto-reapply, framecap, console ao vivo e avisos de atualização.",
       src: BASE + "assets/shots/home.webp",
-      alt: "Tela inicial do BRStrap 3.0 com status do Roblox, flags carregadas, offsets e console ao vivo"
+      alt: "Tela inicial do BRStrap 3.0 com status do Roblox, flags carregadas, offsets, perfil público e console ao vivo"
     },
     {
       key: "flags",
       title: "FastFlags",
-      desc: "Onde você cadastra, importa, filtra e exporta flags. Também dá para aplicar no Roblox, salvar, reverter a sessão ou escanear offsets pela própria tabela.",
+      desc: "Formulário de nova flag, busca no catálogo, filtros, tabela com origem e os botões para aplicar, importar, exportar, escanear offsets ou reverter a sessão.",
       src: BASE + "assets/shots/flags.webp",
       alt: "Tela FastFlags do BRStrap 3.0 com formulário de nova flag, busca, filtros e tabela de flags salvas"
     },
     {
       key: "presets",
       title: "Presets",
-      desc: "Salva o conjunto atual de flags com um nome e carrega ou apaga quando quiser.",
+      desc: "Seus presets salvos e os cinco Presets da BR prontos, com resumo por categoria, prévia das flags, Selecionar, Recarregar e Salvar como preset da BR.",
       src: BASE + "assets/shots/presets.webp",
-      alt: "Tela de Presets do BRStrap 3.0 com o preset salvo e botões para carregar ou apagar"
-    },
-    {
-      key: "settings",
-      title: "Configurações",
-      desc: "Versão do Roblox, compatibilidade de offsets, Modo Desempenho, backups, catálogo e o resto das opções do app.",
-      src: BASE + "assets/shots/settings.webp",
-      alt: "Tela de Configurações do BRStrap 3.0 com versão do Roblox, offsets compatíveis e Modo Desempenho"
+      alt: "Tela de Presets do BRStrap 3.0 com presets salvos, Presets da BR e botões para ver flags, selecionar ou recarregar"
     },
     {
       key: "custom",
       title: "Customização",
-      desc: "Cor de destaque e dos botões, efeito vidro, imagem de fundo e layout horizontal ou vertical.",
+      desc: "Cor de destaque e dos botões, efeito vidro em três intensidades, formato horizontal ou vertical, efeitos do Strap e fundo com imagem ou GIF animado.",
       src: BASE + "assets/shots/custom.webp",
-      alt: "Tela de Customização do BRStrap 3.0 com paleta de cores, efeito vidro e formato da janela"
-    },
-    {
-      key: "assistant",
-      title: "IA local",
-      desc: "Assistente offline que explica flags, faz diagnóstico do BRStrap e ajuda a achar o problema sem mandar nada para a internet.",
-      src: BASE + "assets/shots/assistant.webp",
-      alt: "Tela de IA local do BRStrap 3.0 com conversa, sugestões de perguntas e painel de estado do app"
+      alt: "Tela de Customização do BRStrap 3.0 com paleta de cores, efeito vidro, formato da janela, efeitos e fundo do Strap"
     },
     {
       key: "logs",
       title: "Logs",
-      desc: "Histórico de injeção, memória e arquivos, com busca, filtro por nível, exportação e fundo claro para leitura.",
+      desc: "Injeção, memória e arquivos sincronizados ao vivo, com busca, filtros por nível e por fonte, Executores, Flags na memória e exportação do histórico.",
       src: BASE + "assets/shots/logs.webp",
-      alt: "Tela de Logs do BRStrap 3.0 com busca, filtros e histórico de flags aplicadas na memória"
+      alt: "Tela de Logs do BRStrap 3.0 com busca, filtros, monitor de executores e histórico de flags aplicadas na memória"
+    },
+    {
+      key: "assistant",
+      title: "IA local",
+      desc: "Assistente offline que explica flags, diagnostica o BRStrap, sugere correções e lê o estado do app no painel Estado agora, sem mandar nada para a internet.",
+      src: BASE + "assets/shots/assistant.webp",
+      alt: "Tela de IA local do BRStrap 3.0 com conversa, perguntas rápidas e painel Estado agora"
+    },
+    {
+      key: "update",
+      title: "Atualizar",
+      desc: "Compara a versão instalada com a última release do GitHub, mostra as novidades e confere tamanho, SHA-256 e assinatura antes de instalar.",
+      src: BASE + "assets/shots/update.webp",
+      alt: "Tela Atualizar do BRStrap 3.0 com a versão instalada, a última release do GitHub e o botão de baixar e instalar"
     },
     {
       key: "support",
       title: "Suporte",
-      desc: "O Discord do S7HU e os servidores da comunidade, com links diretos e botão de copiar.",
+      desc: "O Discord do S7HU e os servidores da comunidade, com links diretos, botão de copiar e orientações para pedir ajuda com segurança.",
       src: BASE + "assets/shots/support.webp",
       alt: "Tela de Suporte do BRStrap 3.0 com perfil do S7hu no Discord e servidores da comunidade"
+    },
+    {
+      key: "settings",
+      title: "Configurações",
+      desc: "Versão do Roblox e offsets, perfil público, Modo Desempenho, resolução interna, backups, catálogo e diagnóstico, tudo salvo automaticamente.",
+      src: BASE + "assets/shots/settings.webp",
+      alt: "Tela de Configurações do BRStrap 3.0 com versão do Roblox, offsets e opções de desempenho"
     }
   ];
 
@@ -718,6 +725,44 @@
     });
 
     selectSlide(0, { immediate: true });
+  }
+
+  /* ---------- Opções por tela ---------- */
+  var optSection = $("#opcoes");
+  if (optSection) {
+    var optTabs = $$(".opt-tab", optSection);
+    var optPanels = $$(".opt-panel", optSection);
+    function selectOption(index, focus) {
+      if (!optTabs.length) return;
+      index = ((index % optTabs.length) + optTabs.length) % optTabs.length;
+      optTabs.forEach(function (tab, i) {
+        var active = i === index;
+        tab.classList.toggle("is-active", active);
+        tab.setAttribute("aria-selected", active ? "true" : "false");
+        tab.setAttribute("tabindex", active ? "0" : "-1");
+        if (focus && active) tab.focus();
+      });
+      optPanels.forEach(function (panel) {
+        var active = panel.getAttribute("data-opt-panel") === optTabs[index].getAttribute("data-opt");
+        panel.hidden = !active;
+      });
+    }
+    optTabs.forEach(function (tab, index) {
+      tab.addEventListener("click", function () {
+        selectOption(index, false);
+      });
+      tab.addEventListener("keydown", function (e) {
+        var next = null;
+        if (e.key === "ArrowRight") next = (index + 1) % optTabs.length;
+        else if (e.key === "ArrowLeft") next = (index - 1 + optTabs.length) % optTabs.length;
+        else if (e.key === "Home") next = 0;
+        else if (e.key === "End") next = optTabs.length - 1;
+        if (next === null) return;
+        e.preventDefault();
+        selectOption(next, true);
+      });
+    });
+    selectOption(0, false);
   }
 
   /* ---------- FAQ accordion ---------- */
