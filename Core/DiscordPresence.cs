@@ -15,30 +15,11 @@ namespace BRStrap.Core
         // Public client id used by the app.
         private const string ClientId = "1522680215409660155";
 
-        // Real icons of the three BR Rankings communities, served by Discord's
-        // own CDN. They do not depend on an external image host and are the
-        // same pictures shown on the support page.
-        private static readonly string[] LogoUrls = new string[]
-        {
-            "https://cdn.discordapp.com/icons/1576664934438277380/" +
-                "3d76670e60247b11e397f80a3a53c656.png?size=512",
-            "https://cdn.discordapp.com/icons/1454985051539378327/" +
-                "dbc8213f26b75447e60a409cdf7ada0f.png?size=512",
-            "https://cdn.discordapp.com/icons/1472183134916186326/" +
-                "c4acab02d04290b1552d4c83d55ad71a.png?size=512"
-        };
-
-        private static readonly string[] LogoNames = new string[]
-        {
-            "BR Rankings | BLR",
-            "DR Rankings | BLR",
-            "SR Rankings | BLR"
-        };
-
-        // Small badge over the server icon. Hosted by jsDelivr, which serves
-        // the repository file as a regular image instead of raw text.
-        private const string BadgeUrl =
+        // BRstrap's own icon. Hosted by jsDelivr, which serves the repository
+        // file as a regular image instead of raw text.
+        private const string LogoUrl =
             "https://cdn.jsdelivr.net/gh/S7hu/BRstrap@main/assets/brstrap-badge.png";
+        private const string LogoName = "BRstrap";
 
         private const string ServerUrl = "https://discord.gg/blrbr";
         private const string RepoUrl = "https://github.com/S7hu/BRstrap";
@@ -56,8 +37,6 @@ namespace BRStrap.Core
         private long _sentRevision = -1;
         private string _details = "Roblox rodando";
         private string _state = "0 flags";
-        private int _logoIndex;
-        private long _logoAt = Now();
 
         public DiscordPresence(bool enabled)
         {
@@ -119,7 +98,6 @@ namespace BRStrap.Core
                 long revision;
                 string details;
                 string state;
-                int logoIndex;
 
                 lock (_sync)
                 {
@@ -127,26 +105,9 @@ namespace BRStrap.Core
                     revision = _revision;
                     details = _details;
                     state = _state;
-                    logoIndex = _logoIndex;
                 }
 
                 if (_closed) break;
-
-                // Rotate the three community icons every ten seconds. It is
-                // the only "animation" Rich Presence supports without an
-                // uploaded animated asset, and it keeps all three servers
-                // visible on the profile card.
-                if (enabled && Now() - _logoAt >= 10)
-                {
-                    lock (_sync)
-                    {
-                        _logoIndex = (_logoIndex + 1) % LogoUrls.Length;
-                        _revision++;
-                        logoIndex = _logoIndex;
-                        revision = _revision;
-                        _logoAt = Now();
-                    }
-                }
 
                 if (!enabled)
                 {
@@ -165,7 +126,7 @@ namespace BRStrap.Core
 
                 if (revision != SentRevision())
                 {
-                    if (!Send(details, state, revision, logoIndex))
+                    if (!Send(details, state, revision))
                     {
                         ClosePipe();
                         Thread.Sleep(1000);
@@ -215,16 +176,13 @@ namespace BRStrap.Core
             return false;
         }
 
-        private bool Send(string details, string state, long revision, int logoIndex)
+        private bool Send(string details, string state, long revision)
         {
             NamedPipeClientStream pipe = Pipe();
             if (pipe == null || _closed) return false;
 
             try
             {
-                if (logoIndex < 0) logoIndex = 0;
-                int slot = logoIndex % LogoUrls.Length;
-
                 JObj activity = new JObj();
                 activity["name"] = "BRstrap";
                 activity["type"] = 0L;
@@ -236,10 +194,8 @@ namespace BRStrap.Core
                 activity["timestamps"] = timestamps;
 
                 JObj assets = new JObj();
-                assets["large_image"] = LogoUrls[slot];
-                assets["large_text"] = LogoNames[slot];
-                assets["small_image"] = BadgeUrl;
-                assets["small_text"] = "BRstrap · S7HU";
+                assets["large_image"] = LogoUrl;
+                assets["large_text"] = LogoName;
                 activity["assets"] = assets;
 
                 List<object> buttons = new List<object>();

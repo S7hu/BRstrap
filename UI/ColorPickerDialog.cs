@@ -6,6 +6,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
 using System.Windows.Shapes;
+using BRStrap.Core;
 
 namespace BRStrap.UI
 {
@@ -36,7 +37,7 @@ namespace BRStrap.UI
 
         public ColorPickerDialog(Color initial)
         {
-            Title = "Escolher cor";
+            Title = Locale.L("Escolher cor", "Choose color", "Elegir color");
             Width = 340;
             SizeToContent = SizeToContent.Height;
             ResizeMode = ResizeMode.NoResize;
@@ -103,13 +104,13 @@ namespace BRStrap.UI
             });
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-            TextBlock title = Palette.Label("ESCOLHER COR", 13, Palette.Text, FontWeights.Bold);
+            TextBlock title = Palette.Label(Locale.L("ESCOLHER COR", "CHOOSE COLOR", "ELEGIR COLOR"), 13, Palette.Text, FontWeights.Bold);
             head.Children.Add(title);
 
             TextBlock close = Palette.Label("✕", 12, Palette.Muted, FontWeights.Normal);
             close.HorizontalAlignment = HorizontalAlignment.Right;
             close.Cursor = Cursors.Hand;
-            close.ToolTip = "fechar";
+            close.ToolTip = Locale.L("fechar", "close", "cerrar");
             close.MouseLeftButtonDown += delegate (object sender, MouseButtonEventArgs e)
             {
                 // The header starts a window drag; the close button must win.
@@ -130,7 +131,10 @@ namespace BRStrap.UI
         private UIElement BuildSubtitle()
         {
             TextBlock sub = Palette.Label(
-                "arraste no quadro e na faixa; ou digite o hexadecimal.",
+                Locale.L(
+                    "arraste no quadro e na faixa; ou digite o hexadecimal.",
+                    "drag on the square and strip, or type the hex code.",
+                    "arrastra en el cuadro y la franja; o escribe el hexadecimal."),
                 10.5, Palette.Muted, FontWeights.Normal);
             sub.Margin = new Thickness(0, 3, 0, 11);
             return sub;
@@ -332,7 +336,7 @@ namespace BRStrap.UI
                 }
                 else
                 {
-                    SetHint("usa #RRGGBB", Palette.Bad);
+                    SetHint(Locale.L("use #RRGGBB", "use #RRGGBB", "usa #RRGGBB"), Palette.Bad);
                 }
             };
             _hex.GotKeyboardFocus += delegate { _hex.SelectAll(); };
@@ -350,12 +354,12 @@ namespace BRStrap.UI
             buttons.HorizontalAlignment = HorizontalAlignment.Right;
             buttons.Margin = new Thickness(0, 12, 0, 0);
 
-            Button cancel = Palette.MakeButton("Cancelar", false);
+            Button cancel = Palette.MakeButton(Locale.L("Cancelar", "Cancel", "Cancelar"), false);
             cancel.IsCancel = true;
             cancel.Click += delegate { DialogResult = false; };
             buttons.Children.Add(cancel);
 
-            Button apply = Palette.MakeButton("Aplicar cor", true);
+            Button apply = Palette.MakeButton(Locale.L("Aplicar cor", "Apply color", "Aplicar color"), true);
             apply.IsDefault = true;
             apply.Click += delegate { Commit(); };
             buttons.Children.Add(apply);
@@ -430,7 +434,7 @@ namespace BRStrap.UI
             Color color;
             if (!Palette.TryParseColor(_hex.Text, out color))
             {
-                SetHint("usa #RRGGBB", Palette.Bad);
+                SetHint(Locale.L("use #RRGGBB", "use #RRGGBB", "usa #RRGGBB"), Palette.Bad);
                 _hex.Focus();
                 return;
             }

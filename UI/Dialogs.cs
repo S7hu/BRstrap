@@ -29,7 +29,7 @@ namespace BRStrap.UI
         {
             _catalog = catalog;
 
-            Title = "Adicionar flag";
+            Title = Locale.L("Adicionar flag", "Add flag", "Agregar flag");
             Width = 560;
             Height = 540;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -48,15 +48,18 @@ namespace BRStrap.UI
                     Height = i == 3 ? new GridLength(1, GridUnitType.Star) : GridLength.Auto
                 });
 
-            root.Children.Add(Palette.Label("Adicionar flag", 17, Palette.Text, FontWeights.Bold));
+            root.Children.Add(Palette.Label(Locale.L("Adicionar flag", "Add flag", "Agregar flag"), 17, Palette.Text, FontWeights.Bold));
 
-            TextBlock sub = Palette.Label("busca no catálogo, ou digita um nome que não está nele",
+            TextBlock sub = Palette.Label(Locale.L(
+                    "busque no catálogo ou digite um nome que não esteja nele",
+                    "search the catalog or type a name that isn't in it",
+                    "busca en el catálogo o escribe un nombre que no esté en él"),
                 11, Palette.Muted, FontWeights.Normal);
             sub.Margin = new Thickness(0, 2, 0, 10);
             Grid.SetRow(sub, 1);
             root.Children.Add(sub);
 
-            _search = Palette.MakeField("buscar por nome ou offset");
+            _search = Palette.MakeField(Locale.L("buscar por nome ou offset", "search by name or offset", "buscar por nombre u offset"));
             _search.TextChanged += delegate { Fill(); };
             Grid.SetRow(_search, 2);
             root.Children.Add(_search);
@@ -88,15 +91,15 @@ namespace BRStrap.UI
             fields.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(150) });
 
             StackPanel nameBox = new StackPanel();
-            nameBox.Children.Add(FieldLabel("nome"));
-            _name = Palette.MakeField("NomeDaFlag");
+            nameBox.Children.Add(FieldLabel(Locale.L("nome", "name", "nombre")));
+            _name = Palette.MakeField(Locale.L("NomeDaFlag", "FlagName", "NombreDeFlag"));
             _name.FontFamily = Palette.Mono;
             nameBox.Children.Add(_name);
             fields.Children.Add(nameBox);
 
             StackPanel valueBox = new StackPanel();
-            valueBox.Children.Add(FieldLabel("valor"));
-            _value = Palette.MakeField("true, 240, texto");
+            valueBox.Children.Add(FieldLabel(Locale.L("valor", "value", "valor")));
+            _value = Palette.MakeField(Locale.L("true, 240, texto", "true, 240, text", "true, 240, texto"));
             _value.FontFamily = Palette.Mono;
             valueBox.Children.Add(_value);
             Grid.SetColumn(valueBox, 2);
@@ -113,12 +116,12 @@ namespace BRStrap.UI
             buttons.Orientation = Orientation.Horizontal;
             buttons.HorizontalAlignment = HorizontalAlignment.Right;
 
-            Button cancel = Palette.MakeButton("Cancelar", false);
+            Button cancel = Palette.MakeButton(Locale.L("Cancelar", "Cancel", "Cancelar"), false);
             cancel.IsCancel = true;
             cancel.Click += delegate { DialogResult = false; };
             buttons.Children.Add(cancel);
 
-            Button add = Palette.MakeButton("Adicionar", true);
+            Button add = Palette.MakeButton(Locale.L("Adicionar", "Add", "Agregar"), true);
             add.IsDefault = true;
             add.Click += delegate { Commit(); };
             buttons.Children.Add(add);
@@ -170,7 +173,11 @@ namespace BRStrap.UI
             }
 
             _results.ItemsSource = matches;
-            _hint.Text = matches.Count + " de " + _catalog.Flags.Count + " flags no catálogo";
+            _hint.Text = string.Format(Locale.L(
+                    "{0} de {1} flags no catálogo",
+                    "{0} of {1} flags in the catalog",
+                    "{0} de {1} flags en el catálogo"),
+                matches.Count, _catalog.Flags.Count);
         }
 
         private void Commit()
@@ -178,7 +185,7 @@ namespace BRStrap.UI
             string name = (_name.Text ?? string.Empty).Trim();
             if (name.Length == 0)
             {
-                _hint.Text = "nome vazio";
+                _hint.Text = Locale.L("nome vazio", "empty name", "nombre vacío");
                 _hint.Foreground = Palette.Bad;
                 return;
             }
@@ -187,7 +194,7 @@ namespace BRStrap.UI
             {
                 if (char.IsWhiteSpace(name[i]))
                 {
-                    _hint.Text = "nome não pode ter espaço";
+                    _hint.Text = Locale.L("o nome não pode ter espaços", "the name cannot contain spaces", "el nombre no puede contener espacios");
                     _hint.Foreground = Palette.Bad;
                     return;
                 }
@@ -222,11 +229,11 @@ namespace BRStrap.UI
                 "      <ColumnDefinition Width='100'/>" +
                 "      <ColumnDefinition Width='56'/>" +
                 "    </Grid.ColumnDefinitions>" +
-                "    <TextBlock Grid.Column='0' Text='{Binding Name}' Foreground='#F2F3F5'" +
+                "    <TextBlock Grid.Column='0' Text='{Binding Name}' Foreground='" + Palette.ColorHex(Palette.Text.Color) + "'" +
                 "               FontFamily='Consolas' FontSize='11' TextTrimming='CharacterEllipsis'/>" +
-                "    <TextBlock Grid.Column='1' Text='{Binding OffsetHex}' Foreground='#FFFFFF'" +
+                "    <TextBlock Grid.Column='1' Text='{Binding OffsetHex}' Foreground='" + Palette.ColorHex(Palette.Text.Color) + "'" +
                 "               FontFamily='Consolas' FontSize='10.5'/>" +
-                "    <TextBlock Grid.Column='2' Text='{Binding TypeLabel}' Foreground='#8A8F98'" +
+                "    <TextBlock Grid.Column='2' Text='{Binding TypeLabel}' Foreground='" + Palette.ColorHex(Palette.Muted.Color) + "'" +
                 "               FontSize='10'/>" +
                 "  </Grid>" +
                 "</DataTemplate>";
@@ -238,11 +245,17 @@ namespace BRStrap.UI
     internal sealed class TextPromptDialog : Window
     {
         private readonly TextBox _box;
+        private readonly TextBlock _error;
+        private readonly Func<string, string> _validator;
 
         public string ValueText { get; private set; }
 
-        public TextPromptDialog(string title, string hint, string initial)
+        // validator, when given, receives the trimmed text and returns an
+        // error message to keep the dialog open, or null/empty to accept it.
+        public TextPromptDialog(string title, string hint, string initial,
+            Func<string, string> validator = null)
         {
+            _validator = validator;
             Title = title;
             Width = 400;
             SizeToContent = SizeToContent.Height;
@@ -265,19 +278,29 @@ namespace BRStrap.UI
 
             _box = Palette.MakeField(hint);
             _box.Text = initial ?? string.Empty;
+            _box.TextChanged += delegate
+            {
+                if (_error != null) _error.Visibility = Visibility.Collapsed;
+            };
             root.Children.Add(_box);
+
+            _error = Palette.Label(string.Empty, 10.5, Palette.Warn, FontWeights.Normal);
+            _error.Margin = new Thickness(0, 6, 0, 0);
+            _error.TextWrapping = TextWrapping.Wrap;
+            _error.Visibility = Visibility.Collapsed;
+            root.Children.Add(_error);
 
             StackPanel buttons = new StackPanel();
             buttons.Orientation = Orientation.Horizontal;
             buttons.HorizontalAlignment = HorizontalAlignment.Right;
             buttons.Margin = new Thickness(0, 14, 0, 0);
 
-            Button cancel = Palette.MakeButton("Cancelar", false);
+            Button cancel = Palette.MakeButton(Locale.L("Cancelar", "Cancel", "Cancelar"), false);
             cancel.IsCancel = true;
             cancel.Click += delegate { DialogResult = false; };
             buttons.Children.Add(cancel);
 
-            Button ok = Palette.MakeButton("Salvar", true);
+            Button ok = Palette.MakeButton(Locale.L("Salvar", "Save", "Guardar"), true);
             ok.IsDefault = true;
             ok.Click += delegate { Commit(); };
             buttons.Children.Add(ok);
@@ -291,9 +314,30 @@ namespace BRStrap.UI
         private void Commit()
         {
             string text = (_box.Text ?? string.Empty).Trim();
-            if (text.Length == 0) return;
+            if (text.Length == 0)
+            {
+                ShowError(Locale.L("digite um nome", "type a name", "escribe un nombre"));
+                return;
+            }
+            if (_validator != null)
+            {
+                string problem = _validator(text);
+                if (!string.IsNullOrEmpty(problem))
+                {
+                    ShowError(problem);
+                    return;
+                }
+            }
             ValueText = text;
             DialogResult = true;
+        }
+
+        private void ShowError(string message)
+        {
+            _error.Text = message;
+            _error.Visibility = Visibility.Visible;
+            _box.Focus();
+            _box.SelectAll();
         }
     }
 
@@ -318,7 +362,7 @@ namespace BRStrap.UI
         {
             _state = state;
 
-            Title = "Flags na memória";
+            Title = Locale.L("Flags na memória", "Flags in memory", "Flags en memoria");
             Width = 860;
             Height = 610;
             MinWidth = 640;
@@ -343,26 +387,31 @@ namespace BRStrap.UI
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
             StackPanel titles = new StackPanel();
-            titles.Children.Add(Palette.Label("Flags na memória", 17,
+            titles.Children.Add(Palette.Label(Locale.L("Flags na memória", "Flags in memory", "Flags en memoria"), 17,
                 Palette.Text, FontWeights.Bold));
-            TextBlock sub = Palette.Label(
-                "todas as flags aplicadas na memória do Roblox, com data e hora",
+            TextBlock sub = Palette.Label(Locale.L(
+                    "todas as flags aplicadas na memória do Roblox, com data e hora",
+                    "all flags applied to Roblox memory, with date and time",
+                    "todas las flags aplicadas en la memoria de Roblox, con fecha y hora"),
                 11, Palette.Muted, FontWeights.Normal);
             sub.Margin = new Thickness(0, 2, 0, 0);
             titles.Children.Add(sub);
             head.Children.Add(titles);
 
-            Button refresh = Palette.MakeButton("Atualizar", false);
+            Button refresh = Palette.MakeButton(Locale.L("Atualizar", "Refresh", "Actualizar"), false);
             refresh.Padding = new Thickness(11, 5, 11, 5);
             refresh.Margin = new Thickness(0);
             refresh.VerticalAlignment = VerticalAlignment.Center;
-            refresh.ToolTip = "recarrega o histórico de injeções na memória";
+            refresh.ToolTip = Locale.L(
+                "recarrega o histórico de injeções na memória",
+                "reloads the injection history from memory",
+                "recarga el historial de inyecciones en memoria");
             refresh.Click += delegate { Reload(); };
             Grid.SetColumn(refresh, 1);
             head.Children.Add(refresh);
             root.Children.Add(head);
 
-            _search = Palette.MakeField("buscar por flag, valor ou data");
+            _search = Palette.MakeField(Locale.L("buscar por flag, valor ou data", "search by flag, value or date", "buscar por flag, valor o fecha"));
             _search.Margin = new Thickness(0, 14, 0, 10);
             _search.TextChanged += delegate { ApplyFilter(); };
             Grid.SetRow(_search, 1);
@@ -381,7 +430,7 @@ namespace BRStrap.UI
             headerRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             headerRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(170) });
 
-            TextBlock whenHead = Palette.Label("DATA E HORA", 9.5,
+            TextBlock whenHead = Palette.Label(Locale.L("DATA E HORA", "DATE AND TIME", "FECHA Y HORA"), 9.5,
                 Palette.Muted, FontWeights.SemiBold);
             headerRow.Children.Add(whenHead);
 
@@ -390,7 +439,7 @@ namespace BRStrap.UI
             Grid.SetColumn(flagHead, 1);
             headerRow.Children.Add(flagHead);
 
-            TextBlock valueHead = Palette.Label("VALOR", 9.5,
+            TextBlock valueHead = Palette.Label(Locale.L("VALOR", "VALUE", "VALOR"), 9.5,
                 Palette.Muted, FontWeights.SemiBold);
             Grid.SetColumn(valueHead, 2);
             headerRow.Children.Add(valueHead);
@@ -415,7 +464,10 @@ namespace BRStrap.UI
             ScrollViewer.SetHorizontalScrollBarVisibility(_list, ScrollBarVisibility.Disabled);
             ScrollViewer.SetVerticalScrollBarVisibility(_list, ScrollBarVisibility.Auto);
 
-            _empty = Palette.Label("nenhuma flag foi aplicada na memória ainda",
+            _empty = Palette.Label(Locale.L(
+                    "nenhuma flag foi aplicada na memória ainda",
+                    "no flag has been applied to memory yet",
+                    "aún no se ha aplicado ninguna flag en memoria"),
                 11.5, Palette.Muted, FontWeights.Normal);
             _empty.HorizontalAlignment = HorizontalAlignment.Center;
             _empty.VerticalAlignment = VerticalAlignment.Center;
@@ -441,14 +493,17 @@ namespace BRStrap.UI
             actions.Orientation = Orientation.Horizontal;
             actions.VerticalAlignment = VerticalAlignment.Center;
 
-            Button export = Palette.MakeButton("Exportar histórico", false);
+            Button export = Palette.MakeButton(Locale.L("Exportar histórico", "Export history", "Exportar historial"), false);
             export.Padding = new Thickness(11, 5, 11, 5);
             export.Margin = new Thickness(0, 0, 8, 0);
-            export.ToolTip = "salva as flags exibidas na busca em arquivo de texto ou JSON";
+            export.ToolTip = Locale.L(
+                "salva as flags exibidas na busca em arquivo de texto ou JSON",
+                "saves the flags shown in the search to a text or JSON file",
+                "guarda las flags mostradas en la búsqueda en un archivo de texto o JSON");
             export.Click += delegate { ExportShown(); };
             actions.Children.Add(export);
 
-            Button close = Palette.MakeButton("Fechar", true);
+            Button close = Palette.MakeButton(Locale.L("Fechar", "Close", "Cerrar"), true);
             close.IsCancel = true;
             close.Margin = new Thickness(0);
             close.Click += delegate { DialogResult = false; };
@@ -494,19 +549,31 @@ namespace BRStrap.UI
             _shown.AddRange(shown);
             _list.ItemsSource = shown;
 
-            string text = shown.Count.ToString(CultureInfo.InvariantCulture) + " de " +
-                _all.Count.ToString(CultureInfo.InvariantCulture) + " flags";
-            if (_all.Count > 0) text += " · última injeção " + _all[0].Stamp;
+            string text = string.Format(CultureInfo.InvariantCulture,
+                Locale.L("{0} de {1} flags", "{0} of {1} flags", "{0} de {1} flags"),
+                shown.Count, _all.Count);
+            if (_all.Count > 0)
+            {
+                text += string.Format(CultureInfo.InvariantCulture,
+                    Locale.L(" · última injeção {0}", " · last injection {0}", " · última inyección {0}"),
+                    _all[0].Stamp);
+            }
             _count.Text = text;
 
             if (_all.Count == 0)
             {
-                _empty.Text = "nenhuma flag foi aplicada na memória ainda";
+                _empty.Text = Locale.L(
+                    "nenhuma flag foi aplicada na memória ainda",
+                    "no flag has been applied to memory yet",
+                    "aún no se ha aplicado ninguna flag en memoria");
                 _empty.Visibility = Visibility.Visible;
             }
             else if (shown.Count == 0)
             {
-                _empty.Text = "nenhuma flag corresponde à busca";
+                _empty.Text = Locale.L(
+                    "nenhuma flag corresponde à busca",
+                    "no flag matches the search",
+                    "ninguna flag coincide con la búsqueda");
                 _empty.Visibility = Visibility.Visible;
             }
             else
@@ -520,8 +587,14 @@ namespace BRStrap.UI
             if (_shown.Count == 0)
             {
                 MessageBox.Show(_all.Count == 0
-                        ? "Nenhuma flag foi aplicada na memória do Roblox ainda."
-                        : "Nenhuma flag corresponde à busca; limpe a busca para exportar o histórico.",
+                        ? Locale.L(
+                            "Nenhuma flag foi aplicada na memória do Roblox ainda.",
+                            "No flag has been applied to Roblox memory yet.",
+                            "Aún no se ha aplicado ninguna flag en la memoria de Roblox.")
+                        : Locale.L(
+                            "Nenhuma flag corresponde à busca; limpe a busca para exportar o histórico.",
+                            "No flag matches the search; clear the search to export the history.",
+                            "Ninguna flag coincide con la búsqueda; borra la búsqueda para exportar el historial."),
                     "BRstrap", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
@@ -531,23 +604,39 @@ namespace BRStrap.UI
             MemoryFlagsExportUi.Save(this, _shown, DateTime.Now, out path, out error);
             if (error != null)
             {
-                MessageBox.Show("Não foi possível exportar o histórico:\n\n" + error,
+                MessageBox.Show(string.Format(
+                        Locale.L(
+                            "Não foi possível exportar o histórico:\n\n{0}",
+                            "Could not export the history:\n\n{0}",
+                            "No se pudo exportar el historial:\n\n{0}"),
+                        error),
                     "BRstrap", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
             if (path == null) return;
 
             if (_state != null)
-                _state.Log("OK", "memória: histórico exportado (" + _shown.Count +
-                    " flags) para " + Path.GetFileName(path));
+                _state.Log("OK", string.Format(CultureInfo.InvariantCulture,
+                    Locale.L(
+                        "memória: histórico exportado ({0} flags) para {1}",
+                        "memory: history exported ({0} flags) to {1}",
+                        "memoria: historial exportado ({0} flags) a {1}"),
+                    _shown.Count, Path.GetFileName(path)));
 
-            MessageBox.Show("Histórico exportado: " + _shown.Count +
-                    (_shown.Count == 1 ? " flag" : " flags") + "\n\n" + path,
+            MessageBox.Show(string.Format(CultureInfo.InvariantCulture,
+                    Locale.L(
+                        "Histórico exportado: {0} {1}\n\n{2}",
+                        "History exported: {0} {1}\n\n{2}",
+                        "Historial exportado: {0} {1}\n\n{2}"),
+                    _shown.Count, _shown.Count == 1 ? "flag" : "flags", path),
                 "BRstrap", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
         private static DataTemplate RowTemplate()
         {
+            string mutedInk = Palette.ColorHex(Palette.Muted.Color);
+            string nameInk = Palette.ColorHex(Palette.Text.Color);
+            string valueInk = Palette.ColorHex(Palette.TextSoft.Color);
             string xaml =
                 "<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>" +
                 "  <Border Background='Transparent' Padding='6,4' Margin='0,1'>" +
@@ -557,12 +646,12 @@ namespace BRStrap.UI
                 "        <ColumnDefinition Width='*'/>" +
                 "        <ColumnDefinition Width='170'/>" +
                 "      </Grid.ColumnDefinitions>" +
-                "      <TextBlock Grid.Column='0' Text='{Binding Stamp}' Foreground='#8A8F98'" +
+                "      <TextBlock Grid.Column='0' Text='{Binding Stamp}' Foreground='" + mutedInk + "'" +
                 "                 FontFamily='Consolas' FontSize='10.5' VerticalAlignment='Top'/>" +
-                "      <TextBlock Grid.Column='1' Text='{Binding Name}' Foreground='#F2F3F5'" +
+                "      <TextBlock Grid.Column='1' Text='{Binding Name}' Foreground='" + nameInk + "'" +
                 "                 FontFamily='Consolas' FontSize='11' TextWrapping='Wrap'" +
                 "                 Margin='0,0,12,0' VerticalAlignment='Top'/>" +
-                "      <TextBlock Grid.Column='2' Text='{Binding Value}' Foreground='#C7CACF'" +
+                "      <TextBlock Grid.Column='2' Text='{Binding Value}' Foreground='" + valueInk + "'" +
                 "                 FontFamily='Consolas' FontSize='11' TextWrapping='Wrap'" +
                 "                 VerticalAlignment='Top'/>" +
                 "    </Grid>" +
@@ -605,8 +694,11 @@ namespace BRStrap.UI
             error = null;
 
             Microsoft.Win32.SaveFileDialog dialog = new Microsoft.Win32.SaveFileDialog();
-            dialog.Title = "Exportar histórico da memória";
-            dialog.Filter = "Texto (*.txt)|*.txt|JSON (*.json)|*.json";
+            dialog.Title = Locale.L("Exportar histórico da memória", "Export memory history", "Exportar historial de memoria");
+            dialog.Filter = Locale.L(
+                "Texto (*.txt)|*.txt|JSON (*.json)|*.json",
+                "Text (*.txt)|*.txt|JSON (*.json)|*.json",
+                "Texto (*.txt)|*.txt|JSON (*.json)|*.json");
             dialog.FilterIndex = 1;
             dialog.FileName = "brstrap-memory-flags-" +
                 now.ToString("yyyyMMdd-HHmm", CultureInfo.InvariantCulture) + ".txt";

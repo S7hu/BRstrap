@@ -30,9 +30,11 @@ echo [*] building BRstrap-Setup-3.0.exe
   /r:"%WPF%\PresentationFramework.dll" ^
   /r:"%WPF%\PresentationCore.dll" ^
   /r:"%WPF%\WindowsBase.dll" ^
+  /r:"%WPF%\UIAutomationProvider.dll" ^
+  /r:"%WPF%\UIAutomationTypes.dll" ^
   /r:"%SYS%\System.Xaml.dll" ^
   /r:System.dll /r:System.Core.dll ^
-  Installer\SetupInfo.cs AppIcon.cs UI\Palette.cs Installer\Setup.cs
+  Core\Locale.cs Installer\SetupInfo.cs AppIcon.cs UI\Palette.cs Installer\Setup.cs
 
 if errorlevel 1 (
     echo [x] setup build failed

@@ -17,6 +17,7 @@ namespace BRStrap.UI
     internal sealed class LogsView : Grid
     {
         private const string IconLogs = "M5 4 H19 V6 H5 Z M5 9 H19 V11 H5 Z M5 14 H19 V16 H5 Z M5 19 H14 V21 H5 Z";
+        private static readonly string[] LevelTags = new string[] { "INFO", "OK", "WARN", "ERRO" };
 
         private readonly AppState _state;
         private readonly TextBox _search;
@@ -45,10 +46,12 @@ namespace BRStrap.UI
             RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-            _search = Palette.MakeField("buscar nos logs");
+            _search = Palette.MakeField(Locale.L("buscar nos logs", "search logs", "buscar en los logs"));
             _search.TextChanged += delegate { ApplyFilter(); };
 
-            _level = Palette.MakeCombo("Todos", "INFO", "OK", "WARN", "ERRO");
+            _level = Palette.MakeCombo(
+                Locale.L("Todos", "All", "Todos"),
+                LevelTags[0], LevelTags[1], LevelTags[2], LevelTags[3]);
             _level.Width = 132;
             _level.SelectionChanged += delegate { ApplyFilter(); };
 
@@ -58,14 +61,18 @@ namespace BRStrap.UI
             _path.VerticalAlignment = VerticalAlignment.Center;
 
             _lightLogs = new ToggleSwitch(_state.Settings.LightLogs);
-            _lightLogs.ToolTip = "mostra as logs com fundo branco e texto preto";
+            _lightLogs.ToolTip = Locale.L(
+                "mostra as logs com fundo branco e texto preto",
+                "shows logs with a white background and black text",
+                "muestra los logs con fondo blanco y texto negro");
             _lightLogs.Changed += delegate
             {
                 _state.Settings.LightLogs = _lightLogs.IsOn;
                 _state.Settings.Save();
                 ApplyLogTheme();
                 _state.Log("INFO", _lightLogs.IsOn
-                    ? "logs: fundo branco ligado" : "logs: fundo branco desligado");
+                    ? Locale.L("logs: fundo branco ligado", "logs: white background on", "logs: fondo blanco activado")
+                    : Locale.L("logs: fundo branco desligado", "logs: white background off", "logs: fondo blanco desactivado"));
             };
 
             _view = new ListCollectionView(_rows);
@@ -90,7 +97,7 @@ namespace BRStrap.UI
             ScrollViewer.SetHorizontalScrollBarVisibility(_list, ScrollBarVisibility.Disabled);
             ScrollViewer.SetVerticalScrollBarVisibility(_list, ScrollBarVisibility.Auto);
 
-            _empty = Palette.Label("nenhum log ainda", 11.5, Palette.Muted, FontWeights.Normal);
+            _empty = Palette.Label(Locale.L("nenhum log ainda", "no logs yet", "aún no hay logs"), 11.5, Palette.Muted, FontWeights.Normal);
             _empty.HorizontalAlignment = HorizontalAlignment.Center;
             _empty.VerticalAlignment = VerticalAlignment.Center;
             _empty.IsHitTestVisible = false;
@@ -120,7 +127,14 @@ namespace BRStrap.UI
 
             ApplyLogTheme();
 
-            _state.LogAdded += OnLogAdded;
+            // Re-hook on Loaded: the view can leave the tree and come back,
+            // and the Unloaded cleanup below removes the subscription.
+            Loaded += delegate
+            {
+                _state.LogAdded -= OnLogAdded;
+                _state.LogAdded += OnLogAdded;
+            };
+            Unloaded += delegate { _state.LogAdded -= OnLogAdded; };
             ApplyFilter();
         }
 
@@ -230,7 +244,7 @@ namespace BRStrap.UI
                 if (DateTime.TryParseExact(parts[0], "yyyy-MM-dd HH:mm:ss",
                     CultureInfo.InvariantCulture, DateTimeStyles.None, out when))
                 {
-                    row = new LogRow(parts[1], parts[2], when);
+                    row = new LogRow(NormalizeLevel(parts[1]), parts[2], when);
                     return true;
                 }
             }
@@ -262,6 +276,16 @@ namespace BRStrap.UI
 
             row = new LogRow(level, rest, legacyWhen);
             return true;
+        }
+
+        // Daily files may have been written by older builds or edited by hand;
+        // keep the badges and the level filter in sync with the canonical tags.
+        private static string NormalizeLevel(string raw)
+        {
+            string level = (raw ?? string.Empty).Trim().ToUpperInvariant();
+            if (level == "ERROR") return "ERRO";
+            if (level == "WARNING") return "WARN";
+            return level.Length == 0 ? "INFO" : level;
         }
 
         private void AppendNewLogs()
@@ -320,17 +344,19 @@ namespace BRStrap.UI
             int visible = 0;
             foreach (object item in _view) if (item != null) visible++;
 
-            _count.Text = visible.ToString(CultureInfo.InvariantCulture) + " / " +
-                _rows.Count.ToString(CultureInfo.InvariantCulture) + " entradas";
+            _count.Text = string.Format(CultureInfo.InvariantCulture,
+                Locale.L("{0} de {1} entradas", "{0} of {1} entries", "{0} de {1} entradas"),
+                visible, _rows.Count);
 
             if (_rows.Count == 0)
             {
-                _empty.Text = "nenhum log ainda";
+                _empty.Text = Locale.L("nenhum log ainda", "no logs yet", "aún no hay logs");
                 _empty.Visibility = Visibility.Visible;
             }
             else if (visible == 0)
             {
-                _empty.Text = "nenhum log corresponde ao filtro";
+                _empty.Text = Locale.L("nenhum log corresponde ao filtro",
+                    "no logs match the filter", "ningún log coincide con el filtro");
                 _empty.Visibility = Visibility.Visible;
             }
             else
@@ -338,7 +364,8 @@ namespace BRStrap.UI
                 _empty.Visibility = Visibility.Collapsed;
             }
 
-            _path.Text = "fontes: " + AppState.LogsDir + " · brstrap.log";
+            _path.Text = Locale.L("fontes: ", "sources: ", "fuentes: ") +
+                AppState.LogsDir + " · " + Path.Combine(ClientSettings.AppDir, "brstrap.log");
         }
 
         private bool Filter(object item)
@@ -346,11 +373,13 @@ namespace BRStrap.UI
             LogRow row = item as LogRow;
             if (row == null) return false;
 
-            string level = _level.SelectedItem as string;
-            if (!string.IsNullOrEmpty(level) &&
-                !string.Equals(level, "Todos", StringComparison.OrdinalIgnoreCase) &&
-                !string.Equals(row.Level, level, StringComparison.OrdinalIgnoreCase))
-                return false;
+            int levelIndex = _level.SelectedIndex;
+            if (levelIndex > 0 && levelIndex <= LevelTags.Length)
+            {
+                string level = LevelTags[levelIndex - 1];
+                if (!string.Equals(row.Level, level, StringComparison.OrdinalIgnoreCase))
+                    return false;
+            }
 
             string needle = (_search.Text ?? string.Empty).Trim();
             if (needle.Length == 0) return true;
@@ -372,7 +401,7 @@ namespace BRStrap.UI
             right.Children.Add(_count);
 
             Border pill = new Border();
-            pill.Background = new SolidColorBrush(Color.FromArgb(160, 5, 5, 6));
+            pill.Background = Palette.Scrim;
             pill.BorderBrush = Palette.Line;
             pill.BorderThickness = new Thickness(1);
             pill.CornerRadius = new CornerRadius(20);
@@ -387,12 +416,15 @@ namespace BRStrap.UI
             dot.Margin = new Thickness(0, 0, 7, 0);
             line.Children.Add(dot);
             Palette.Pulse(dot, 0.35, 1.0);
-            line.Children.Add(Palette.Label("sincronizado ao vivo", 10.5,
+            line.Children.Add(Palette.Label(Locale.L("sincronizado ao vivo", "synced live", "sincronizado en vivo"), 10.5,
                 Palette.Text, FontWeights.Normal));
             pill.Child = line;
             right.Children.Add(pill);
 
-            return Palette.Hero("Logs", "todas as logs de injeção, memória e arquivos",
+            return Palette.Hero(Locale.L("Logs", "Logs", "Logs"),
+                Locale.L("todas as logs de injeção, memória e arquivos",
+                    "all injection, memory and file logs",
+                    "todos los logs de inyección, memoria y archivos"),
                 IconLogs, right, 4);
         }
 
@@ -412,19 +444,47 @@ namespace BRStrap.UI
             StackPanel actions = new StackPanel();
             actions.Orientation = Orientation.Horizontal;
 
-            Button memory = Palette.MakeButton("Flags na memória", false);
+            Button executors = Palette.MakeButton(Locale.L("Executores", "Executors", "Ejecutores"), false);
+            executors.Padding = new Thickness(11, 5, 11, 5);
+            executors.Margin = new Thickness(0, 0, 6, 0);
+            executors.ToolTip = Locale.L(
+                "filtra os avisos do monitor de executores (linhas 'monitor:'): lista de nomes conhecidos e padrões external/executor/injector/exploit/cheat/aimbot/esp",
+                "filters the executor monitor alerts ('monitor:' lines): known-name list and external/executor/injector/exploit/cheat/aimbot/esp patterns",
+                "filtra los avisos del monitor de ejecutores (líneas 'monitor:'): lista de nombres conocidos y patrones external/executor/injector/exploit/cheat/aimbot/esp");
+            executors.Click += delegate
+            {
+                if (string.Equals((_search.Text ?? string.Empty).Trim(), "monitor:",
+                    StringComparison.OrdinalIgnoreCase))
+                {
+                    _search.Text = string.Empty;
+                }
+                else
+                {
+                    _level.SelectedIndex = 0;
+                    _search.Text = "monitor:";
+                }
+            };
+            actions.Children.Add(executors);
+
+            Button memory = Palette.MakeButton(Locale.L("Flags na memória", "Flags in memory", "Flags en memoria"), false);
             memory.Padding = new Thickness(11, 5, 11, 5);
-            memory.ToolTip = "mostra todas as flags aplicadas na memória com data e hora";
+            memory.ToolTip = Locale.L(
+                "mostra todas as flags aplicadas na memória com data e hora",
+                "shows all flags applied in memory with date and time",
+                "muestra todas las flags aplicadas en memoria con fecha y hora");
             memory.Click += delegate { ShowMemoryFlags(); };
             actions.Children.Add(memory);
 
-            Button clear = Palette.MakeButton("Limpar", false);
+            Button clear = Palette.MakeButton(Locale.L("Limpar", "Clear", "Limpiar"), false);
             clear.Padding = new Thickness(11, 5, 11, 5);
-            clear.ToolTip = "apaga todas as logs: sessão, histórico e arquivos";
+            clear.ToolTip = Locale.L(
+                "apaga todas as logs: sessão, histórico e arquivos",
+                "deletes all logs: session, history and files",
+                "borra todos los logs: sesión, historial y archivos");
             clear.Click += delegate { ClearAllLogs(); };
             actions.Children.Add(clear);
 
-            Button folder = Palette.MakeButton("Abrir pasta", false);
+            Button folder = Palette.MakeButton(Locale.L("Abrir pasta", "Open folder", "Abrir carpeta"), false);
             folder.Padding = new Thickness(11, 5, 11, 5);
             folder.Margin = new Thickness(0);
             folder.Click += delegate { OpenLogFolder(); };
@@ -455,18 +515,18 @@ namespace BRStrap.UI
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(44) });
 
-            _tableLabels[0] = Palette.Label("HORA", 9.5, Palette.Muted, FontWeights.SemiBold);
+            _tableLabels[0] = Palette.Label(Locale.L("HORA", "TIME", "HORA"), 9.5, Palette.Muted, FontWeights.SemiBold);
             row.Children.Add(_tableLabels[0]);
 
-            _tableLabels[1] = Palette.Label("NÍVEL", 9.5, Palette.Muted, FontWeights.SemiBold);
+            _tableLabels[1] = Palette.Label(Locale.L("NÍVEL", "LEVEL", "NIVEL"), 9.5, Palette.Muted, FontWeights.SemiBold);
             Grid.SetColumn(_tableLabels[1], 1);
             row.Children.Add(_tableLabels[1]);
 
-            _tableLabels[2] = Palette.Label("MENSAGEM", 9.5, Palette.Muted, FontWeights.SemiBold);
+            _tableLabels[2] = Palette.Label(Locale.L("MENSAGEM", "MESSAGE", "MENSAJE"), 9.5, Palette.Muted, FontWeights.SemiBold);
             Grid.SetColumn(_tableLabels[2], 2);
             row.Children.Add(_tableLabels[2]);
 
-            _tableLabels[3] = Palette.Label("REP", 9.5, Palette.Muted, FontWeights.SemiBold);
+            _tableLabels[3] = Palette.Label(Locale.L("REP", "REP", "REP"), 9.5, Palette.Muted, FontWeights.SemiBold);
             Grid.SetColumn(_tableLabels[3], 3);
             _tableLabels[3].HorizontalAlignment = HorizontalAlignment.Right;
             row.Children.Add(_tableLabels[3]);
@@ -544,17 +604,20 @@ namespace BRStrap.UI
             right.Orientation = Orientation.Horizontal;
             right.VerticalAlignment = VerticalAlignment.Center;
 
-            Button export = Palette.MakeButton("Exportar histórico", false);
+            Button export = Palette.MakeButton(Locale.L("Exportar histórico", "Export history", "Exportar historial"), false);
             export.Padding = new Thickness(11, 4, 11, 4);
             export.Margin = new Thickness(0, 0, 12, 0);
-            export.ToolTip = "salva todas as flags da memória em arquivo de texto ou JSON";
+            export.ToolTip = Locale.L(
+                "salva todas as flags da memória em arquivo de texto ou JSON",
+                "saves all memory flags to a text file or JSON",
+                "guarda todas las flags de memoria en un archivo de texto o JSON");
             export.Click += delegate { ExportMemoryHistory(); };
             right.Children.Add(export);
 
             StackPanel light = new StackPanel();
             light.Orientation = Orientation.Horizontal;
             light.VerticalAlignment = VerticalAlignment.Center;
-            TextBlock label = Palette.Label("fundo branco", 10.5, Palette.Muted, FontWeights.Normal);
+            TextBlock label = Palette.Label(Locale.L("fundo branco", "white background", "fondo blanco"), 10.5, Palette.Muted, FontWeights.Normal);
             label.Margin = new Thickness(0, 0, 8, 0);
             light.Children.Add(label);
             light.Children.Add(_lightLogs);
@@ -571,8 +634,10 @@ namespace BRStrap.UI
         private void ClearAllLogs()
         {
             MessageBoxResult answer = MessageBox.Show(
-                "Limpar todos os logs?\n\nAs entradas desta sessão, o histórico carregado e " +
-                "os arquivos de log serão apagados.",
+                Locale.L(
+                    "Limpar todos os logs?\n\nAs entradas desta sessão, o histórico carregado e os arquivos de log do app serão apagados (os logs de crash são mantidos).",
+                    "Clear all logs?\n\nThe entries from this session, the loaded history and the app log files will be deleted (crash logs are kept).",
+                    "¿Limpiar todos los logs?\n\nLas entradas de esta sesión, el historial cargado y los archivos de log de la app se eliminarán (los logs de crash se conservan)."),
                 "BRstrap", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (answer != MessageBoxResult.Yes) return;
 
@@ -587,10 +652,13 @@ namespace BRStrap.UI
             _lastLive = null;
             ApplyFilter();
 
-            _state.Log("OK", "logs limpos: " + entries + " entrada(s), " + files +
-                " arquivo(s)");
+            _state.Log("OK", string.Format(CultureInfo.InvariantCulture,
+                Locale.L("logs limpos: {0} entrada(s), {1} arquivo(s)",
+                    "logs cleared: {0} entry(ies), {1} file(s)",
+                    "logs limpiados: {0} entrada(s), {1} archivo(s)"),
+                entries, files));
             for (int i = 0; i < errors.Count; i++)
-                _state.Log("WARN", "log não apagado: " + errors[i]);
+                _state.Log("WARN", Locale.L("log não apagado: ", "log not deleted: ", "log no eliminado: ") + errors[i]);
         }
 
         // Removes the daily files and the old single-file log. A file that
@@ -602,7 +670,7 @@ namespace BRStrap.UI
             {
                 if (Directory.Exists(AppState.LogsDir))
                 {
-                    string[] files = Directory.GetFiles(AppState.LogsDir, "*.log");
+                    string[] files = Directory.GetFiles(AppState.LogsDir, "app-*.log");
                     for (int i = 0; i < files.Length; i++)
                         DeleteLogFile(files[i], ref deleted, errors);
                 }
@@ -646,7 +714,11 @@ namespace BRStrap.UI
             List<MemoryFlagRecord> records = MemoryFlagStore.Load();
             if (records.Count == 0)
             {
-                MessageBox.Show("Nenhuma flag foi aplicada na memória do Roblox ainda.",
+                MessageBox.Show(
+                    Locale.L(
+                        "Nenhuma flag foi aplicada na memória do Roblox ainda.",
+                        "No flags have been applied to Roblox memory yet.",
+                        "Aún no se ha aplicado ninguna flag en la memoria de Roblox."),
                     "BRstrap", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
@@ -656,13 +728,16 @@ namespace BRStrap.UI
             MemoryFlagsExportUi.Save(Window.GetWindow(this), records, DateTime.Now, out path, out error);
             if (error != null)
             {
-                _state.Log("WARN", "não exportou o histórico: " + error);
+                _state.Log("WARN", Locale.L("não exportou o histórico: ", "history not exported: ", "no se exportó el historial: ") + error);
                 return;
             }
             if (path == null) return;
 
-            _state.Log("OK", "memória: histórico exportado (" + records.Count +
-                " flags) para " + Path.GetFileName(path));
+            _state.Log("OK", string.Format(CultureInfo.InvariantCulture,
+                Locale.L("memória: histórico exportado ({0} flags) para {1}",
+                    "memory: history exported ({0} flags) to {1}",
+                    "memoria: historial exportado ({0} flags) a {1}"),
+                records.Count, Path.GetFileName(path)));
         }
 
         private void OpenLogFolder()
@@ -674,7 +749,7 @@ namespace BRStrap.UI
             }
             catch (Exception ex)
             {
-                _state.Log("WARN", "não abriu a pasta de logs: " + ex.Message);
+                _state.Log("WARN", Locale.L("não abriu a pasta de logs: ", "could not open the logs folder: ", "no se abrió la carpeta de logs: ") + ex.Message);
             }
         }
 
@@ -685,14 +760,20 @@ namespace BRStrap.UI
             // Light mode simulates paper: white behind, dark ink on top. The
             // level badge keeps a darker shade of its usual colour so it still
             // reads as OK/WARN/ERRO without glowing on the white background.
-            string timeColour = light ? "#555555" : "#6E727A";
-            string levelColour = light ? "#555555" : "#8A8F98";
-            string textColour = light ? "#101010" : "#C7CACF";
-            string repeatColour = light ? "#555555" : "#6E727A";
-            string hoverColour = light ? "#F2F2F2" : "#141518";
-            string okColour = light ? "#1F5FBF" : "#4A8CFF";
-            string warnColour = light ? "#8A6100" : "#E0B15C";
-            string erroColour = light ? "#B33A3A" : "#E08585";
+            // Outside paper mode the rows sit on Palette.Panel, so they follow
+            // the live surface (readable on the stock black and on coloured or
+            // light bases alike).
+            string timeColour = light ? "#555555" : Palette.ColorHex(Palette.Muted.Color);
+            string levelColour = light ? "#555555" : Palette.ColorHex(Palette.Muted.Color);
+            string textColour = light ? "#101010" : Palette.ColorHex(Palette.TextSoft.Color);
+            string repeatColour = light ? "#555555" : Palette.ColorHex(Palette.Muted.Color);
+            string hoverColour = light ? "#F2F2F2" : Palette.ColorHex(Palette.PanelAlt.Color);
+            // OK entries follow the live accent so a custom theme keeps the
+            // log table in sync with the rest of the shell.
+            string liveAccent = Palette.ColorHex(Palette.AccentInk.Color);
+            string okColour = light ? "#1F5FBF" : liveAccent;
+            string warnColour = light ? "#8A6100" : Palette.ColorHex(Palette.Amber.Color);
+            string erroColour = light ? "#B33A3A" : Palette.ColorHex(Palette.Bad.Color);
 
             string triggers =
                 "  <DataTemplate.Triggers>" +

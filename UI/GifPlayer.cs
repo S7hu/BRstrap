@@ -14,12 +14,32 @@ namespace BRStrap.UI
         private readonly DispatcherTimer _timer;
         private BitmapFrame[] _frames;
         private int _index;
+        private bool _paused;
 
         public GifPlayer(Action<BitmapSource> show)
         {
             _show = show;
             _timer = new DispatcherTimer();
             _timer.Tick += NextFrame;
+        }
+
+        // Pauses/resumes the frame swap without losing the current frame, so
+        // an animated backdrop costs no repaints while BRStrap is in the
+        // background. Static files are unaffected.
+        public void SetPaused(bool paused)
+        {
+            if (_paused == paused) return;
+            _paused = paused;
+            if (_frames == null || _frames.Length == 0) return;
+            if (paused)
+            {
+                _timer.Stop();
+            }
+            else
+            {
+                _timer.Interval = FrameDelay(_frames[_index]);
+                _timer.Start();
+            }
         }
 
         public void Play(string path)
@@ -65,7 +85,7 @@ namespace BRStrap.UI
                 _index = 0;
                 Show(_frames[0]);
                 _timer.Interval = FrameDelay(_frames[0]);
-                _timer.Start();
+                if (!_paused) _timer.Start();
             }
             catch (Exception)
             {

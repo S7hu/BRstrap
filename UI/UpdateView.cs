@@ -53,21 +53,23 @@ namespace BRStrap.UI
 
             _installedValue = Palette.MonoLabel("v" + AppIcon.Version, 24, Palette.Text);
             _latestValue = Palette.MonoLabel("—", 24, Palette.Muted);
-            _status = Palette.Label("pronto para verificar", 11, Palette.Muted, FontWeights.Normal);
+            _status = Palette.Label(Locale.L("pronto para verificar",
+                "ready to check", "listo para comprobar"), 11, Palette.Muted, FontWeights.Normal);
             _status.TextWrapping = TextWrapping.Wrap;
             _arrow = Palette.Label("→", 18, Palette.Muted, FontWeights.Normal);
             _progress = MakeProgressBar();
 
             _notes = new StackPanel();
 
-            _check = Palette.MakeButton("Verificar agora", true);
+            _check = Palette.MakeButton(Locale.L("Verificar agora", "Check now", "Comprobar ahora"), true);
             _check.Click += delegate { Check(); };
 
-            _install = Palette.MakeButton("Baixar e instalar", true);
+            _install = Palette.MakeButton(Locale.L("Baixar e instalar", "Download and install",
+                "Descargar e instalar"), true);
             _install.IsEnabled = false;
             _install.Click += delegate { Install(); };
 
-            _open = Palette.MakeButton("Abrir release", false);
+            _open = Palette.MakeButton(Locale.L("Abrir release", "Open release", "Abrir release"), false);
             _open.Click += delegate { OpenPage(); };
 
             _auto = new ToggleSwitch(_state.Settings.AutoUpdateCheck);
@@ -76,8 +78,10 @@ namespace BRStrap.UI
             {
                 _state.Settings.AutoUpdateCheck = _auto.IsOn;
                 _state.Settings.Save();
-                _state.Log("INFO", "atualizações: verificação automática " +
-                    (_auto.IsOn ? "ligada" : "desligada"));
+                _state.Log("INFO", Locale.L("atualizações: verificação automática ",
+                    "updates: automatic check ", "actualizaciones: comprobación automática ") +
+                    (_auto.IsOn ? Locale.L("ligada", "on", "activada")
+                    : Locale.L("desligada", "off", "desactivada")));
                 if (_auto.IsOn) Check();
             };
 
@@ -113,16 +117,20 @@ namespace BRStrap.UI
 
         private UIElement BuildHeader()
         {
-            return Palette.Hero("ATUALIZAÇÕES",
-                "mantenha o BRstrap na versão mais recente", IconUpdate,
-                Palette.Pill("v" + AppIcon.Version, Palette.Accent, true), 7);
+            return Palette.Hero(Locale.L("Atualizações", "Updates", "Actualizaciones"),
+                Locale.L("mantenha o BRstrap na versão mais recente",
+                "keep BRstrap on the latest version",
+                "mantén BRstrap en la versión más reciente"), IconUpdate,
+                Palette.Pill("v" + AppIcon.Version, Palette.Accent, true), 7, true);
         }
 
         private UIElement BuildVersionCard()
         {
             StackPanel body = new StackPanel();
-            body.Children.Add(Palette.CardHead(IconUpdate, "VERSÃO",
-                "instalada e a publicada no GitHub", null));
+            body.Children.Add(Palette.CardHead(IconUpdate, Locale.L("VERSÃO", "VERSION", "VERSIÓN"),
+                Locale.L("instalada e a publicada no GitHub",
+                "installed and the one published on GitHub",
+                "instalada y la publicada en GitHub"), null, true));
 
             Grid row = new Grid();
             row.Margin = new Thickness(0, 10, 0, 0);
@@ -131,7 +139,8 @@ namespace BRStrap.UI
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
             StackPanel installed = new StackPanel();
-            installed.Children.Add(Palette.Label("INSTALADA", 9, Palette.Muted, FontWeights.SemiBold));
+            installed.Children.Add(Palette.Label(Locale.L("INSTALADA", "INSTALLED", "INSTALADA"),
+                9, Palette.Muted, FontWeights.SemiBold));
             installed.Children.Add(_installedValue);
             row.Children.Add(installed);
 
@@ -141,7 +150,8 @@ namespace BRStrap.UI
             row.Children.Add(arrow);
 
             StackPanel latest = new StackPanel();
-            latest.Children.Add(Palette.Label("MAIS RECENTE", 9, Palette.Muted, FontWeights.SemiBold));
+            latest.Children.Add(Palette.Label(Locale.L("MAIS RECENTE", "LATEST", "MÁS RECIENTE"),
+                9, Palette.Muted, FontWeights.SemiBold));
             latest.Children.Add(_latestValue);
             Grid.SetColumn(latest, 2);
             row.Children.Add(latest);
@@ -169,12 +179,16 @@ namespace BRStrap.UI
         {
             StackPanel body = new StackPanel();
 
-            body.Children.Add(Palette.CardHead(IconAuto, "VERIFICAÇÃO AUTOMÁTICA",
-                "mantém o BRstrap atualizado sem sair do app", _auto));
+            body.Children.Add(Palette.CardHead(IconAuto, Locale.L("VERIFICAÇÃO AUTOMÁTICA",
+                "AUTOMATIC CHECK", "COMPROBACIÓN AUTOMÁTICA"),
+                Locale.L("mantém o BRstrap atualizado sem sair do app",
+                "keeps BRstrap up to date without leaving the app",
+                "mantiene BRstrap actualizado sin salir de la app"), _auto, true));
 
             TextBlock hint = Palette.Label(
-                "consulta o GitHub quando o app inicia e ao abrir esta página. " +
-                "se houver versão nova, o log avisa.",
+                Locale.L("consulta o GitHub quando o app inicia e ao abrir esta página. se houver versão nova, o log avisa.",
+                "checks GitHub when the app starts and when you open this page. if there is a new version, the log lets you know.",
+                "consulta GitHub al iniciar la app y al abrir esta página. si hay una versión nueva, el log te avisa."),
                 10.5, Palette.Muted, FontWeights.Normal);
             hint.Margin = new Thickness(0, 10, 0, 0);
             hint.TextWrapping = TextWrapping.Wrap;
@@ -188,8 +202,10 @@ namespace BRStrap.UI
         private UIElement BuildNotesCard()
         {
             StackPanel body = new StackPanel();
-            body.Children.Add(Palette.CardHead(IconNotes, "NOVIDADES",
-                "notas da release publicada no GitHub", null));
+            body.Children.Add(Palette.CardHead(IconNotes, Locale.L("NOVIDADES", "WHAT'S NEW", "NOVEDADES"),
+                Locale.L("notas da release publicada no GitHub",
+                "release notes published on GitHub",
+                "notas de la release publicada en GitHub"), null, true));
             _notes.Margin = new Thickness(0, 10, 0, 0);
             body.Children.Add(_notes);
 
@@ -210,7 +226,8 @@ namespace BRStrap.UI
             string text = (markdown ?? string.Empty).Replace("\r\n", "\n").Replace('\r', '\n');
             if (text.Trim().Length == 0)
             {
-                _notes.Children.Add(Palette.Label("sem notas da release", 11,
+                _notes.Children.Add(Palette.Label(Locale.L("sem notas da release",
+                    "no release notes", "sin notas de la release"), 11,
                     Palette.Muted, FontWeights.Normal));
                 return;
             }
@@ -331,7 +348,7 @@ namespace BRStrap.UI
                 Width = new GridLength(1, GridUnitType.Star)
             });
 
-            TextBlock dot = Palette.Label(marker, 11, Palette.Accent, FontWeights.Bold);
+            TextBlock dot = Palette.Label(marker, 11, Palette.AccentInk, FontWeights.Bold);
             dot.VerticalAlignment = VerticalAlignment.Top;
             row.Children.Add(dot);
 
@@ -400,7 +417,7 @@ namespace BRStrap.UI
                     {
                         Run code = new Run(text.Substring(i + 1, end - i - 1));
                         code.FontFamily = Palette.Mono;
-                        code.Foreground = Palette.Accent;
+                        code.Foreground = Palette.AccentInk;
                         block.Inlines.Add(code);
                         i = end + 1;
                         continue;
@@ -437,7 +454,7 @@ namespace BRStrap.UI
         private static Hyperlink Link(string label, string url)
         {
             Hyperlink link = new Hyperlink(new Run(label));
-            link.Foreground = Palette.Accent;
+            link.Foreground = Palette.AccentInk;
             link.TextDecorations = TextDecorations.Underline;
 
             if (!string.IsNullOrEmpty(url) &&
@@ -472,7 +489,7 @@ namespace BRStrap.UI
             _checking = true;
             _check.IsEnabled = false;
             _install.IsEnabled = false;
-            _status.Text = "consultando o GitHub…";
+            _status.Text = Locale.L("consultando o GitHub…", "checking GitHub…", "consultando GitHub…");
             _status.Foreground = Palette.Muted;
 
             Thread thread = new Thread(delegate()
@@ -508,9 +525,10 @@ namespace BRStrap.UI
 
             if (error != null)
             {
-                _status.Text = "não verificou: " + error;
+                _status.Text = Locale.L("não verificou: ", "check failed: ", "error al comprobar: ") + error;
                 _status.Foreground = Palette.Bad;
-                _state.Log("WARN", "atualização: " + error);
+                _install.IsEnabled = _release != null && _release.AssetUrl.Length > 0;
+                _state.Log("WARN", Locale.L("atualização: ", "update: ", "actualización: ") + error);
                 return;
             }
 
@@ -522,23 +540,30 @@ namespace BRStrap.UI
             if (order > 0)
             {
                 _arrow.Foreground = Palette.Amber;
-                _status.Text = "nova versão disponível: " + release.Version +
-                    " (instalada: " + AppIcon.Version + ")";
+                _status.Text = Locale.L("nova versão disponível: ", "new version available: ",
+                    "nueva versión disponible: ") + release.Version +
+                    Locale.L(" (instalada: ", " (installed: ", " (instalada: ") + AppIcon.Version + ")";
                 _status.Foreground = Palette.Amber;
                 _install.Content = release.AssetUrl.Length > 0
-                    ? "Baixar e instalar " + release.Version
-                    : "Release sem instalador .exe";
+                    ? Locale.L("Baixar e instalar ", "Download and install ",
+                        "Descargar e instalar ") + release.Version
+                    : Locale.L("Release sem instalador .exe", "Release has no .exe installer",
+                        "La release no tiene instalador .exe");
                 _install.IsEnabled = release.AssetUrl.Length > 0;
-                _state.Log("INFO", "atualização disponível: " + release.Version +
-                    " (instalada: " + AppIcon.Version + ")");
+                _state.Log("INFO", Locale.L("atualização disponível: ", "update available: ",
+                    "actualización disponible: ") + release.Version +
+                    Locale.L(" (instalada: ", " (installed: ", " (instalada: ") + AppIcon.Version + ")");
             }
             else
             {
                 _arrow.Foreground = Palette.Good;
-                _status.Text = "você está na versão mais recente";
+                _status.Text = Locale.L("você está na versão mais recente",
+                    "you are on the latest version", "ya tienes la versión más reciente");
                 _status.Foreground = Palette.Good;
                 _install.IsEnabled = false;
-                _state.Log("INFO", "atualização: já está na versão mais recente");
+                _state.Log("INFO", Locale.L("atualização: já está na versão mais recente",
+                    "update: already on the latest version",
+                    "actualización: ya está en la versión más reciente"));
             }
         }
 
@@ -547,28 +572,57 @@ namespace BRStrap.UI
             if (_release == null || _downloading) return;
             if (string.IsNullOrEmpty(_release.AssetUrl))
             {
-                _status.Text = "a release mais recente não tem instalador .exe";
+                _status.Text = Locale.L("a release mais recente não tem instalador .exe",
+                    "the latest release has no .exe installer",
+                    "la release más reciente no tiene instalador .exe");
                 _status.Foreground = Palette.Bad;
                 return;
             }
 
             string path = AppUpdater.InstallerPath(_release);
+            if (!AppUpdater.IsHttpsUrl(_release.AssetUrl))
+            {
+                _status.Text = Locale.L("endereço do instalador inválido na release",
+                    "invalid installer address in the release",
+                    "dirección del instalador no válida en la release");
+                _status.Foreground = Palette.Bad;
+                return;
+            }
+
+            try
+            {
+                string folder = Path.GetDirectoryName(path);
+                if (!string.IsNullOrEmpty(folder) && !Directory.Exists(folder))
+                    Directory.CreateDirectory(folder);
+            }
+            catch (Exception ex)
+            {
+                _status.Text = Locale.L("não criou a pasta de atualização: ",
+                    "could not create the update folder: ",
+                    "no se creó la carpeta de actualización: ") + ex.Message;
+                _status.Foreground = Palette.Bad;
+                return;
+            }
+
             _downloading = true;
             _check.IsEnabled = false;
             _install.IsEnabled = false;
             _open.IsEnabled = false;
             _progress.Visibility = Visibility.Visible;
             _progress.Value = 0;
-            _status.Text = "baixando o instalador… 0%";
+            _status.Text = Locale.L("baixando o instalador… 0%", "downloading the installer… 0%",
+                "descargando el instalador… 0%");
             _status.Foreground = Palette.Muted;
-            _state.Log("INFO", "atualização: baixando " + _release.AssetName);
+            _state.Log("INFO", Locale.L("atualização: baixando ", "update: downloading ",
+                "actualización: descargando ") + _release.AssetName);
 
             WebClient client = new WebClient();
             client.Headers.Add("User-Agent", AppUpdater.UserAgent);
             client.DownloadProgressChanged += delegate(object sender, DownloadProgressChangedEventArgs e)
             {
                 _progress.Value = e.ProgressPercentage;
-                _status.Text = "baixando o instalador… " + e.ProgressPercentage + "%";
+                _status.Text = Locale.L("baixando o instalador… ", "downloading the installer… ",
+                    "descargando el instalador… ") + e.ProgressPercentage + "%";
             };
             client.DownloadFileCompleted += delegate(object sender, AsyncCompletedEventArgs e)
             {
@@ -582,19 +636,43 @@ namespace BRStrap.UI
                 }
                 if (e.Error != null)
                 {
-                    ResetDownload("não baixou: " + e.Error.Message, Palette.Bad);
+                    try { if (File.Exists(path)) File.Delete(path); } catch (Exception) { }
+                    ResetDownload(Locale.L("não baixou: ", "download failed: ",
+                        "no se descargó: ") + e.Error.Message, Palette.Bad);
                     return;
                 }
                 if (e.Cancelled)
                 {
-                    ResetDownload("download cancelado", Palette.Muted);
+                    try { if (File.Exists(path)) File.Delete(path); } catch (Exception) { }
+                    ResetDownload(Locale.L("download cancelado", "download cancelled",
+                        "descarga cancelada"), Palette.Muted);
+                    return;
+                }
+
+                // Never run a downloaded executable without checking it against
+                // the release (size + SHA-256 digest and/or Authenticode).
+                UpdateVerification verification = AppUpdater.VerifyInstaller(path, _release);
+                if (!verification.Ok)
+                {
+                    try { if (File.Exists(path)) File.Delete(path); }
+                    catch (Exception) { }
+                    ResetDownload(Locale.L("instalador recusado: ", "installer rejected: ",
+                        "instalador rechazado: ") + verification.Summary +
+                        Locale.L(". Baixe manualmente pela página da release.",
+                        ". Download it manually from the release page.",
+                        ". Descárgalo manualmente desde la página de la release."), Palette.Bad);
                     return;
                 }
 
                 _progress.Value = 100;
-                _status.Text = "instalador baixado; pronto para instalar";
+                _status.Text = Locale.L("instalador verificado; pronto para instalar",
+                    "installer verified; ready to install",
+                    "instalador verificado; listo para instalar");
                 _status.Foreground = Palette.Good;
-                _state.Log("OK", "atualização: instalador baixado em " + path);
+                _state.Log("OK", Locale.L("atualização: instalador baixado e verificado (",
+                    "update: installer downloaded and verified (",
+                    "actualización: instalador descargado y verificado (") +
+                    verification.Summary + Locale.L(") em ", ") at ", ") en ") + path);
                 RunInstaller(path);
             };
 
@@ -613,16 +691,21 @@ namespace BRStrap.UI
                 catch (Exception)
                 {
                 }
-                ResetDownload("não baixou: " + ex.Message, Palette.Bad);
+                ResetDownload(Locale.L("não baixou: ", "download failed: ",
+                    "no se descargó: ") + ex.Message, Palette.Bad);
             }
         }
 
         private void RunInstaller(string path)
         {
             MessageBoxResult answer = MessageBox.Show(Window.GetWindow(this),
-                "O BRstrap vai fechar, instalar a versão " + _release.Version +
-                " e abrir de novo.\n\nContinuar?",
-                "Atualizar BRstrap", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                Locale.L("O BRstrap vai fechar, instalar a versão ",
+                "BRstrap will close, install version ",
+                "BRstrap se cerrará, instalará la versión ") + _release.Version +
+                Locale.L(" e abrir de novo.\n\nContinuar?", " and reopen.\n\nContinue?",
+                " y se abrirá de nuevo.\n\n¿Continuar?"),
+                Locale.L("Atualizar BRstrap", "Update BRstrap", "Actualizar BRstrap"),
+                MessageBoxButton.YesNo, MessageBoxImage.Question);
 
             if (answer != MessageBoxResult.Yes)
             {
@@ -630,7 +713,8 @@ namespace BRStrap.UI
                 _check.IsEnabled = true;
                 _install.IsEnabled = true;
                 _open.IsEnabled = true;
-                _status.Text = "instalador pronto: " + Path.GetFileName(path);
+                _status.Text = Locale.L("instalador pronto: ", "installer ready: ",
+                    "instalador listo: ") + Path.GetFileName(path);
                 _status.Foreground = Palette.Muted;
                 return;
             }
@@ -645,7 +729,8 @@ namespace BRStrap.UI
             }
             catch (Exception ex)
             {
-                ResetDownload("não iniciou o instalador: " + ex.Message, Palette.Bad);
+                ResetDownload(Locale.L("não iniciou o instalador: ", "could not start the installer: ",
+                    "no se inició el instalador: ") + ex.Message, Palette.Bad);
                 return;
             }
 
@@ -666,7 +751,12 @@ namespace BRStrap.UI
             }
             catch (Exception ex)
             {
-                _state.Log("WARN", "não abriu a página da release: " + ex.Message);
+                string message = Locale.L("não abriu a página da release: ",
+                    "could not open the release page: ",
+                    "no se abrió la página de la release: ") + ex.Message;
+                _status.Text = message;
+                _status.Foreground = Palette.Bad;
+                _state.Log("WARN", message);
             }
         }
 
@@ -679,7 +769,7 @@ namespace BRStrap.UI
             _check.IsEnabled = true;
             _install.IsEnabled = _release != null && _release.AssetUrl.Length > 0;
             _open.IsEnabled = true;
-            _state.Log("WARN", "atualização: " + message);
+            _state.Log("WARN", Locale.L("atualização: ", "update: ", "actualización: ") + message);
         }
 
         // ---------- skin ----------
@@ -692,7 +782,7 @@ namespace BRStrap.UI
             bar.Minimum = 0;
             bar.Maximum = 100;
             bar.Visibility = Visibility.Collapsed;
-            bar.Foreground = Palette.Accent;
+            bar.Foreground = Palette.AccentInk;
             bar.Background = Palette.PanelAlt;
             bar.BorderThickness = new Thickness(0);
 

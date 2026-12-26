@@ -74,8 +74,10 @@ namespace BRStrap.UI
 
         private UIElement BuildHeader()
         {
-            return Palette.Hero("SUPORTE",
-                "meu Discord e os servidores da comunidade em um só lugar",
+            return Palette.Hero(Locale.L("Suporte", "Support", "Soporte"),
+                Locale.L("meu Discord e os servidores da comunidade em um só lugar",
+                "my Discord and the community servers in one place",
+                "mi Discord y los servidores de la comunidad en un solo lugar"),
                 IconChat, Palette.Pill("DISCORD", Palette.Accent, false), 6);
         }
 
@@ -84,9 +86,10 @@ namespace BRStrap.UI
         private UIElement ProfileCard()
         {
             StackPanel body = new StackPanel();
-            body.Children.Add(Palette.CardHead(IconChat, "MEU DISCORD", "fale comigo no direct", null));
+            body.Children.Add(Palette.CardHead(IconChat, Locale.L("MEU DISCORD", "MY DISCORD", "MI DISCORD"),
+                Locale.L("fale comigo no direct", "talk to me in DMs", "escríbeme por DM"), null));
 
-            TextBlock name = Palette.Label("S7HU", 30, Palette.Accent, FontWeights.Bold);
+            TextBlock name = Palette.Label("S7HU", 30, Palette.AccentInk, FontWeights.Bold);
             name.FontFamily = Palette.Display;
             name.Margin = new Thickness(0, 10, 0, 0);
             body.Children.Add(name);
@@ -96,8 +99,9 @@ namespace BRStrap.UI
             body.Children.Add(id);
 
             TextBlock hint = Palette.Label(
-                "suporte, dúvidas sobre flags, parcerias ou só para trocar ideia. " +
-                "chame no direct pelo perfil abaixo.",
+                Locale.L("suporte, dúvidas sobre flags, parcerias ou só para conversar comigo. chame no direct pelo perfil abaixo.",
+                "support, flag questions, partnerships, or just to chat with me. send me a direct message through the profile below.",
+                "soporte, dudas sobre flags, alianzas o solo para conversar conmigo. escríbeme por DM usando el perfil de abajo."),
                 11, Palette.Muted, FontWeights.Normal);
             hint.TextWrapping = TextWrapping.Wrap;
             hint.Margin = new Thickness(0, 10, 0, 0);
@@ -112,14 +116,14 @@ namespace BRStrap.UI
             buttons.Orientation = Orientation.Horizontal;
             buttons.Margin = new Thickness(0, 13, 0, 0);
 
-            Button open = Palette.MakeButton("Abrir perfil", true);
+            Button open = Palette.MakeButton(Locale.L("Abrir perfil", "Open profile", "Abrir perfil"), true);
             open.Margin = new Thickness(0);
             open.Click += delegate { Open(ProfileUrl); };
             buttons.Children.Add(open);
 
-            Button copy = Palette.MakeButton("Copiar ID", false);
+            Button copy = Palette.MakeButton(Locale.L("Copiar ID", "Copy ID", "Copiar ID"), false);
             copy.Margin = new Thickness(8, 0, 0, 0);
-            copy.Click += delegate { Copy(ProfileId, "ID do Discord"); };
+            copy.Click += delegate { Copy(ProfileId, Locale.L("ID do Discord", "Discord ID", "ID de Discord")); };
             buttons.Children.Add(copy);
 
             body.Children.Add(buttons);
@@ -133,8 +137,10 @@ namespace BRStrap.UI
         private UIElement ServersCard()
         {
             StackPanel body = new StackPanel();
-            body.Children.Add(Palette.CardHead(IconServer, "SERVIDORES",
-                "entre na comunidade e abra um ticket", null));
+            body.Children.Add(Palette.CardHead(IconServer, Locale.L("SERVIDORES", "SERVERS", "SERVIDORES"),
+                Locale.L("entre na comunidade e abra um ticket",
+                "join the community and open a ticket",
+                "únete a la comunidad y abre un ticket"), null));
 
             body.Children.Add(ServerRow("BR Rankings | BLR", "discord.gg/blrbr", ServerOne,
                 AppIcon.ServerBlr(), Colors.White));
@@ -192,7 +198,7 @@ namespace BRStrap.UI
             glow.Color = accent;
             glow.BlurRadius = 14;
             glow.ShadowDepth = 0;
-            glow.Opacity = 0.24;
+            glow.Opacity = 0.22;
             avatar.Effect = glow;
 
             if (photo != null)
@@ -220,7 +226,7 @@ namespace BRStrap.UI
             }
             else
             {
-                TextBlock fallback = Palette.Label("BR", 12, Palette.Accent, FontWeights.Bold);
+                TextBlock fallback = Palette.Label("BR", 12, Palette.AccentInk, FontWeights.Bold);
                 fallback.FontFamily = Palette.Display;
                 fallback.HorizontalAlignment = HorizontalAlignment.Center;
                 fallback.VerticalAlignment = VerticalAlignment.Center;
@@ -243,16 +249,19 @@ namespace BRStrap.UI
             actions.Orientation = Orientation.Horizontal;
             actions.VerticalAlignment = VerticalAlignment.Center;
 
-            Button enter = Palette.MakeButton("Entrar", true);
+            Button enter = Palette.MakeButton(Locale.L("Entrar", "Join", "Unirse"), true);
             enter.Padding = new Thickness(13, 5, 13, 5);
             enter.Margin = new Thickness(0);
             enter.Click += delegate { Open(url); };
             actions.Children.Add(enter);
 
-            Button copy = Palette.MakeButton("Copiar", false);
+            Button copy = Palette.MakeButton(Locale.L("Copiar", "Copy", "Copiar"), false);
             copy.Padding = new Thickness(11, 5, 11, 5);
             copy.Margin = new Thickness(7, 0, 0, 0);
-            copy.Click += delegate { Copy(url, "convite do " + name); };
+            copy.Click += delegate
+            {
+                Copy(url, Locale.L("convite do ", "invite for ", "invitación de ") + name);
+            };
             actions.Children.Add(copy);
 
             Grid.SetColumn(actions, 1);
@@ -308,15 +317,25 @@ namespace BRStrap.UI
         private UIElement HelpCard()
         {
             StackPanel body = new StackPanel();
-            body.Children.Add(Palette.CardHead(IconChat, "COMO PEDIR AJUDA",
-                "quanto mais detalhe, mais rápido o suporte", null));
+            body.Children.Add(Palette.CardHead(IconChat, Locale.L("COMO PEDIR AJUDA", "HOW TO GET HELP", "CÓMO PEDIR AYUDA"),
+                Locale.L("quanto mais detalhe, mais rápido o suporte",
+                "the more detail, the faster the support",
+                "cuanto más detalle, más rápido el soporte"), null));
 
-            body.Children.Add(Step("1", "Entre em um dos servidores ou abra meu perfil no Discord."));
-            body.Children.Add(Step("2", "Abra um ticket ou mande uma mensagem no direct."));
-            body.Children.Add(Step("3", "Descreva o problema, envie um print e diga o que estava fazendo."));
+            body.Children.Add(Step("1", Locale.L("Entre em um dos servidores ou abra meu perfil no Discord.",
+                "Join one of the servers or open my profile on Discord.",
+                "Únete a uno de los servidores o abre mi perfil en Discord.")));
+            body.Children.Add(Step("2", Locale.L("Abra um ticket ou mande uma mensagem no direct.",
+                "Open a ticket or send me a direct message.",
+                "Abre un ticket o envíame un mensaje directo.")));
+            body.Children.Add(Step("3", Locale.L("Descreva o problema, envie um print e diga o que estava fazendo.",
+                "Describe the problem, send a screenshot and say what you were doing.",
+                "Describe el problema, envía una captura y di qué estabas haciendo.")));
 
             TextBlock note = Palette.Label(
-                "o suporte acontece pelo Discord. nunca envie sua senha, token ou dados pessoais.",
+                Locale.L("o suporte acontece pelo Discord. nunca envie sua senha, token ou dados pessoais.",
+                "support happens on Discord. never send your password, token or personal data.",
+                "el soporte se hace por Discord. nunca envíes tu contraseña, token o datos personales."),
                 10, Palette.Muted, FontWeights.Normal);
             note.TextWrapping = TextWrapping.Wrap;
             note.Margin = new Thickness(0, 12, 0, 0);
@@ -341,7 +360,7 @@ namespace BRStrap.UI
             badge.Background = Palette.AccentDim;
             badge.VerticalAlignment = VerticalAlignment.Top;
 
-            TextBlock digit = Palette.Label(number, 10, Palette.Accent, FontWeights.Bold);
+            TextBlock digit = Palette.Label(number, 10, Palette.AccentInk, FontWeights.Bold);
             digit.HorizontalAlignment = HorizontalAlignment.Center;
             digit.VerticalAlignment = VerticalAlignment.Center;
             badge.Child = digit;
@@ -363,11 +382,14 @@ namespace BRStrap.UI
             try
             {
                 Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
-                _state.Log("OK", "suporte: link aberto (" + url + ")");
+                _state.Log("OK", Locale.L("suporte: link aberto (", "support: link opened (",
+                    "soporte: enlace abierto (") + url + ")");
             }
             catch (Exception ex)
             {
-                _state.Log("WARN", "suporte: não abriu o link: " + ex.Message);
+                _state.Log("WARN", Locale.L("suporte: não abriu o link: ",
+                    "support: could not open the link: ",
+                    "soporte: no se abrió el enlace: ") + ex.Message);
             }
         }
 
@@ -376,11 +398,13 @@ namespace BRStrap.UI
             try
             {
                 Clipboard.SetText(text);
-                _state.Log("OK", "suporte: " + label + " copiado");
+                _state.Log("OK", Locale.L("suporte: ", "support: ", "soporte: ") + label +
+                    Locale.L(" copiado", " copied", " copiado"));
             }
             catch (Exception ex)
             {
-                _state.Log("WARN", "suporte: não copiei " + label + ": " + ex.Message);
+                _state.Log("WARN", Locale.L("suporte: não copiei ", "support: could not copy ",
+                    "soporte: no se copió ") + label + ": " + ex.Message);
             }
         }
     }

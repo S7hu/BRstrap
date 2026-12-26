@@ -11,7 +11,54 @@ $data = Join-Path $env:LOCALAPPDATA 'BRStrap'
 $running = Get-Process -Name 'BRStrap' -ErrorAction SilentlyContinue
 if ($running) {
     Write-Host '[*] fechando BRstrap em execucao'
-    $running | Stop-Process -Force
+
+    # Ask the app to run its normal exit cleanup first (restores Roblox
+    # settings and Windows tweaks, cleans ClientAppSettings). A hidden tray
+    # window ignores CloseMainWindow, so send its exit message directly.
+    if (-not ('BRStrapShutdown' -as [type])) {
+        Add-Type -TypeDefinition @'
+using System;
+using System.Text;
+using System.Runtime.InteropServices;
+
+public static class BRStrapShutdown
+{
+    public delegate bool EnumProc(IntPtr hwnd, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    private static extern bool EnumWindows(EnumProc callback, IntPtr lParam);
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetWindowText(IntPtr hwnd, StringBuilder text, int max);
+    [DllImport("user32.dll")]
+    private static extern bool PostMessage(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam);
+
+    public static void RequestExit(int pid)
+    {
+        EnumWindows(delegate(IntPtr hwnd, IntPtr lParam)
+        {
+            uint owner;
+            GetWindowThreadProcessId(hwnd, out owner);
+            if (owner != (uint)pid) return true;
+            StringBuilder title = new StringBuilder(128);
+            GetWindowText(hwnd, title, title.Capacity);
+            if (title.Length > 0 &&
+                title.ToString().StartsWith("BRstrap", StringComparison.OrdinalIgnoreCase))
+                PostMessage(hwnd, 0x8001, IntPtr.Zero, IntPtr.Zero);
+            return true;
+        }, IntPtr.Zero);
+    }
+}
+'@
+    }
+
+    foreach ($proc in $running) { [BRStrapShutdown]::RequestExit($proc.Id) }
+    $deadline = (Get-Date).AddSeconds(8)
+    while ((Get-Date) -lt $deadline -and @($running | Where-Object { -not $_.HasExited }).Count -gt 0) {
+        Start-Sleep -Milliseconds 150
+    }
+    $running | Where-Object { -not $_.HasExited } | Stop-Process -Force -ErrorAction SilentlyContinue
     Start-Sleep -Milliseconds 400
 }
 

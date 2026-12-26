@@ -1,5 +1,6 @@
 // Shell: brand bar, grouped navigation, page host, the watchdog tick.
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -24,7 +25,7 @@ namespace BRStrap.UI
     {
         private const string IconHome = "M3 11 L12 3 L21 11 L21 21 L14 21 L14 14 L10 14 L10 21 L3 21 Z";
         private const string IconFlags = "M6 3 L18 3 L18 21 L12 17 L6 21 Z";
-        private const string IconPresets = "M4 5 H20 V8 H4 Z M4 10.5 H20 V13.5 H4 Z M4 16 H14 V19 H4 Z";
+        private const string IconPresets = "M8 3 H20 V16 H17 V6 H8 Z M4 7 H16 V21 H4 Z";
         private const string IconSettings = "M4 6 H20 V8 H4 Z M4 16 H20 V18 H4 Z M9 4 V10 H11 V4 Z M14 14 V20 H16 V14 Z";
         private const string IconLogs = "M5 4 H19 V6 H5 Z M5 9 H19 V11 H5 Z M5 14 H19 V16 H5 Z M5 19 H14 V21 H5 Z";
         private const string IconSupport = "M4 5 H20 V16 H12 L7 20 V16 H4 Z M8 9 H16 M8 13 H14";
@@ -46,28 +47,34 @@ namespace BRStrap.UI
             "C18.3 9.5 19 10.2 19 11 C19 11.8 18.3 12.5 17.5 12.5 Z";
 
         private readonly AppState _state;
-        private readonly DashboardView _dashboard;
-        private readonly FlagsView _flags;
-        private readonly PresetsView _presets;
-        private readonly CustomizationView _customization;
-        private readonly SettingsView _settings;
-        private readonly LogsView _logs;
-        private readonly SupportView _support;
-        private readonly UpdateView _update;
-        private readonly AssistantView _assistant;
+        private DashboardView _dashboard;
+        private FlagsView _flags;
+        private PresetsView _presets;
+        private CustomizationView _customization;
+        private SettingsView _settings;
+        private LogsView _logs;
+        private SupportView _support;
+        private UpdateView _update;
+        private AssistantView _assistant;
         private readonly Grid _host;
         private readonly bool _preview;
         private readonly Grid _root;
         private readonly Grid _body;
 
         private Button _maxButton;
+        private Button _minButton;
+        private Button _closeButton;
         private Path _maxGlyph;
         private Path _restoreGlyph;
+        private Button _perfChip;
         private DiscordPresence _presence;
         private bool _maximizeHooked;
 
         private System.Windows.Forms.NotifyIcon _tray;
         private System.Windows.Forms.ContextMenuStrip _trayMenu;
+        private System.Windows.Forms.ToolStripMenuItem _trayOpenItem;
+        private System.Windows.Forms.ToolStripMenuItem _trayPerfItem;
+        private System.Windows.Forms.ToolStripMenuItem _trayCloseItem;
         private bool _exitRequested;
         private Window _backgroundNotice;
 
@@ -81,12 +88,28 @@ namespace BRStrap.UI
         private bool _loading;
         private int _cleanupDone;
 
+        private Grid _ambient;
+        private Rectangle _auroraA;
+        private Rectangle _auroraB;
+        private Rectangle _ambientAccent;
+        private Rectangle _ambientCore;
+        private Canvas _particleLayer;
+        private readonly List<ClockController> _ambientClocks = new List<ClockController>();
+        private readonly List<ClockController> _particleClocks = new List<ClockController>();
+        private bool _particlesActive;
+        private bool _auroraActive;
+        private Border _cursorGlow;
+        private TranslateTransform _cursorGlowMove;
+        private bool _cursorVisible;
+        private long _cursorGlowLastSlide;
+
         private Grid _backdrop;
         private Image _backdropImage;
         private Border _backdropShade;
         private GifPlayer _backdropPlayer;
         private string _backdropPath;
 
+        private Border[] _navBars;
         private TextBlock _statusText;
         private Border _statusDot;
         private TextBlock _clock;
@@ -98,6 +121,7 @@ namespace BRStrap.UI
         private TextBlock _toastSub;
         private Grid _toastBar;
         private DispatcherTimer _toastTimer;
+        private Grid _languageOverlay;
 
         public MainWindow(Catalog catalog)
             : this(catalog, false)
@@ -110,11 +134,15 @@ namespace BRStrap.UI
         {
             _preview = preview;
             _state = new AppState(catalog, Settings.Load(), !preview);
+            Locale.Set(_state.Settings.Language);
             _presence = new DiscordPresence(_state.Settings.DiscordPresence);
             Palette.InstallScrollbars();
             Palette.ApplyAccent(_state.Settings.AccentColor);
             Palette.ApplySecondary(_state.Settings.SecondaryColor);
-            Palette.ApplyGlass(_state.Settings.Glass);
+            Palette.ApplyGlass(_state.Settings.Glass, _state.Settings.GlassIntensity);
+            Palette.ApplySurface(_state.Settings.SurfaceColor);
+            Palette.ApplyEffectsColor(_state.Settings.EffectsColor);
+            Palette.PerformanceMode = _state.Settings != null && _state.Settings.Optimize;
 
             Title = "BRstrap " + AppIcon.Version;
             ApplyWindowSize(IsVerticalLayout);
@@ -135,45 +163,30 @@ namespace BRStrap.UI
             chrome.UseAeroCaptionButtons = false;
             WindowChrome.SetWindowChrome(this, chrome);
 
-            _dashboard = new DashboardView(_state, Show, delegate { Show(1); },
-                delegate
-                {
-                    Show(5);
-                    _settings.FocusRobloxUpdate();
-                });
-            _flags = new FlagsView(_state);
-            _presets = new PresetsView(_state);
-            _customization = new CustomizationView(_state, ApplyBackdrop, ApplyGlass,
-                ApplyWindowLayout);
-            _settings = new SettingsView(_state, ApplyDiscordPresence, ApplyImportedProfileVisuals);
-            _logs = new LogsView(_state);
-            _support = new SupportView(_state);
-            _update = new UpdateView(_state, _preview);
-            _assistant = new AssistantView(_state);
-
             _host = new Grid();
-            _host.Children.Add(_dashboard);
-            _host.Children.Add(_flags);
-            _host.Children.Add(_presets);
-            _host.Children.Add(_customization);
-            _host.Children.Add(_logs);
-            _host.Children.Add(_settings);
-            _host.Children.Add(_support);
-            _host.Children.Add(_update);
-            _host.Children.Add(_assistant);
+            RebuildPages();
 
             _nav = new Button[9];
             _glyphs = new Path[9];
             _navLabels = new TextBlock[9];
+            _navBars = new Border[9];
 
             _root = new Grid();
             _root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             _root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             _root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
+            _ambient = BuildAmbient();
+            Grid.SetRowSpan(_ambient, 3);
+            _root.Children.Add(_ambient);
+
             _backdrop = BuildBackdrop();
             Grid.SetRowSpan(_backdrop, 3);
             _root.Children.Add(_backdrop);
+
+            // Pointer halo sits above the ambience/backdrop but under the
+            // chrome and pages, so it lights the shell without washing text.
+            BuildCursorGlow();
 
             _root.Children.Add(BuildTitleBar());
 
@@ -193,11 +206,41 @@ namespace BRStrap.UI
             BuildShell();
             Content = _root;
             ApplyBackdrop();
+            ApplyEffects();
+            PreviewMouseMove += delegate(object sender, MouseEventArgs e)
+            {
+                if (_cursorGlow != null && _state.Settings.CursorGlow)
+                    MoveCursorGlow(e.GetPosition(_root));
+            };
+            MouseLeave += delegate
+            {
+                if (_cursorVisible) HideCursorGlow();
+            };
             SourceInitialized += delegate { ApplyWindowGlass(); };
+            if (!_preview)
+            {
+                // Decorative loops and the GIF backdrop only run while BRStrap
+                // is the real foreground window. Behind Roblox or in the tray
+                // the WPF render thread can then sleep, leaving the CPU/GPU
+                // for the game.
+                Activated += delegate { SyncLoops(); };
+                Deactivated += delegate { SyncLoops(); };
+                StateChanged += delegate { SyncLoops(); };
+            }
             Loaded += delegate
             {
                 InstallMaximizeHook();
                 PlayStartupAnimation();
+                ShowLanguageOverlayIfNeeded();
+                if (_preview && _state.Settings.CursorGlow && !Palette.PerformanceMode)
+                {
+                    // Preview screenshots have no real pointer, so place the
+                    // halo where a pointer would rest to show the effect.
+                    double width = ActualWidth > 0 ? ActualWidth : Width;
+                    double height = ActualHeight > 0 ? ActualHeight : Height;
+                    MoveCursorGlow(new Point(width * 0.36, height * 0.6), true);
+                }
+                if (!_preview) SyncLoops();
             };
 
             _toastTimer = new DispatcherTimer();
@@ -216,9 +259,13 @@ namespace BRStrap.UI
             {
                 if (_closing || _loading) return;
                 if (!Dispatcher.CheckAccess()) return;
+                // Hidden/behind the game: the dashboard refreshes as soon as
+                // the window is brought back, so skip the hidden work.
+                if (Palette.LoopsPaused) return;
                 _dashboard.Refresh();
             };
             _state.MemoryAppliedEvent += ShowApplyToast;
+            Locale.Changed += ApplyLanguage;
 
             if (!_preview)
             {
@@ -231,9 +278,18 @@ namespace BRStrap.UI
 
                     try
                     {
+                        // Safety net for missed activation events: decorative
+                        // loops only run while this window is the real
+                        // foreground window (WPF IsActive can go stale when a
+                        // window is shown/hidden outside WPF, e.g. tray).
+                        SyncLoops();
                         _state.AutoTick();
                         tick++;
-                        if ((tick % 4) == 0)
+                        // Hidden or behind the game there is nobody looking at
+                        // the dashboard or the title bar: skip the periodic UI
+                        // rebuilds (process list, version scan, text layout)
+                        // so only the lightweight watchdog runs.
+                        if ((tick % 4) == 0 && !Palette.LoopsPaused)
                         {
                             _dashboard.Refresh();
                             RefreshChrome();
@@ -248,7 +304,8 @@ namespace BRStrap.UI
                 _timer.Start();
             }
 
-            _state.Log("INFO", "BRstrap " + AppIcon.Version + " iniciado");
+            _state.Log("INFO", "BRstrap " + AppIcon.Version + " " +
+                Locale.L("iniciado", "started", "iniciado"));
 
             int bools = 0, ints = 0, texts = 0;
             for (int i = 0; i < catalog.Flags.Count; i++)
@@ -258,25 +315,32 @@ namespace BRStrap.UI
                 else texts++;
             }
 
-            _state.Log("INFO", "catálogo: " + catalog.Flags.Count + " flags · " + bools +
+            _state.Log("INFO", Locale.L("catálogo: ", "catalog: ", "catálogo: ") + catalog.Flags.Count + " flags · " + bools +
                 " bool, " + ints + " int, " + texts + " string (" + catalog.Source + ")");
             if (!string.IsNullOrEmpty(catalog.LoadWarning))
-                _state.Log("WARN", "catálogo: " + catalog.LoadWarning);
+                _state.Log("WARN", Locale.L("catálogo: ", "catalog: ", "catálogo: ") + catalog.LoadWarning);
 
             ClientInstall install = RobloxClient.Newest();
             if (install == null)
-                _state.Log("WARN", "Roblox: nenhuma instalação encontrada");
+                _state.Log("WARN", Locale.L("Roblox: nenhuma instalação encontrada", "Roblox: no installation found",
+                    "Roblox: no se encontró ninguna instalación"));
             else
                 _state.Log("INFO", "Roblox: " + install.Version + " · " + install.Exe);
 
             int running = RobloxClient.Running();
+            string start = Locale.L("conjunto: ", "set: ", "conjunto: ");
             _state.Log("INFO", "Roblox: " + (running > 0
-                ? running + " processo(s) rodando" : "fechado"));
-            _state.Log("INFO", "arquivos: " + ClientSettings.Describe());
-            _state.Log("INFO", "configurações: framecap " + _state.Settings.FrameCap +
-                " · auto-reapply " + (_state.Settings.AutoReapply ? "ligado" : "desligado") +
-                " (" + _state.Settings.IntervalSeconds + " s) · ao abrir " +
-                (_state.Settings.AutoApplyOnLaunch ? "ligado" : "desligado"));
+                ? string.Format(Locale.L("{0} processo(s) em execução", "{0} process(es) running", "{0} proceso(s) en ejecución"), running)
+                : Locale.L("fechado", "closed", "cerrado")));
+            _state.Log("INFO", Locale.L("arquivos: ", "files: ", "archivos: ") + ClientSettings.Describe());
+            _state.Log("INFO", Locale.L("configurações: framecap ", "settings: framecap ", "configuración: framecap ") +
+                _state.Settings.FrameCap +
+                " · auto-reapply " + (_state.Settings.AutoReapply
+                    ? Locale.L("ligado", "on", "activado") : Locale.L("desligado", "off", "desactivado")) +
+                " (" + _state.Settings.IntervalSeconds + " s) · " +
+                Locale.L("ao abrir ", "on launch ", "al abrir ") +
+                (_state.Settings.AutoApplyOnLaunch
+                    ? Locale.L("ligado", "on", "activado") : Locale.L("desligado", "off", "desactivado")));
 
             int restored;
             _loading = true;
@@ -284,9 +348,11 @@ namespace BRStrap.UI
             finally { _loading = false; }
 
             if (restored > 0)
-                _state.Log("OK", "conjunto: " + restored + " flags carregadas de " + ClientSettings.SetPath);
+                _state.Log("OK", start + string.Format(
+                    Locale.L("{0} flags carregadas de {1}", "{0} flags loaded from {1}", "{0} flags cargadas de {1}"),
+                    restored, ClientSettings.SetPath));
             else
-                _state.Log("INFO", "conjunto: vazio (" + ClientSettings.SetPath + ")");
+                _state.Log("INFO", start + Locale.L("vazio (", "empty (", "vacío (") + ClientSettings.SetPath + ")");
             _state.CaptureSessionBaseline();
             _dashboard.Refresh();
 
@@ -315,14 +381,29 @@ namespace BRStrap.UI
                 MinimizeToTray();
             };
 
+            Microsoft.Win32.SystemEvents.SessionEnding += OnSystemSessionEnding;
+            if (!_preview)
+            {
+                try { Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged; }
+                catch (Exception) { }
+            }
+
             Closed += delegate
             {
                 _closing = true;
+                try { Microsoft.Win32.SystemEvents.SessionEnding -= OnSystemSessionEnding; }
+                catch (Exception) { }
+                try { Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged; }
+                catch (Exception) { }
+                try { if (_displayDebounce != null) _displayDebounce.Stop(); }
+                catch (Exception) { }
                 try
                 {
                     if (_timer != null) _timer.Stop();
                     if (_toastTimer != null) _toastTimer.Stop();
                     if (_backdropPlayer != null) _backdropPlayer.Stop();
+                    StopClockList(_ambientClocks);
+                    StopClockList(_particleClocks);
                     if (_presence != null) _presence.Dispose();
                     if (_assistant != null) _assistant.Close();
                     DisposeTray();
@@ -341,6 +422,73 @@ namespace BRStrap.UI
             if (!_preview) ApplyStateOnOpen();
         }
 
+        private void OnSystemSessionEnding(object sender, Microsoft.Win32.SessionEndingEventArgs e)
+        {
+            try { RunExitCleanup(); }
+            catch (Exception) { }
+        }
+
+        private DispatcherTimer _displayDebounce;
+
+        // Fires when Windows changes resolution (perf mode, TV, remote desktop).
+        // Debounced so Windows has finished updating SystemParameters first.
+        private void OnDisplaySettingsChanged(object sender, EventArgs e)
+        {
+            try
+            {
+                Dispatcher.BeginInvoke(new Action(delegate
+                {
+                    if (_closing) return;
+                    if (_displayDebounce == null)
+                    {
+                        _displayDebounce = new DispatcherTimer();
+                        _displayDebounce.Interval = TimeSpan.FromMilliseconds(350);
+                        _displayDebounce.Tick += delegate
+                        {
+                            _displayDebounce.Stop();
+                            FitWindowToScreen();
+                        };
+                    }
+                    _displayDebounce.Stop();
+                    _displayDebounce.Start();
+                }));
+            }
+            catch (Exception) { }
+        }
+
+        // When the desktop becomes smaller than the window (e.g. the user
+        // changed the resolution) the bottom of the UI and the caption buttons
+        // end up off-screen. Re-clamp size and position to the current work area
+        // so the app is always fully reachable. Modo Desempenho no longer
+        // changes the desktop resolution, so this only reacts to real changes.
+        private void FitWindowToScreen()
+        {
+            if (_closing || _exitRequested) return;
+            try
+            {
+                Rect area = WorkArea();
+                if (area.Width < 100 || area.Height < 100) return;
+                double maxW = Math.Max(320, area.Width - 20);
+                double maxH = Math.Max(240, area.Height - 20);
+
+                if (WindowState == WindowState.Normal)
+                {
+                    if (Width > maxW) Width = maxW;
+                    if (Height > maxH) Height = maxH;
+                    if (Left < area.Left) Left = area.Left;
+                    if (Top < area.Top) Top = area.Top;
+                    if (Left + Width > area.Right) Left = Math.Max(area.Left, area.Right - Width);
+                    if (Top + Height > area.Bottom) Top = Math.Max(area.Top, area.Bottom - Height);
+                }
+
+                // A MinWidth/MinHeight larger than the screen would stop the
+                // user from ever shrinking the window back into view.
+                if (MinWidth > maxW) MinWidth = maxW;
+                if (MinHeight > maxH) MinHeight = maxH;
+            }
+            catch (Exception) { }
+        }
+
         // Every exit path (normal close, Windows shutdown, fatal error) goes
         // through here, and only once. A Roblox started after BRstrap must
         // never inherit the flags of the last session.
@@ -355,7 +503,7 @@ namespace BRStrap.UI
             }
             catch (Exception ex)
             {
-                try { _state.Log("WARN", "ao fechar: " + ex.Message); }
+                try { _state.Log("WARN", Locale.L("ao fechar: ", "on close: ", "al cerrar: ") + ex.Message); }
                 catch (Exception) { }
             }
 
@@ -379,7 +527,7 @@ namespace BRStrap.UI
                     {
                         ApplyResult result = ClientSettings.Apply(payload);
                         for (int i = 0; i < result.Errors.Count; i++)
-                            _state.Log("WARN", "ao abrir: " + result.Errors[i]);
+                            _state.Log("WARN", Locale.L("ao abrir: ", "on open: ", "al abrir: ") + result.Errors[i]);
                     }
                 }
 
@@ -388,12 +536,108 @@ namespace BRStrap.UI
                 GlobalSettings.Sync(_state.Settings.FrameCap, _state.Settings.Optimize,
                     false, capErrors);
                 for (int i = 0; i < capErrors.Count; i++)
-                    _state.Log("WARN", "ao abrir: " + capErrors[i]);
+                    _state.Log("WARN", Locale.L("ao abrir: ", "on open: ", "al abrir: ") + capErrors[i]);
+
+                // Modo Desempenho: borderless fullscreen + per-user tweaks.
+                // Old low-res backups are restored by the watcher or here.
+                if (_state.Settings.Optimize)
+                {
+                    PerformanceDisplay.SetEnabled(true, false, _state.Settings.RobloxLowRes,
+                        _state.Settings.RobloxLowResResolution);
+                    PerformanceDisplay.DrainLogs(_state.Log);
+                    _state.RecoverPerformanceDisplay();
+                    if (RobloxClient.Running() > 0)
+                        _state.ApplyRobloxPriorityBoost(true, false);
+                    try { _state.ApplyRobloxWindowPerformanceMode(false, false); } catch (Exception) { } // cleanup legacy mode
+                }
+                else
+                {
+                    // Crash/forced-close recovery: restore display/window if a backup was left behind.
+                    _state.RecoverPerformanceDisplay();
+                    try { _state.ApplyRobloxWindowPerformanceMode(false, false); } catch (Exception) { }
+                }
             }
             catch (Exception ex)
             {
                 // Never let a cleanup/apply failure stop the window from opening.
-                _state.Log("WARN", "ao abrir: " + ex.Message);
+                _state.Log("WARN", Locale.L("ao abrir: ", "on open: ", "al abrir: ") + ex.Message);
+            }
+        }
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetForegroundWindow();
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
+
+        [DllImport("user32.dll")]
+        private static extern bool IsWindowVisible(IntPtr hwnd);
+
+        // True only while BRStrap's window (or one of its own popups/dialogs)
+        // is the window the user is actually working with. GetForegroundWindow
+        // is the source of truth: WPF's IsActive can remain true after an
+        // external show/hide, which would keep the loops burning CPU behind
+        // Roblox.
+        private bool IsAppForeground()
+        {
+            try
+            {
+                IntPtr hwnd = new WindowInteropHelper(this).Handle;
+                if (hwnd == IntPtr.Zero || !IsWindowVisible(hwnd)) return false;
+                IntPtr fg = GetForegroundWindow();
+                if (fg == IntPtr.Zero) return false;
+                if (fg == hwnd) return true;
+                return GetAncestor(fg, 3 /* GA_ROOTOWNER */) == hwnd;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        private DateTime _lastFootprintTrim = DateTime.MinValue;
+        private bool _footprintInBackground;
+
+        private void SyncLoops()
+        {
+            if (_preview) return;
+            bool minimized = WindowState == WindowState.Minimized;
+            bool foreground = IsAppForeground();
+            bool paused = minimized || !foreground;
+            Palette.SetLoopsPaused(paused);
+            if (_backdropPlayer != null) _backdropPlayer.SetPaused(paused);
+            if (_customization != null) _customization.SetPreviewPaused(paused);
+            if (paused && _cursorGlow != null)
+            {
+                // No pointer halo while another app is in front; the next
+                // mouse move brings it back.
+                _cursorVisible = false;
+                _cursorGlow.BeginAnimation(UIElement.OpacityProperty, null);
+                _cursorGlow.Opacity = 0;
+            }
+
+            // Performance Mode: while BRStrap is hidden behind the game (or
+            // any other app), hand its memory pages over to Roblox: low
+            // memory priority plus a trimmed working set, refreshed every
+            // 10 s. Restored the moment the window comes back or the mode is
+            // turned off.
+            bool background = paused && _state != null && _state.Settings != null &&
+                _state.Settings.Optimize;
+            if (background)
+            {
+                DateTime now = DateTime.UtcNow;
+                if (!_footprintInBackground ||
+                    (now - _lastFootprintTrim).TotalSeconds >= 10)
+                {
+                    _lastFootprintTrim = now;
+                    _footprintInBackground = true;
+                    SystemTweaks.SetBackgroundFootprint(true);
+                }
+            }
+            else if (_footprintInBackground)
+            {
+                _footprintInBackground = false;
+                SystemTweaks.SetBackgroundFootprint(false);
             }
         }
 
@@ -402,6 +646,14 @@ namespace BRStrap.UI
             try
             {
                 if (_root == null) return;
+
+                Palette.PerformanceMode = _state != null && _state.Settings != null && _state.Settings.Optimize;
+                if (Palette.PerformanceMode)
+                {
+                    _root.Opacity = 1;
+                    _root.RenderTransform = null;
+                    return;
+                }
 
                 _root.Opacity = 0;
                 ScaleTransform scale = new ScaleTransform(0.965, 0.965);
@@ -438,15 +690,41 @@ namespace BRStrap.UI
                 int removed = ClientSettings.Release(out errors);
 
                 for (int i = 0; i < errors.Count; i++)
-                    _state.Log("WARN", "ao fechar: " + errors[i]);
+                    _state.Log("WARN", Locale.L("ao fechar: ", "on close: ", "al cerrar: ") + errors[i]);
 
                 if (removed > 0)
-                    _state.Log("INFO", "ao fechar: ClientAppSettings limpo (Roblox inicia sem flags)");
+                    _state.Log("INFO", Locale.L(
+                        "ao fechar: ClientAppSettings limpo (Roblox inicia sem flags)",
+                        "on close: ClientAppSettings cleaned (Roblox starts without flags)",
+                        "al cerrar: ClientAppSettings limpio (Roblox inicia sin flags)"));
             }
             catch (Exception ex)
             {
-                _state.Log("WARN", "ao fechar: " + ex.Message);
+                _state.Log("WARN", Locale.L("ao fechar: ", "on close: ", "al cerrar: ") + ex.Message);
             }
+
+            try
+            {
+                // Stop the Roblox window watcher and give the game window back
+                // its original style and size if perf mode changed it.
+                PerformanceDisplay.Shutdown(true);
+                PerformanceDisplay.DrainLogs(_state.Log);
+            }
+            catch (Exception) { }
+
+            try
+            {
+                // Restore Roblox process priority if perf mode boosted it.
+                _state.ApplyRobloxPriorityBoost(false, false);
+            }
+            catch (Exception) { }
+
+            try
+            {
+                // Restore power plan / GPU preference / Game DVR if perf mode changed them.
+                _state.ApplySystemTweaks(false, false);
+            }
+            catch (Exception) { }
 
             try
             {
@@ -454,7 +732,7 @@ namespace BRStrap.UI
                     new System.Collections.Generic.List<string>();
                 bool capRestored = GlobalSettings.RestoreOriginal(true, capErrors);
                 for (int i = 0; i < capErrors.Count; i++)
-                    _state.Log("WARN", "ao fechar: " + capErrors[i]);
+                    _state.Log("WARN", Locale.L("ao fechar: ", "on close: ", "al cerrar: ") + capErrors[i]);
 
                 // If the process list cannot be read, Running() returns -1 and
                 // the backup is kept: without a clear "client closed" answer it
@@ -465,11 +743,12 @@ namespace BRStrap.UI
 
                 if (capRestored && running == 0) GlobalSettings.ForgetBackup();
                 if (capRestored)
-                    _state.Log("INFO", "ao fechar: framerate cap/qualidade restaurados");
+                    _state.Log("INFO", Locale.L("ao fechar: framerate cap/qualidade restaurados",
+                        "on close: framerate cap/quality restored", "al cerrar: framerate cap/calidad restaurados"));
             }
             catch (Exception ex)
             {
-                _state.Log("WARN", "ao fechar: " + ex.Message);
+                _state.Log("WARN", Locale.L("ao fechar: ", "on close: ", "al cerrar: ") + ex.Message);
             }
         }
 
@@ -509,29 +788,164 @@ namespace BRStrap.UI
         }
 
 
-        private void ApplyImportedProfileVisuals()
+        private void RebuildPages()
+        {
+            // Recreate page views so perf-mode toggles actually remove existing animations/sheens.
+            Palette.ResetLoops();
+            _dashboard = new DashboardView(_state, Show, delegate { Show(1); },
+                delegate
+                {
+                    Show(5);
+                    _settings.FocusRobloxUpdate();
+                },
+                ShowRobloxProfileSettings);
+            _flags = new FlagsView(_state);
+            _presets = new PresetsView(_state);
+            _customization = new CustomizationView(_state, ApplyBackdrop, ApplyGlass, ApplySurfaceTheme,
+                ApplyWindowLayout, ApplyEffects);
+            _settings = new SettingsView(_state, ApplyDiscordPresence, ApplyPerformanceVisuals, ApplyImportedProfileVisuals,
+                RefreshProfileFromSettings);
+            _logs = new LogsView(_state);
+            _support = new SupportView(_state);
+            _update = new UpdateView(_state, _preview);
+            _assistant = new AssistantView(_state);
+
+            _host.Children.Clear();
+            _host.Children.Add(_dashboard);
+            _host.Children.Add(_flags);
+            _host.Children.Add(_presets);
+            _host.Children.Add(_customization);
+            _host.Children.Add(_logs);
+            _host.Children.Add(_settings);
+            _host.Children.Add(_support);
+            _host.Children.Add(_update);
+            _host.Children.Add(_assistant);
+        }
+
+        private void ApplyPerformanceVisuals()
+        {
+            // Toggle path: disable/enable strap-side effects without moving/rebuilding the window.
+            try
+            {
+                Palette.PerformanceMode = _state != null && _state.Settings != null && _state.Settings.Optimize;
+                RebuildPages();
+                BuildShell();
+                ApplyGlass();
+                Show(_page);
+                if (_root != null)
+                {
+                    _root.BeginAnimation(UIElement.OpacityProperty, null);
+                    _root.Opacity = 1;
+                    _root.RenderTransform = null;
+                }
+                RefreshChrome();
+                SyncLoops();
+            }
+            catch (Exception ex)
+            {
+                try { _state.Log("WARN", Locale.L("desempenho: ", "performance: ", "rendimiento: ") + ex.Message); } catch (Exception) { }
+            }
+        }
+        private void ShowRobloxProfileSettings()
+        {
+            Show(5);
+            if (_settings != null) _settings.FocusRobloxProfile();
+        }
+
+        private void RefreshProfileFromSettings()
         {
             try
             {
+                if (_dashboard != null) _dashboard.RefreshProfileNow();
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        // Recolours the base surfaces (panels, cards, chrome). Pages are
+        // rebuilt because hero washes and cached swatches bake the surface
+        // colour in; the permanent shell only holds shared mutable brushes.
+        private void ApplySurfaceTheme()
+        {
+            Palette.ApplySurface(_state.Settings.SurfaceColor);
+            try
+            {
+                RebuildPages();
+                BuildShell();
+                Show(_page);
+                RefreshChrome();
+                ApplyGlass();
+                if (_root != null)
+                {
+                    _root.BeginAnimation(UIElement.OpacityProperty, null);
+                    _root.Opacity = 1;
+                    _root.RenderTransform = null;
+                }
+                SyncLoops();
+            }
+            catch (Exception ex)
+            {
+                try { _state.Log("WARN", Locale.L("customização: falha ao aplicar cor base: ",
+                    "customization: failed to apply base color: ",
+                    "personalización: falló al aplicar color base: ") + ex.Message); } catch (Exception) { }
+            }
+        }
+
+        private void ApplyImportedProfileVisuals()
+        {
+            // Profile import may change layout/language/accent/performance mode; do a full refresh.
+            try
+            {
+                Palette.PerformanceMode = _state != null && _state.Settings != null && _state.Settings.Optimize;
                 ApplyWindowLayout();
             }
             catch (Exception ex)
             {
-                _state.Log("WARN", "perfil: falha ao aplicar layout: " + ex.Message);
+                try { _state.Log("WARN", Locale.L("perfil: falha ao aplicar layout: ", "profile: failed to apply layout: ", "perfil: falló al aplicar el diseño: ") + ex.Message); } catch (Exception) { }
             }
 
             try
             {
+                Palette.PerformanceMode = _state != null && _state.Settings != null && _state.Settings.Optimize;
+                Palette.ApplySurface(_state.Settings.SurfaceColor);
+                RebuildPages();
+                BuildShell();
                 ApplyGlass();
             }
             catch (Exception ex)
             {
-                _state.Log("WARN", "perfil: falha ao aplicar visual: " + ex.Message);
+                try { _state.Log("WARN", Locale.L("perfil: falha ao aplicar visual: ", "profile: failed to apply visuals: ", "perfil: falló al aplicar lo visual: ") + ex.Message); } catch (Exception) { }
             }
 
-            RefreshChrome();
+            try
+            {
+                string target = Locale.Normalize(_state.Settings.Language);
+                if (target.Length == 0) target = Locale.Portuguese;
+                if (!string.Equals(Locale.Current, target, StringComparison.Ordinal))
+                    Locale.Set(target); // triggers ApplyLanguage -> rebuilds nav/shell/texts
+                else
+                    ApplyLanguage();
+            }
+            catch (Exception ex)
+            {
+                try { _state.Log("WARN", Locale.L("idioma: ", "language: ", "idioma: ") + ex.Message); } catch (Exception) { }
+            }
+
+            try
+            {
+                if (Palette.PerformanceMode && _root != null)
+                {
+                    _root.BeginAnimation(UIElement.OpacityProperty, null);
+                    _root.Opacity = 1;
+                    _root.RenderTransform = null;
+                }
+                Show(_page);
+                RefreshChrome();
+            }
+            catch (Exception) { }
         }
-        // Work area of the monitor the window is on; SystemParameters.WorkArea
+// Work area of the monitor the window is on; SystemParameters.WorkArea
         // is always the primary one and would drag the window back there.
         private Rect WorkArea()
         {
@@ -586,8 +1000,8 @@ namespace BRStrap.UI
         private UIElement BuildTitleBar()
         {
             Border bar = new Border();
-            bar.Height = 32;
-            bar.Background = Palette.OpaqueBack;
+            bar.Height = 36;
+            bar.Background = Palette.Chrome;
             bar.BorderBrush = Palette.Line;
             bar.BorderThickness = new Thickness(0, 0, 0, 1);
 
@@ -602,23 +1016,64 @@ namespace BRStrap.UI
             brand.Margin = new Thickness(10, 0, 0, 0);
             brand.IsHitTestVisible = false;
 
+            // The BR mark is white, so it sits on a dark accent tile to stay
+            // visible on light base colours too.
+            Border iconTile = new Border();
+            iconTile.Width = 18;
+            iconTile.Height = 18;
+            iconTile.CornerRadius = new CornerRadius(5);
+            iconTile.Background = Palette.BrandTile;
+            iconTile.VerticalAlignment = VerticalAlignment.Center;
+
             Image icon = new Image();
             icon.Source = AppIcon.Mark();
-            icon.Width = 15;
-            icon.Height = 15;
+            icon.Width = 13;
+            icon.Height = 13;
             icon.Stretch = Stretch.Uniform;
+            icon.HorizontalAlignment = HorizontalAlignment.Center;
+            icon.VerticalAlignment = VerticalAlignment.Center;
             RenderOptions.SetBitmapScalingMode(icon, BitmapScalingMode.HighQuality);
-            brand.Children.Add(icon);
+            iconTile.Child = icon;
+            brand.Children.Add(iconTile);
 
-            TextBlock title = Palette.Label("BRstrap " + AppIcon.Version, 10.5,
-                Palette.Text, FontWeights.Normal);
-            title.Margin = new Thickness(7, 0, 0, 0);
+            TextBlock title = Palette.Label("BRstrap " + AppIcon.Version, 11.5,
+                Palette.TextSoft, FontWeights.SemiBold);
+            title.Margin = new Thickness(8, 0, 0, 0);
             title.VerticalAlignment = VerticalAlignment.Center;
             brand.Children.Add(title);
             line.Children.Add(brand);
 
-            SolidColorBrush hover = new SolidColorBrush(Color.FromRgb(0x23, 0x24, 0x27));
-            hover.Freeze();
+            // Always-reachable escape hatch: when Modo Desempenho is on, the
+            // title bar shows a chip that turns it off in one click, no matter
+            // which page is open or how small the screen is.
+            _perfChip = new Button();
+            _perfChip.Focusable = false;
+            _perfChip.Cursor = Cursors.Hand;
+            _perfChip.HorizontalAlignment = HorizontalAlignment.Left;
+            _perfChip.VerticalAlignment = VerticalAlignment.Center;
+            _perfChip.Margin = new Thickness(14, 0, 0, 0);
+            _perfChip.Padding = new Thickness(9, 2, 9, 2);
+            _perfChip.BorderThickness = new Thickness(0);
+            _perfChip.Background = Palette.AccentDim;
+            _perfChip.Template = ChipTemplate();
+            _perfChip.Content = Palette.Label(
+                Locale.L("Modo Desempenho ativo · Desativar", "Performance Mode on · Turn off", "Modo Rendimiento activo · Desactivar"),
+                10, Palette.NavActiveText, FontWeights.SemiBold);
+            _perfChip.ToolTip = Locale.L(
+                "Desliga o Modo Desempenho agora e restaura janela do Roblox, configurações e prioridade",
+                "Turns Performance Mode off now and restores the Roblox window, settings and priority",
+                "Desactiva el Modo Rendimiento ahora y restaura la ventana de Roblox, configuración y prioridad");
+            AutomationProperties.SetName(_perfChip, Locale.L("Desativar Modo Desempenho", "Turn off Performance Mode",
+                "Desactivar Modo Rendimiento"));
+            _perfChip.Visibility = _state.Settings.Optimize ? Visibility.Visible : Visibility.Collapsed;
+            _perfChip.MouseEnter += delegate { try { _perfChip.Background = Palette.PanelAlt; } catch (Exception) { } };
+            _perfChip.MouseLeave += delegate { try { _perfChip.Background = Palette.AccentDim; } catch (Exception) { } };
+            _perfChip.Click += delegate { DisablePerformanceMode(); };
+            WindowChrome.SetIsHitTestVisibleInChrome(_perfChip, true);
+            Grid.SetColumn(_perfChip, 1);
+            line.Children.Add(_perfChip);
+
+            SolidColorBrush hover = (SolidColorBrush)Palette.NavHover;
             SolidColorBrush closeHover = new SolidColorBrush(Color.FromRgb(0xC4, 0x2B, 0x1C));
             closeHover.Freeze();
 
@@ -626,8 +1081,9 @@ namespace BRStrap.UI
             controls.Orientation = Orientation.Horizontal;
             controls.HorizontalAlignment = HorizontalAlignment.Right;
 
-            controls.Children.Add(CaptionButton("minimizar", "M 0,5 L 10,5", hover,
-                delegate { MinimizeToTray(); }));
+            _minButton = CaptionButton(Locale.L("minimizar", "minimize", "minimizar"), "M 0,5 L 10,5", hover,
+                delegate { MinimizeToTray(); });
+            controls.Children.Add(_minButton);
 
             _maxGlyph = CaptionPath("M 0.5,0.5 L 9.5,0.5 L 9.5,9.5 L 0.5,9.5 Z");
             _restoreGlyph = CaptionPath("M 0,2.5 L 7.5,2.5 L 7.5,10 L 0,10 Z M 2.5,0 L 10,0 L 10,7.5 L 7.5,7.5");
@@ -639,13 +1095,14 @@ namespace BRStrap.UI
             glyphs.Children.Add(_maxGlyph);
             glyphs.Children.Add(_restoreGlyph);
 
-            _maxButton = CaptionButton("maximizar", null, hover,
+            _maxButton = CaptionButton(Locale.L("maximizar", "maximize", "maximizar"), null, hover,
                 delegate { ToggleMaximize(); });
             _maxButton.Content = glyphs;
             controls.Children.Add(_maxButton);
 
-            controls.Children.Add(CaptionButton("fechar", "M 0,0 L 10,10 M 10,0 L 0,10",
-                closeHover, delegate { SystemCommands.CloseWindow(this); }));
+            _closeButton = CaptionButton(Locale.L("fechar", "close", "cerrar"), "M 0,0 L 10,10 M 10,0 L 0,10",
+                closeHover, delegate { SystemCommands.CloseWindow(this); });
+            controls.Children.Add(_closeButton);
 
             Grid.SetColumn(controls, 2);
             line.Children.Add(controls);
@@ -658,7 +1115,7 @@ namespace BRStrap.UI
         {
             Button button = new Button();
             button.Width = 46;
-            button.Height = 31;
+            button.Height = 35;
             button.ToolTip = tooltip;
             button.Focusable = false;
             button.Cursor = Cursors.Arrow;
@@ -687,6 +1144,26 @@ namespace BRStrap.UI
             path.SnapsToDevicePixels = true;
             path.UseLayoutRounding = true;
             return path;
+        }
+
+        private static ControlTemplate ChipTemplate()
+        {
+            FrameworkElementFactory border = new FrameworkElementFactory(typeof(Border));
+            border.Name = "shell";
+            border.SetValue(Border.CornerRadiusProperty, new CornerRadius(10));
+            border.SetValue(Border.BackgroundProperty,
+                new TemplateBindingExtension(Border.BackgroundProperty));
+            border.SetValue(Border.PaddingProperty,
+                new TemplateBindingExtension(Border.PaddingProperty));
+
+            FrameworkElementFactory content = new FrameworkElementFactory(typeof(ContentPresenter));
+            content.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+            content.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+            border.AppendChild(content);
+
+            ControlTemplate template = new ControlTemplate(typeof(Button));
+            template.VisualTree = border;
+            return template;
         }
 
         private static ControlTemplate CaptionTemplate()
@@ -722,9 +1199,34 @@ namespace BRStrap.UI
             _maxGlyph.Visibility = maximized ? Visibility.Collapsed : Visibility.Visible;
             _restoreGlyph.Visibility = maximized ? Visibility.Visible : Visibility.Collapsed;
 
-            string name = maximized ? "restaurar" : "maximizar";
-            _maxButton.ToolTip = name;
-            AutomationProperties.SetName(_maxButton, name);
+            RefreshCaptionTexts();
+        }
+
+        // Window chrome lives outside the rebuilt pages, so its tooltips and
+        // automation names follow the language explicitly.
+        private void RefreshCaptionTexts()
+        {
+            bool maximized = WindowState == WindowState.Maximized;
+            if (_minButton != null)
+            {
+                string text = Locale.L("minimizar", "minimize", "minimizar");
+                _minButton.ToolTip = text;
+                AutomationProperties.SetName(_minButton, text);
+            }
+            if (_maxButton != null)
+            {
+                string text = maximized
+                    ? Locale.L("restaurar", "restore", "restaurar")
+                    : Locale.L("maximizar", "maximize", "maximizar");
+                _maxButton.ToolTip = text;
+                AutomationProperties.SetName(_maxButton, text);
+            }
+            if (_closeButton != null)
+            {
+                string text = Locale.L("fechar", "close", "cerrar");
+                _closeButton.ToolTip = text;
+                AutomationProperties.SetName(_closeButton, text);
+            }
         }
 
         private void InstallMaximizeHook()
@@ -738,12 +1240,23 @@ namespace BRStrap.UI
             _maximizeHooked = true;
         }
 
-        // WindowChrome lets a maximized window cover the taskbar. The work
-        // area is the honest boundary; the invisible resize border still
-        // hangs outside it, which is normal for custom chrome.
+        // WindowChrome lets a maximized window cover the taskbar; keep it
+        // inside the monitor's work area.
         private IntPtr MaximizeHook(IntPtr hwnd, int message, IntPtr wParam,
             IntPtr lParam, ref bool handled)
         {
+            // Installer asks for a clean exit; WM_CLOSE alone only minimizes to tray.
+            if (message == 0x8001)
+            {
+                handled = true;
+                try
+                {
+                    Dispatcher.BeginInvoke(new Action(ExitFromTray));
+                }
+                catch (Exception) { }
+                return IntPtr.Zero;
+            }
+
             if (message != 0x0024) return IntPtr.Zero;
 
             IntPtr monitor = MonitorFromWindow(hwnd, 2);
@@ -834,10 +1347,10 @@ namespace BRStrap.UI
         private UIElement BuildTopBar()
         {
             Border top = new Border();
-            top.Background = Palette.Back;
-            top.BorderBrush = Palette.Line;
+            top.Background = Palette.Chrome;
+            top.BorderBrush = Palette.LineSoft;
             top.BorderThickness = new Thickness(0, 0, 0, 1);
-            top.Padding = new Thickness(20, 10, 20, 10);
+            top.Padding = new Thickness(20, 12, 20, 12);
 
             Grid line = new Grid();
             line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -848,18 +1361,18 @@ namespace BRStrap.UI
             brand.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
             Border mark = new Border();
-            mark.Width = 32;
-            mark.Height = 32;
-            mark.CornerRadius = new CornerRadius(7);
-            mark.Background = Palette.AccentDim;
-            mark.BorderBrush = Palette.Line;
+            mark.Width = 38;
+            mark.Height = 38;
+            mark.CornerRadius = new CornerRadius(11);
+            mark.Background = Palette.BrandTile;
+            mark.BorderBrush = Palette.Accent;
             mark.BorderThickness = new Thickness(1);
             mark.VerticalAlignment = VerticalAlignment.Center;
 
             Image logo = new Image();
             logo.Source = AppIcon.Mark();
-            logo.Width = 17;
-            logo.Height = 17;
+            logo.Width = 20;
+            logo.Height = 20;
             logo.Stretch = Stretch.Uniform;
             logo.SnapsToDevicePixels = true;
             RenderOptions.SetBitmapScalingMode(logo, BitmapScalingMode.HighQuality);
@@ -869,9 +1382,11 @@ namespace BRStrap.UI
             StackPanel words = new StackPanel();
             words.Margin = new Thickness(10, 0, 0, 0);
             words.VerticalAlignment = VerticalAlignment.Center;
-            words.Children.Add(Palette.Label("BRstrap", 14, Palette.Text, FontWeights.Bold));
-            TextBlock sub = Palette.Label("BY S7HU", 8.5, Palette.ToolbarPrimary, FontWeights.SemiBold);
-            sub.Margin = new Thickness(0, 1, 0, 0);
+            TextBlock wordmark = Palette.Label("BRstrap", 17, Palette.Text, FontWeights.Bold);
+            wordmark.FontFamily = Palette.Display;
+            words.Children.Add(wordmark);
+            TextBlock sub = Palette.Label("BY S7HU", 10, Palette.AccentInk, FontWeights.SemiBold);
+            sub.Margin = new Thickness(1, -1, 0, 0);
             words.Children.Add(sub);
             Grid.SetColumn(words, 1);
             brand.Children.Add(words);
@@ -888,12 +1403,12 @@ namespace BRStrap.UI
             right.Children.Add(_clock);
 
             Border version = new Border();
-            version.Background = Palette.PanelAlt;
+            version.Background = Palette.AccentDim;
             version.BorderBrush = Palette.Line;
             version.BorderThickness = new Thickness(1);
-            version.CornerRadius = new CornerRadius(4);
-            version.Padding = new Thickness(8, 3, 8, 3);
-            version.Child = Palette.MonoLabel("v" + AppIcon.Version, 9.5, Palette.Muted);
+            version.CornerRadius = new CornerRadius(20);
+            version.Padding = new Thickness(11, 4, 11, 4);
+            version.Child = Palette.MonoLabel("v" + AppIcon.Version, 10, Palette.NavActiveText);
             right.Children.Add(version);
 
             Grid.SetColumn(right, 1);
@@ -904,6 +1419,331 @@ namespace BRStrap.UI
         }
 
         // ---------- backdrop ----------
+
+        // Painted behind every page: a faint dot grid over the near-black
+        // shell, an aurora glow in the theme's complementary hue and an accent
+        // glow anchored to the top-right. It always shows, even when a
+        // wallpaper is loaded, and the optional layers (drifting aurora and
+        // particle specks) are switched on top of it by ApplyEffects.
+        private Grid BuildAmbient()
+        {
+            Grid layer = new Grid();
+            layer.IsHitTestVisible = false;
+            layer.Background = Palette.Back;
+
+            DrawingBrush grid = new DrawingBrush();
+            grid.TileMode = TileMode.Tile;
+            grid.Viewport = new Rect(0, 0, 28, 28);
+            grid.ViewportUnits = BrushMappingMode.Absolute;
+            grid.Stretch = Stretch.None;
+            GeometryDrawing dot = new GeometryDrawing(
+                new SolidColorBrush(Color.FromArgb(30, 148, 164, 204)), null,
+                new EllipseGeometry(new Point(1.5, 1.5), 1.0, 1.0));
+            grid.Drawing = dot;
+            Rectangle dots = new Rectangle();
+            dots.Fill = grid;
+            layer.Children.Add(dots);
+
+            _auroraA = new Rectangle();
+            _auroraA.Fill = Palette.PinnedAuroraGlow(0.30);
+            _auroraA.Width = 900;
+            _auroraA.Height = 760;
+            _auroraA.HorizontalAlignment = HorizontalAlignment.Left;
+            _auroraA.VerticalAlignment = VerticalAlignment.Bottom;
+            _auroraA.Margin = new Thickness(-360, 0, 0, -390);
+            layer.Children.Add(_auroraA);
+
+            _auroraB = new Rectangle();
+            _auroraB.Fill = Palette.PinnedAuroraGlow(0.18);
+            _auroraB.Width = 640;
+            _auroraB.Height = 520;
+            _auroraB.HorizontalAlignment = HorizontalAlignment.Center;
+            _auroraB.VerticalAlignment = VerticalAlignment.Top;
+            _auroraB.Margin = new Thickness(-260, -280, 0, 0);
+            layer.Children.Add(_auroraB);
+
+            _ambientAccent = new Rectangle();
+            _ambientAccent.Fill = Palette.PinnedEffectAltGlow(0.26);
+            _ambientAccent.Width = 820;
+            _ambientAccent.Height = 620;
+            _ambientAccent.HorizontalAlignment = HorizontalAlignment.Right;
+            _ambientAccent.VerticalAlignment = VerticalAlignment.Top;
+            _ambientAccent.Margin = new Thickness(0, -260, -240, 0);
+            layer.Children.Add(_ambientAccent);
+
+            _ambientCore = new Rectangle();
+            _ambientCore.Fill = Palette.PinnedEffectAltGlow(0.16);
+            _ambientCore.Width = 520;
+            _ambientCore.Height = 420;
+            _ambientCore.HorizontalAlignment = HorizontalAlignment.Right;
+            _ambientCore.VerticalAlignment = VerticalAlignment.Top;
+            _ambientCore.Margin = new Thickness(0, -90, -70, 0);
+            layer.Children.Add(_ambientCore);
+
+            _particleLayer = new Canvas();
+            _particleLayer.IsHitTestVisible = false;
+            _particleLayer.Visibility = Visibility.Collapsed;
+            layer.Children.Add(_particleLayer);
+            return layer;
+        }
+
+        // Soft accent halo that follows the pointer. It lives above the pages
+        // but below the toast, and it is skipped entirely in Modo Desempenho.
+        private void BuildCursorGlow()
+        {
+            _cursorGlowMove = new TranslateTransform(0, 0);
+            _cursorGlow = new Border();
+            _cursorGlow.Width = 280;
+            _cursorGlow.Height = 280;
+            _cursorGlow.CornerRadius = new CornerRadius(140);
+            _cursorGlow.Background = Palette.PinnedAuroraGlow(0.20);
+            _cursorGlow.IsHitTestVisible = false;
+            _cursorGlow.Opacity = 0;
+            _cursorGlow.RenderTransform = _cursorGlowMove;
+            _cursorGlow.HorizontalAlignment = HorizontalAlignment.Left;
+            _cursorGlow.VerticalAlignment = VerticalAlignment.Top;
+            Grid.SetRowSpan(_cursorGlow, 3);
+            _root.Children.Add(_cursorGlow);
+        }
+
+        // ---------- optional ambience effects ----------
+
+        // Reconciles the optional window-level effects with the saved
+        // settings. Called at startup and whenever the Customization page
+        // changes a toggle; no page rebuild is needed because these layers
+        // live in the permanent shell.
+        private void ApplyEffects()
+        {
+            if (_state == null || _state.Settings == null || _ambient == null) return;
+            bool optimize = _state.Settings.Optimize;
+            bool auroraOn = !optimize && _state.Settings.Aurora;
+            bool particlesOn = !optimize && _state.Settings.Particles;
+            bool cursorOn = !optimize && _state.Settings.CursorGlow;
+
+            // Aurora: the glows are always part of the shell; the toggle
+            // decides whether they drift. Restarting the clocks is cheap and
+            // keeps switching on/off deterministic.
+            if (_auroraActive != auroraOn)
+            {
+                _auroraActive = auroraOn;
+                StopClockList(_ambientClocks);
+                if (_auroraA != null)
+                {
+                    _auroraA.RenderTransform = null;
+                    _auroraB.RenderTransform = null;
+                    if (_ambientAccent != null) _ambientAccent.RenderTransform = null;
+                    if (_ambientCore != null) _ambientCore.RenderTransform = null;
+                }
+                if (auroraOn && _auroraA != null)
+                {
+                    AnimateAurora(_auroraA, -26, 42, 19);
+                    AnimateAurora(_auroraB, 22, -34, 23);
+                    AnimateAurora(_ambientAccent, 14, -22, 25);
+                    AnimateAurora(_ambientCore, -10, 16, 11);
+                }
+            }
+
+            RebuildParticles(particlesOn);
+
+            if (!cursorOn && _cursorGlow != null)
+            {
+                _cursorVisible = false;
+                _cursorGlow.BeginAnimation(UIElement.OpacityProperty, null);
+                _cursorGlow.Opacity = 0;
+            }
+        }
+
+        // Drives one rectangle's render transform in a slow, seamless loop
+        // (AutoReverse + SineEase) so the aurora never jumps at wrap-around.
+        private void AnimateAurora(Rectangle rect, double offsetX, double offsetY, double seconds)
+        {
+            if (rect == null) return;
+            TranslateTransform move = new TranslateTransform(0, 0);
+            rect.RenderTransform = move;
+
+            SineEase ease = new SineEase { EasingMode = EasingMode.EaseInOut };
+            DoubleAnimation animateX = new DoubleAnimation(offsetX, TimeSpan.FromSeconds(seconds));
+            animateX.AutoReverse = true;
+            animateX.RepeatBehavior = RepeatBehavior.Forever;
+            animateX.EasingFunction = ease;
+
+            // Slightly slower vertical motion keeps the loop from looking
+            // like a simple diagonal bounce.
+            DoubleAnimation animateY = new DoubleAnimation(offsetY, TimeSpan.FromSeconds(seconds * 1.25));
+            animateY.AutoReverse = true;
+            animateY.RepeatBehavior = RepeatBehavior.Forever;
+            animateY.EasingFunction = ease;
+
+            ClockController cx = Palette.ApplyControllableClock(move, TranslateTransform.XProperty, animateX);
+            if (cx != null) _ambientClocks.Add(cx);
+            ClockController cy = Palette.ApplyControllableClock(move, TranslateTransform.YProperty, animateY);
+            if (cy != null) _ambientClocks.Add(cy);
+        }
+
+        private static void StopClockList(List<ClockController> list)
+        {
+            for (int i = 0; i < list.Count; i++) Palette.ReleasePinnedClock(list[i]);
+            list.Clear();
+        }
+
+        // ---------- particle specks ----------
+
+        // Slow, low-opacity specks drifting above the aurora. Rebuilt when the
+        // toggle changes; each speck gets its own transform and opacity pulse.
+        private void RebuildParticles(bool enabled)
+        {
+            if (_particlesActive == enabled && _particleLayer != null &&
+                _particleLayer.Visibility == (enabled ? Visibility.Visible : Visibility.Collapsed))
+                return;
+            _particlesActive = enabled;
+            StopClockList(_particleClocks);
+            if (_particleLayer == null) return;
+            _particleLayer.Children.Clear();
+            _particleLayer.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
+            if (!enabled) return;
+
+            Random random = new Random(20261225);
+            const int count = 26;
+            for (int i = 0; i < count; i++)
+            {
+                double size = 2.0 + random.NextDouble() * 2.6;
+                Ellipse speck = new Ellipse();
+                speck.Width = size;
+                speck.Height = size;
+                bool altTint = i % 3 == 0;
+                speck.Fill = altTint ? (Brush)Palette.EffectAlt : (Brush)Palette.EffectColor;
+                speck.Opacity = 0.12;
+                speck.IsHitTestVisible = false;
+
+                Canvas.SetLeft(speck, random.NextDouble() * 1360);
+                Canvas.SetTop(speck, random.NextDouble() * 860);
+
+                TranslateTransform move = new TranslateTransform(0, 0);
+                speck.RenderTransform = move;
+                _particleLayer.Children.Add(speck);
+
+                double driftX = (random.NextDouble() * 2 - 1) * 34;
+                double driftY = -14 - random.NextDouble() * 26;
+                double driftDuration = 9 + random.NextDouble() * 9;
+                double driftDelay = random.NextDouble() * 6;
+                double minOpacity = 0.08 + random.NextDouble() * 0.08;
+                double maxOpacity = 0.28 + random.NextDouble() * 0.22;
+                double pulseDuration = 2.8 + random.NextDouble() * 3.4;
+                double pulseDelay = random.NextDouble() * 5;
+
+                SineEase ease = new SineEase { EasingMode = EasingMode.EaseInOut };
+
+                DoubleAnimation driftXAnim = new DoubleAnimation(0, driftX,
+                    TimeSpan.FromSeconds(driftDuration));
+                driftXAnim.BeginTime = TimeSpan.FromSeconds(driftDelay);
+                driftXAnim.AutoReverse = true;
+                driftXAnim.RepeatBehavior = RepeatBehavior.Forever;
+                driftXAnim.EasingFunction = ease;
+                ClockController cx = Palette.ApplyControllableClock(move,
+                    TranslateTransform.XProperty, driftXAnim);
+                if (cx != null) _particleClocks.Add(cx);
+
+                DoubleAnimation driftYAnim = new DoubleAnimation(0, driftY,
+                    TimeSpan.FromSeconds(driftDuration * 1.3));
+                driftYAnim.BeginTime = TimeSpan.FromSeconds(driftDelay);
+                driftYAnim.AutoReverse = true;
+                driftYAnim.RepeatBehavior = RepeatBehavior.Forever;
+                driftYAnim.EasingFunction = ease;
+                ClockController cy = Palette.ApplyControllableClock(move,
+                    TranslateTransform.YProperty, driftYAnim);
+                if (cy != null) _particleClocks.Add(cy);
+
+                DoubleAnimation pulse = new DoubleAnimation(minOpacity, maxOpacity,
+                    TimeSpan.FromSeconds(pulseDuration));
+                pulse.BeginTime = TimeSpan.FromSeconds(pulseDelay);
+                pulse.AutoReverse = true;
+                pulse.RepeatBehavior = RepeatBehavior.Forever;
+                pulse.EasingFunction = ease;
+                ClockController cp = Palette.ApplyControllableClock(speck,
+                    UIElement.OpacityProperty, pulse);
+                if (cp != null) _particleClocks.Add(cp);
+            }
+        }
+
+        // ---------- pointer halo ----------
+
+        private void MoveCursorGlow(Point point)
+        {
+            MoveCursorGlow(point, false);
+        }
+
+        private void MoveCursorGlow(Point point, bool immediate)
+        {
+            if (_cursorGlow == null || _root == null) return;
+            if (Palette.PerformanceMode || _state.Settings.Optimize || !_state.Settings.CursorGlow)
+            {
+                HideCursorGlow();
+                return;
+            }
+
+            double targetX = point.X - _cursorGlow.Width / 2;
+            double targetY = point.Y - _cursorGlow.Height / 2;
+            if (!_cursorVisible)
+            {
+                _cursorVisible = true;
+                _cursorGlowMove.BeginAnimation(TranslateTransform.XProperty, null);
+                _cursorGlowMove.BeginAnimation(TranslateTransform.YProperty, null);
+                _cursorGlowMove.X = targetX;
+                _cursorGlowMove.Y = targetY;
+                _cursorGlow.BeginAnimation(UIElement.OpacityProperty, null);
+                _cursorGlow.Opacity = immediate ? 1 : 0;
+                _cursorGlowLastSlide = 0;
+            }
+
+            if (immediate)
+            {
+                _cursorGlowMove.BeginAnimation(TranslateTransform.XProperty, null);
+                _cursorGlowMove.BeginAnimation(TranslateTransform.YProperty, null);
+                _cursorGlowMove.X = targetX;
+                _cursorGlowMove.Y = targetY;
+                _cursorGlow.Opacity = 1;
+                return;
+            }
+
+            // High-polling mice fire far more moves than the screen repaints;
+            // cap the halo animation to roughly one start per frame.
+            long now = DateTime.UtcNow.Ticks;
+            if (_cursorGlowLastSlide != 0 &&
+                now - _cursorGlowLastSlide < TimeSpan.TicksPerMillisecond * 14)
+                return;
+            _cursorGlowLastSlide = now;
+
+            QuadraticEase ease = new QuadraticEase { EasingMode = EasingMode.EaseOut };
+            DoubleAnimation slideX = new DoubleAnimation(targetX, TimeSpan.FromMilliseconds(190));
+            slideX.EasingFunction = ease;
+            _cursorGlowMove.BeginAnimation(TranslateTransform.XProperty, slideX);
+            DoubleAnimation slideY = new DoubleAnimation(targetY, TimeSpan.FromMilliseconds(190));
+            slideY.EasingFunction = ease;
+            _cursorGlowMove.BeginAnimation(TranslateTransform.YProperty, slideY);
+
+            if (_cursorGlow.Opacity < 0.99)
+            {
+                DoubleAnimation fade = new DoubleAnimation(1, TimeSpan.FromMilliseconds(260));
+                fade.EasingFunction = ease;
+                _cursorGlow.BeginAnimation(UIElement.OpacityProperty, fade);
+            }
+        }
+
+        private void HideCursorGlow()
+        {
+            if (_cursorGlow == null) return;
+            if (_cursorVisible)
+            {
+                _cursorVisible = false;
+                DoubleAnimation fade = new DoubleAnimation(0, TimeSpan.FromMilliseconds(180));
+                _cursorGlow.BeginAnimation(UIElement.OpacityProperty, fade);
+            }
+            else
+            {
+                _cursorGlow.BeginAnimation(UIElement.OpacityProperty, null);
+                _cursorGlow.Opacity = 0;
+            }
+        }
 
         private Grid BuildBackdrop()
         {
@@ -917,9 +1757,10 @@ namespace BRStrap.UI
             {
                 _backdropImage.Source = source;
             });
+            _backdropPlayer.SetPaused(Palette.LoopsPaused);
 
             _backdropShade = new Border();
-            _backdropShade.Background = new SolidColorBrush(Color.FromArgb(115, 5, 5, 6));
+            _backdropShade.Background = new SolidColorBrush(Color.FromArgb(125, 5, 6, 10));
 
             Grid grid = new Grid();
             grid.Children.Add(_backdropImage);
@@ -932,10 +1773,14 @@ namespace BRStrap.UI
         {
             if (_backdrop == null) return;
 
-            if (_state.Settings.Glass)
+            // Performance mode: skip backdrop/GIF decode and painting for max strap FPS.
+            // The glass effect no longer hides the chosen background: the
+            // translucent cards and bars sit over the image instead.
+            if (_state.Settings.Optimize)
             {
                 _backdropPlayer.Clear();
                 _backdropPath = null;
+                _backdropImage.Source = null;
                 _backdrop.Visibility = Visibility.Collapsed;
                 return;
             }
@@ -943,8 +1788,7 @@ namespace BRStrap.UI
             int dim = _state.Settings.BackgroundDim;
             if (dim < 0) dim = 0;
             if (dim > 90) dim = 90;
-            _backdropShade.Background = new SolidColorBrush(
-                Color.FromArgb((byte)(dim * 255 / 100), 5, 5, 6));
+            _backdropShade.Background = Palette.BackdropShade(dim / 100.0);
 
             // Dim changes repaint the shade only; redecoding the GIF here
             // would restart the animation on every click.
@@ -968,9 +1812,13 @@ namespace BRStrap.UI
 
         private void ApplyGlass()
         {
-            Palette.ApplyGlass(_state.Settings.Glass);
-            Background = Palette.Back;
+            bool glass = _state.Settings.Glass && !(_state.Settings != null && _state.Settings.Optimize);
+            Palette.ApplyGlass(glass, _state.Settings.GlassIntensity);
+            // The shell is painted by _ambient; with glass on the Window must
+            // not add a second tint on top of the acrylic backdrop.
+            Background = glass ? Brushes.Transparent : Palette.Back;
             ApplyBackdrop();
+            ApplyEffects();
             if (_logs != null) _logs.RefreshTheme();
             ApplyWindowGlass();
         }
@@ -980,7 +1828,7 @@ namespace BRStrap.UI
             IntPtr handle = new WindowInteropHelper(this).Handle;
             if (handle == IntPtr.Zero) return;
 
-            bool on = _state.Settings.Glass;
+            bool on = _state.Settings.Glass && !(_state.Settings != null && _state.Settings.Optimize);
 
             try
             {
@@ -989,11 +1837,11 @@ namespace BRStrap.UI
                 {
                     source.CompositionTarget.BackgroundColor = on
                         ? Colors.Transparent
-                        : Color.FromRgb(5, 5, 6);
+                        : Palette.SurfaceColor;
                 }
 
                 string mode = WindowGlass.Apply(handle, on);
-                if (on) _state.Log("OK", "vidro: " + mode);
+                if (on) _state.Log("OK", Locale.L("vidro: ", "glass: ", "vidrio: ") + mode);
 
                 // Toggling the accent can leave a stale band until something
                 // forces DWM to rebuild the frame, so ask for it here.
@@ -1005,7 +1853,7 @@ namespace BRStrap.UI
             }
             catch (Exception ex)
             {
-                _state.Log("WARN", "vidro: " + ex.Message);
+                _state.Log("WARN", Locale.L("vidro: ", "glass: ", "vidrio: ") + ex.Message);
             }
         }
 
@@ -1070,7 +1918,7 @@ namespace BRStrap.UI
                     return "acrylic";
                 if (SetAccent(handle, AccentEnableBlurBehind, true))
                     return "blur";
-                return "indisponível";
+                return Locale.L("indisponível", "unavailable", "no disponible");
             }
 
             private static bool SetAccent(IntPtr handle, int state, bool tint)
@@ -1156,25 +2004,25 @@ namespace BRStrap.UI
                 line.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
                 StackPanel groups = new StackPanel();
-                groups.Children.Add(NavGroup("VISÃO GERAL",
+                groups.Children.Add(NavGroup(Locale.T("nav.group.overview"),
                     new string[] { IconHome },
-                    new string[] { "Início" },
+                    new string[] { Locale.T("nav.home") },
                     new int[] { 0 }, true));
-                groups.Children.Add(NavGroup("CONFIGURAR",
+                groups.Children.Add(NavGroup(Locale.T("nav.group.configure"),
                     new string[] { IconFlags, IconPresets, IconCustomization },
-                    new string[] { "FastFlags", "Presets", "Customização" },
+                    new string[] { Locale.T("nav.flags"), Locale.T("nav.presets"), Locale.T("nav.customization") },
                     new int[] { 1, 2, 3 }, true));
-                groups.Children.Add(NavGroup("FERRAMENTAS",
+                groups.Children.Add(NavGroup(Locale.T("nav.group.tools"),
                     new string[] { IconLogs, IconAssistant, IconUpdate },
-                    new string[] { "Logs", "IA", "Atualizar" },
+                    new string[] { Locale.T("nav.logs"), Locale.T("nav.assistant"), Locale.T("nav.update") },
                     new int[] { 4, 8, 7 }, true));
-                groups.Children.Add(NavGroup("AJUDA",
+                groups.Children.Add(NavGroup(Locale.T("nav.group.help"),
                     new string[] { IconSupport },
-                    new string[] { "Suporte" },
+                    new string[] { Locale.T("nav.support") },
                     new int[] { 6 }, true));
-                groups.Children.Add(NavGroup("SISTEMA",
+                groups.Children.Add(NavGroup(Locale.T("nav.group.system"),
                     new string[] { IconSettings },
-                    new string[] { "Configurações" },
+                    new string[] { Locale.T("nav.settings") },
                     new int[] { 5 }, true));
                 line.Children.Add(groups);
 
@@ -1196,25 +2044,25 @@ namespace BRStrap.UI
 
             StackPanel groupsH = new StackPanel();
             groupsH.Orientation = Orientation.Horizontal;
-            groupsH.Children.Add(NavGroup("VISÃO GERAL",
+            groupsH.Children.Add(NavGroup(Locale.T("nav.group.overview"),
                 new string[] { IconHome },
-                new string[] { "Início" },
+                new string[] { Locale.T("nav.home") },
                 new int[] { 0 }, false));
-            groupsH.Children.Add(NavGroup("CONFIGURAR",
+            groupsH.Children.Add(NavGroup(Locale.T("nav.group.configure"),
                 new string[] { IconFlags, IconPresets, IconCustomization },
-                new string[] { "FastFlags", "Presets", "Customização" },
+                new string[] { Locale.T("nav.flags"), Locale.T("nav.presets"), Locale.T("nav.customization") },
                 new int[] { 1, 2, 3 }, false));
-            groupsH.Children.Add(NavGroup("FERRAMENTAS",
+            groupsH.Children.Add(NavGroup(Locale.T("nav.group.tools"),
                 new string[] { IconLogs, IconAssistant, IconUpdate },
-                new string[] { "Logs", "IA", "Atualizar" },
+                new string[] { Locale.T("nav.logs"), Locale.T("nav.assistant"), Locale.T("nav.update") },
                 new int[] { 4, 8, 7 }, false));
-            groupsH.Children.Add(NavGroup("AJUDA",
+            groupsH.Children.Add(NavGroup(Locale.T("nav.group.help"),
                 new string[] { IconSupport },
-                new string[] { "Suporte" },
+                new string[] { Locale.T("nav.support") },
                 new int[] { 6 }, false));
-            groupsH.Children.Add(NavGroup("SISTEMA",
+            groupsH.Children.Add(NavGroup(Locale.T("nav.group.system"),
                 new string[] { IconSettings },
-                new string[] { "Configurações" },
+                new string[] { Locale.T("nav.settings") },
                 new int[] { 5 }, false));
             horizontal.Children.Add(groupsH);
 
@@ -1226,7 +2074,6 @@ namespace BRStrap.UI
             nav.Child = horizontal;
             return nav;
         }
-
         private StackPanel BuildStatus()
         {
             StackPanel status = new StackPanel();
@@ -1237,7 +2084,7 @@ namespace BRStrap.UI
             _statusDot.Margin = new Thickness(0, 0, 7, 0);
             status.Children.Add(_statusDot);
 
-            _statusText = Palette.Label("verificando", 10.5, Palette.Text, FontWeights.Normal);
+            _statusText = Palette.Label(Locale.T("home.status.checking"), 10.5, Palette.Text, FontWeights.Normal);
             status.Children.Add(_statusText);
             return status;
         }
@@ -1248,9 +2095,9 @@ namespace BRStrap.UI
             StackPanel group = new StackPanel();
             group.Margin = vertical
                 ? new Thickness(0, 0, 0, 14)
-                : new Thickness(0, 0, 20, 0);
+                : new Thickness(0, 0, 14, 0);
 
-            TextBlock caption = Palette.Label(title, 8.5, Palette.Muted, FontWeights.SemiBold);
+            TextBlock caption = Palette.Label(title, 10, Palette.Muted, FontWeights.SemiBold);
             caption.Margin = new Thickness(2, 0, 0, 4);
             group.Children.Add(caption);
 
@@ -1265,20 +2112,59 @@ namespace BRStrap.UI
 
         private Button Nav(string icon, string text, int index, bool vertical)
         {
-            Path glyph = Palette.Icon(icon, 15, Palette.Muted);
+            Path glyph = icon == IconUpdate
+                ? Palette.LineIcon(icon, 15, Palette.Muted, 1.8)
+                : Palette.Icon(icon, 15, Palette.Muted);
             glyph.Margin = new Thickness(0, 0, 7, 0);
+            glyph.VerticalAlignment = VerticalAlignment.Center;
+            glyph.IsHitTestVisible = false;
 
-            TextBlock label = Palette.Label(text, 12, Palette.Muted, FontWeights.Normal);
+            Border bar = new Border();
+            bar.Width = 3;
+            bar.Height = 15;
+            bar.CornerRadius = new CornerRadius(1.5);
+            bar.Background = Brushes.Transparent;
+            bar.Margin = new Thickness(-1, 0, 7, 0);
+            bar.VerticalAlignment = VerticalAlignment.Center;
+
+            TextBlock label = Palette.Label(text, 12.5, Palette.Muted, FontWeights.Normal);
+            label.TextWrapping = TextWrapping.NoWrap;
+            label.TextTrimming = TextTrimming.None;
+            label.VerticalAlignment = VerticalAlignment.Center;
+
+            // The fit box used to be a fixed 64px slot, which shrunk only the
+            // long names ("Configurações", "Customização") and left the nav
+            // with mixed font sizes. Give each item the width its own label
+            // needs (measured at SemiBold, the active weight); the Viewbox is
+            // now only a safety net for very narrow windows. The container is
+            // still required because a horizontal StackPanel measures with
+            // infinite width.
+            double textWidth = vertical ? 96 : NavLabelWidth(label);
+            Border fitBox = new Border();
+            fitBox.Width = textWidth;
+            fitBox.Height = 18;
+            fitBox.HorizontalAlignment = HorizontalAlignment.Left;
+            fitBox.VerticalAlignment = VerticalAlignment.Center;
+            fitBox.ClipToBounds = true;
+
+            Viewbox fit = new Viewbox();
+            fit.Stretch = Stretch.Uniform;
+            fit.StretchDirection = StretchDirection.DownOnly;
+            fit.HorizontalAlignment = HorizontalAlignment.Left;
+            fit.VerticalAlignment = VerticalAlignment.Center;
+            fit.Child = label;
+            fitBox.Child = fit;
 
             StackPanel content = new StackPanel();
             content.Orientation = Orientation.Horizontal;
             content.VerticalAlignment = VerticalAlignment.Center;
+            content.Children.Add(bar);
             content.Children.Add(glyph);
-            content.Children.Add(label);
+            content.Children.Add(fitBox);
 
             Button button = new Button();
             button.Content = content;
-            button.Height = 34;
+            button.Height = 38;
             button.Background = Brushes.Transparent;
             button.BorderThickness = new Thickness(0);
             button.Cursor = System.Windows.Input.Cursors.Hand;
@@ -1286,31 +2172,61 @@ namespace BRStrap.UI
             button.Template = NavTemplate();
             AutomationProperties.SetName(button, text);
             button.Click += delegate { Show(index); };
+            button.MouseEnter += delegate
+            {
+                if (_page != index) button.Background = Palette.NavHover;
+            };
+            button.MouseLeave += delegate
+            {
+                if (_page != index) button.Background = Brushes.Transparent;
+            };
 
             if (vertical)
             {
                 button.HorizontalAlignment = HorizontalAlignment.Stretch;
-                button.Margin = new Thickness(0, 0, 0, 3);
+                button.Margin = new Thickness(0, 0, 0, 4);
                 button.Padding = new Thickness(10, 0, 10, 0);
             }
             else
             {
-                button.Margin = new Thickness(0, 0, 4, 0);
-                button.Padding = new Thickness(12, 0, 12, 0);
+                button.Margin = new Thickness(0, 0, 3, 0);
+                button.Padding = new Thickness(8, 0, 10, 0);
             }
 
             _nav[index] = button;
             _glyphs[index] = glyph;
             _navLabels[index] = label;
+            _navBars[index] = bar;
             return button;
         }
 
+        // Width a horizontal nav label needs at the active (SemiBold) weight
+        // plus a small breathing margin, so switching pages never rescales text.
+        private static double NavLabelWidth(TextBlock label)
+        {
+            try
+            {
+                Typeface face = new Typeface(Palette.Ui, FontStyles.Normal,
+                    FontWeights.SemiBold, FontStretches.Normal);
+                FormattedText text = new FormattedText(label.Text ?? string.Empty,
+                    CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, face,
+                    label.FontSize, Brushes.White, 1.0);
+                double width = Math.Ceiling(text.WidthIncludingTrailingWhitespace) + 3;
+                return Math.Max(16, Math.Min(width, 120));
+            }
+            catch (Exception)
+            {
+                return 64;
+            }
+        }
         private static ControlTemplate NavTemplate()
         {
             FrameworkElementFactory border = new FrameworkElementFactory(typeof(Border));
             border.Name = "shell";
-            border.SetValue(Border.CornerRadiusProperty, new CornerRadius(6));
+            border.SetValue(Border.CornerRadiusProperty, new CornerRadius(11));
             border.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Border.BackgroundProperty));
+            border.SetValue(Border.BorderBrushProperty, Brushes.Transparent);
+            border.SetValue(Border.BorderThicknessProperty, new Thickness(1));
 
             FrameworkElementFactory content = new FrameworkElementFactory(typeof(ContentPresenter));
             content.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Left);
@@ -1322,26 +2238,36 @@ namespace BRStrap.UI
             ControlTemplate template = new ControlTemplate(typeof(Button));
             template.VisualTree = border;
 
-            Trigger hover = new Trigger();
-            hover.Property = UIElement.IsMouseOverProperty;
-            hover.Value = true;
-            hover.Setters.Add(new Setter(Border.BackgroundProperty, Palette.NavHover, "shell"));
-            template.Triggers.Add(hover);
+            // Hover is handled by the button itself (Nav) so the active page
+            // keeps its highlight while the pointer passes over it.
+
+            // Bright 1px rim for keyboard users; same colour as the other
+            // focusable controls (buttons, fields, combo boxes, toggles).
+            SolidColorBrush ring = new SolidColorBrush(Color.FromRgb(0xE8, 0xEE, 0xFF));
+            ring.Freeze();
+            Trigger focus = new Trigger();
+            focus.Property = UIElement.IsKeyboardFocusedProperty;
+            focus.Value = true;
+            focus.Setters.Add(new Setter(Border.BorderBrushProperty, ring, "shell"));
+            template.Triggers.Add(focus);
 
             return template;
         }
 
         private static string NowText()
         {
-            string[] days = new string[]
-                { "dom", "seg", "ter", "qua", "qui", "sex", "sáb" };
-            string[] months = new string[]
-                { "jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez" };
-
-            DateTime now = DateTime.Now;
-            return days[(int)now.DayOfWeek] + ", " + now.Day.ToString("00", CultureInfo.InvariantCulture) +
-                   " " + months[now.Month - 1] + " · " +
-                   now.ToString("HH:mm", CultureInfo.InvariantCulture);
+            // Let the culture format weekday and month names so the clock
+            // follows the selected interface language too.
+            string culture = Locale.Current == Locale.English ? "en-US"
+                : (Locale.Current == Locale.Spanish ? "es-ES" : "pt-BR");
+            try
+            {
+                return DateTime.Now.ToString("ddd, dd MMM · HH:mm", new CultureInfo(culture));
+            }
+            catch (Exception)
+            {
+                return DateTime.Now.ToString("dd/MM HH:mm", CultureInfo.InvariantCulture);
+            }
         }
 
         private void RefreshChrome()
@@ -1351,34 +2277,188 @@ namespace BRStrap.UI
 
             if (install == null)
             {
-                _statusText.Text = "Roblox não instalado";
+                _statusText.Text = Locale.T("home.cards.roblox_not_installed");
                 _statusText.Foreground = Palette.Bad;
                 _statusDot.Background = Palette.Bad;
             }
             else if (running > 0)
             {
-                _statusText.Text = "Roblox rodando";
+                _statusText.Text = Locale.T("home.cards.roblox_running");
                 _statusText.Foreground = Palette.Text;
                 _statusDot.Background = Palette.ToolbarPrimary;
             }
             else
             {
-                _statusText.Text = "Roblox parado";
+                _statusText.Text = Locale.T("home.cards.roblox_closed");
                 _statusText.Foreground = Palette.Text;
                 _statusDot.Background = Palette.Muted;
             }
 
             if (_presence != null)
             {
-                string details = install == null ? "Roblox não instalado"
-                    : running > 0 ? "Roblox rodando" : "Roblox parado";
+                string details = install == null ? Locale.T("home.cards.roblox_not_installed")
+                    : running > 0 ? Locale.T("home.cards.roblox_running") : Locale.T("home.cards.roblox_closed");
                 int flags = _state.AppliedCount > 0 ? _state.AppliedCount : _state.Loaded.Count;
                 _presence.SetState(details, flags + (flags == 1 ? " flag" : " flags"));
             }
 
             _clock.Text = NowText();
+
+            bool optimize = _state != null && _state.Settings != null && _state.Settings.Optimize;
+            if (_perfChip != null)
+                _perfChip.Visibility = optimize ? Visibility.Visible : Visibility.Collapsed;
+            if (_trayPerfItem != null)
+                _trayPerfItem.Visible = optimize;
         }
 
+        // One-click OFF for Modo Desempenho. SetOptimize(false) already
+        // restores the Roblox window, Roblox/Windows settings and the process
+        // priority, even if a rewrite fails; here we only refresh the UI and
+        // confirm with a toast.
+        private void DisablePerformanceMode()
+        {
+            if (_state == null || _state.Settings == null || !_state.Settings.Optimize) return;
+
+            try
+            {
+                _state.SetOptimize(false);
+            }
+            catch (Exception ex)
+            {
+                try { _state.Log("WARN", Locale.L("desempenho: ", "performance: ", "rendimiento: ") + ex.Message); } catch (Exception) { }
+            }
+
+            ApplyPerformanceVisuals();
+            ShowSimpleToast(Locale.L("MODO DESEMPENHO DESATIVADO", "PERFORMANCE MODE TURNED OFF", "MODO RENDIMIENTO DESACTIVADO"),
+                Locale.L("Janela do Roblox, configurações e prioridade restauradas", "Roblox window, settings and priority restored",
+                    "Ventana de Roblox, configuración y prioridad restauradas"),
+                Locale.L("O Roblox volta ao normal no próximo início; nada mais é reaplicado.",
+                    "Roblox goes back to normal on the next launch; nothing else is reapplied.",
+                    "Roblox vuelve a la normalidad en el próximo inicio; nada más se vuelve a aplicar."));
+        }
+
+        private void ShowSimpleToast(string eyebrow, string headline, string sub)
+        {
+            if (_toast == null) return;
+
+            _toast.BorderBrush = Palette.Accent;
+            _toastEyebrow.Text = eyebrow;
+            _toastEyebrow.Foreground = Palette.AccentInk;
+            _toastIcon.Background = Palette.GoodDim;
+            _toastTick.Text = "✓";
+            _toastTick.Foreground = Palette.Good;
+            _toastBar.ColumnDefinitions[0].Width = new GridLength(1, GridUnitType.Star);
+            _toastBar.ColumnDefinitions[1].Width = new GridLength(0, GridUnitType.Star);
+            _toastHeadline.Text = headline;
+            _toastSub.Text = sub;
+
+            _toast.BeginAnimation(UIElement.OpacityProperty, null);
+            _toast.Opacity = 0;
+            _toast.Visibility = Visibility.Visible;
+            _toast.BeginAnimation(UIElement.OpacityProperty,
+                new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(160)));
+
+            if (_toastTimer != null)
+            {
+                _toastTimer.Stop();
+                _toastTimer.Start();
+            }
+        }
+
+        private void ShowLanguageOverlayIfNeeded()
+        {
+            try
+            {
+                if (_preview || _closing) return;
+                if (_state == null || _state.Settings == null) return;
+                if (_state.Settings.LanguageSelected) return;
+                if (_languageOverlay != null) return;
+
+                _languageOverlay = new Grid();
+                _languageOverlay.Opacity = 0;
+                _languageOverlay.Background = new SolidColorBrush(Color.FromArgb(180, 5, 6, 10));
+                Grid.SetRowSpan(_languageOverlay, 3);
+                Panel.SetZIndex(_languageOverlay, 250);
+
+                FrameworkElement picker = (FrameworkElement)LanguageDialog.BuildPicker(
+                    _state.Settings.Language, CompleteLanguageSelection, true);
+                picker.RenderTransformOrigin = new Point(0.5, 0.5);
+                ScaleTransform scale = new ScaleTransform(0.96, 0.96);
+                picker.RenderTransform = scale;
+                _languageOverlay.Children.Add(picker);
+                _root.Children.Add(_languageOverlay);
+
+                DoubleAnimation fade = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220));
+                fade.EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut };
+                _languageOverlay.BeginAnimation(UIElement.OpacityProperty, fade);
+
+                DoubleAnimation sx = new DoubleAnimation(0.96, 1.0, TimeSpan.FromMilliseconds(260));
+                sx.EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut };
+                DoubleAnimation sy = new DoubleAnimation(0.96, 1.0, TimeSpan.FromMilliseconds(260));
+                sy.EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut };
+                scale.BeginAnimation(ScaleTransform.ScaleXProperty, sx);
+                scale.BeginAnimation(ScaleTransform.ScaleYProperty, sy);
+            }
+            catch (Exception ex)
+            {
+                _state.Log("WARN", Locale.L("idioma overlay: ", "language overlay: ", "overlay de idioma: ") + ex.Message);
+            }
+        }
+
+        private void CompleteLanguageSelection(string picked)
+        {
+            try
+            {
+                string normalized = Locale.Normalize(picked);
+                if (normalized.Length == 0) normalized = Locale.Portuguese;
+
+                _state.Settings.Language = normalized;
+                _state.Settings.LanguageSelected = true;
+                _state.Settings.Save();
+                Locale.Set(normalized);
+                _state.Log("INFO", string.Format(Locale.T("home.language.changed"), Locale.LanguageName(normalized)));
+
+                HideLanguageOverlay();
+            }
+            catch (Exception ex)
+            {
+                _state.Log("WARN", "idioma: " + ex.Message);
+            }
+        }
+
+        private void HideLanguageOverlay()
+        {
+            Grid overlay = _languageOverlay;
+            _languageOverlay = null;
+            if (overlay == null) return;
+
+            DoubleAnimation fade = new DoubleAnimation(overlay.Opacity, 0, TimeSpan.FromMilliseconds(180));
+            fade.EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseIn };
+            fade.Completed += delegate
+            {
+                try { if (_root != null) _root.Children.Remove(overlay); } catch (Exception) { }
+            };
+            overlay.BeginAnimation(UIElement.OpacityProperty, fade);
+        }
+        private void ApplyLanguage()
+        {
+            try
+            {
+                if (_closing) return;
+                // Every page builds its texts in the active language, so a
+                // language switch rebuilds the pages together with the shell.
+                RebuildPages();
+                BuildShell();
+                Show(_page);
+                RefreshChrome();
+                RefreshTrayLanguage();
+                RefreshCaptionTexts();
+            }
+            catch (Exception ex)
+            {
+                _state.Log("WARN", Locale.L("idioma: ", "language: ", "idioma: ") + ex.Message);
+            }
+        }
         // ---------- injection toast ----------
 
         private Border BuildToast()
@@ -1423,11 +2503,14 @@ namespace BRStrap.UI
             line.Children.Add(_toastIcon);
 
             StackPanel words = new StackPanel();
-            _toastEyebrow = Palette.Label("APLICAÇÃO CONCLUÍDA", 10, Palette.Accent, FontWeights.SemiBold);
+            _toastEyebrow = Palette.Label(
+                Locale.L("APLICAÇÃO CONCLUÍDA", "APPLICATION COMPLETE", "APLICACIÓN COMPLETADA"),
+                10, Palette.AccentInk, FontWeights.SemiBold);
             words.Children.Add(_toastEyebrow);
 
-            _toastHeadline = Palette.Label("0 flags injetadas na memória", 16,
-                Palette.Text, FontWeights.SemiBold);
+            _toastHeadline = Palette.Label(
+                Locale.L("0 flags injetadas na memória", "0 flags injected into memory", "0 flags inyectadas en la memoria"),
+                16, Palette.Text, FontWeights.SemiBold);
             _toastHeadline.FontFamily = Palette.Display;
             _toastHeadline.Margin = new Thickness(0, 2, 0, 0);
             words.Children.Add(_toastHeadline);
@@ -1445,7 +2528,7 @@ namespace BRStrap.UI
             close.Cursor = Cursors.Hand;
             close.Margin = new Thickness(12, 0, 0, 0);
             close.VerticalAlignment = VerticalAlignment.Top;
-            close.ToolTip = "fechar";
+            close.ToolTip = Locale.L("fechar", "close", "cerrar");
             close.MouseLeftButtonUp += delegate { HideToast(); };
             Grid.SetColumn(close, 2);
             line.Children.Add(close);
@@ -1482,6 +2565,10 @@ namespace BRStrap.UI
         private void ShowApplyToast(MemoryReport report)
         {
             if (_toast == null || report == null) return;
+            // Nobody sees a toast while BRStrap is hidden behind Roblox; the
+            // application is already recorded in the log and on the dashboard,
+            // and skipping avoids feeding an invisible animation/timer.
+            if (Palette.LoopsPaused || _closing) return;
 
             bool full = report.Failed == 0 && report.Missing == 0 &&
                         report.Applied >= report.Total - report.Skipped;
@@ -1489,11 +2576,13 @@ namespace BRStrap.UI
             // Outline and progress bar follow the primary button colour. The
             // icon keeps the semantic green check or partial warning.
             _toast.BorderBrush = Palette.Accent;
-            _toastEyebrow.Text = full ? "APLICAÇÃO CONCLUÍDA" : "APLICAÇÃO PARCIAL";
-            _toastEyebrow.Foreground = Palette.Accent;
+            _toastEyebrow.Text = full
+                ? Locale.L("APLICAÇÃO CONCLUÍDA", "APPLICATION COMPLETE", "APLICACIÓN COMPLETADA")
+                : Locale.L("APLICAÇÃO PARCIAL", "PARTIAL APPLICATION", "APLICACIÓN PARCIAL");
+            _toastEyebrow.Foreground = Palette.AccentInk;
             _toastIcon.Background = full ? Palette.GoodDim : Palette.AccentDim;
             _toastTick.Text = full ? "✓" : "!";
-            _toastTick.Foreground = full ? Palette.Good : (Brush)Palette.Accent;
+            _toastTick.Foreground = full ? Palette.Good : (Brush)Palette.AccentInk;
 
             double fraction = report.Total > 0
                 ? (double)report.Applied / report.Total
@@ -1506,9 +2595,12 @@ namespace BRStrap.UI
                 new GridLength(1.0 - fraction, GridUnitType.Star);
 
             _toastHeadline.Text = full
-                ? report.Applied.ToString(CultureInfo.InvariantCulture) + " flags aplicadas na memória"
-                : report.Applied.ToString(CultureInfo.InvariantCulture) + " de " +
-                  report.Total.ToString(CultureInfo.InvariantCulture) + " flags aplicadas na memória";
+                ? string.Format(Locale.L("{0} flags aplicadas na memória", "{0} flags applied in memory",
+                    "{0} flags aplicadas en la memoria"), report.Applied.ToString(CultureInfo.InvariantCulture))
+                : string.Format(Locale.L("{0} de {1} flags aplicadas na memória", "{0} of {1} flags applied in memory",
+                    "{0} de {1} flags aplicadas en la memoria"),
+                    report.Applied.ToString(CultureInfo.InvariantCulture),
+                    report.Total.ToString(CultureInfo.InvariantCulture));
             _toastSub.Text = ToastDetail(report, full);
 
             _toast.BeginAnimation(UIElement.OpacityProperty, null);
@@ -1527,35 +2619,50 @@ namespace BRStrap.UI
         private static string ToastDetail(MemoryReport report, bool full)
         {
             string clients = report.Clients == 1
-                ? "1 cliente"
-                : report.Clients.ToString(CultureInfo.InvariantCulture) + " clientes";
+                ? Locale.L("1 cliente", "1 client", "1 cliente")
+                : string.Format(Locale.L("{0} clientes", "{0} clients", "{0} clientes"),
+                    report.Clients.ToString(CultureInfo.InvariantCulture));
             string pids = PidLine(report);
             string where = clients + (pids.Length > 0 ? " · " + pids : string.Empty);
 
             if (full)
             {
                 string tail = report.Skipped > 0
-                    ? (report.Skipped == 1
-                        ? "1 string foi para o arquivo"
-                        : report.Skipped.ToString(CultureInfo.InvariantCulture) + " strings foram para o arquivo")
-                    : "o Roblox já está tunado";
+                    ? string.Format(
+                        report.Skipped == 1
+                            ? Locale.L("{0} string foi para o arquivo", "{0} string went to the file",
+                                "{0} cadena fue al archivo")
+                            : Locale.L("{0} strings foram para o arquivo", "{0} strings went to the file",
+                                "{0} cadenas fueron al archivo"),
+                        report.Skipped.ToString(CultureInfo.InvariantCulture))
+                    : Locale.L("o Roblox já está tunado", "Roblox is already tuned", "Roblox ya está optimizado");
                 return where + " · " + tail;
             }
 
             string detail = string.Empty;
             if (report.Failed > 0)
-                detail = report.Failed == 1 ? "1 falhou" : report.Failed + " falharam";
+                detail = report.Failed == 1
+                    ? Locale.L("1 falhou", "1 failed", "1 falló")
+                    : string.Format(Locale.L("{0} falharam", "{0} failed", "{0} fallaron"),
+                        report.Failed.ToString(CultureInfo.InvariantCulture));
             if (report.Missing > 0)
             {
                 if (detail.Length > 0) detail += " · ";
-                detail += report.Missing == 1 ? "1 ausente" : report.Missing + " ausentes";
+                detail += report.Missing == 1
+                    ? Locale.L("1 ausente", "1 missing", "1 ausente")
+                    : string.Format(Locale.L("{0} ausentes", "{0} missing", "{0} ausentes"),
+                        report.Missing.ToString(CultureInfo.InvariantCulture));
             }
             if (report.Skipped > 0)
             {
                 if (detail.Length > 0) detail += " · ";
-                detail += report.Skipped == 1 ? "1 ignorada" : report.Skipped + " ignoradas";
+                detail += report.Skipped == 1
+                    ? Locale.L("1 ignorada", "1 skipped", "1 ignorada")
+                    : string.Format(Locale.L("{0} ignoradas", "{0} skipped", "{0} ignoradas"),
+                        report.Skipped.ToString(CultureInfo.InvariantCulture));
             }
-            if (detail.Length == 0) detail = "confira o console";
+            if (detail.Length == 0)
+                detail = Locale.L("confira o console", "check the console", "revisa la consola");
 
             return where + " · " + detail;
         }
@@ -1603,8 +2710,11 @@ namespace BRStrap.UI
             {
                 try
                 {
-                    _tray.BalloonTipTitle = "BRstrap ainda est\u00E1 aberto";
-                    _tray.BalloonTipText = "O BRstrap continua em segundo plano. Clique no \u00EDcone para abrir, ou use o menu do \u00EDcone para fechar.";
+                    _tray.BalloonTipTitle = Locale.L("BRstrap ainda está aberto", "BRstrap is still running", "BRstrap sigue abierto");
+                    _tray.BalloonTipText = Locale.L(
+                        "O BRstrap continua em segundo plano. Clique no ícone para abrir, ou use o menu do ícone para fechar.",
+                        "BRstrap keeps running in the background. Click the icon to open it, or use the icon menu to close it.",
+                        "BRstrap sigue en segundo plano. Haz clic en el icono para abrirlo o usa el menú del icono para cerrarlo.");
                     _tray.BalloonTipIcon = System.Windows.Forms.ToolTipIcon.Info;
                     _tray.ShowBalloonTip(4000);
                 }
@@ -1628,7 +2738,7 @@ namespace BRStrap.UI
             SolidColorBrush text = new SolidColorBrush(Color.FromRgb(0xF3, 0xF4, 0xF6));
             SolidColorBrush muted = new SolidColorBrush(Color.FromRgb(0xA8, 0xAD, 0xB7));
             Brush accent = Palette.Accent;
-            Brush accentDim = Palette.AccentDim;
+            Brush accentDim = Palette.BrandTile;
             SolidColorBrush closeFg = new SolidColorBrush(Color.FromRgb(0x9A, 0x9F, 0xA8));
             SolidColorBrush closeHover = new SolidColorBrush(Color.FromRgb(0x2A, 0x2D, 0x33));
             bg.Freeze();
@@ -1710,7 +2820,7 @@ namespace BRStrap.UI
             words.Children.Add(eyebrow);
 
             TextBlock title = new TextBlock();
-            title.Text = "Ainda rodando em segundo plano";
+            title.Text = Locale.L("Ainda rodando em segundo plano", "Still running in the background", "Sigue ejecutándose en segundo plano");
             title.FontFamily = Palette.Ui;
             title.FontSize = 17;
             title.FontWeight = FontWeights.SemiBold;
@@ -1720,7 +2830,10 @@ namespace BRStrap.UI
             words.Children.Add(title);
 
             TextBlock body = new TextBlock();
-            body.Text = "O BRstrap continua ativo na bandeja.\nClique aqui para abrir ou use o menu do \u00EDcone para fechar.";
+            body.Text = Locale.L(
+                "O BRstrap continua ativo na bandeja.\nClique aqui para abrir ou use o menu do ícone para fechar.",
+                "BRstrap stays active in the tray.\nClick here to open it or use the icon menu to close it.",
+                "BRstrap sigue activo en la bandeja.\nHaz clic aquí para abrirlo o usa el menú del icono para cerrarlo.");
             body.FontFamily = Palette.Ui;
             body.FontSize = 12.5;
             body.Foreground = muted;
@@ -1813,7 +2926,7 @@ namespace BRStrap.UI
             hideTimer.Start();
         }
 
-        private void ShowFromTray()
+        public void ShowFromTray()
         {
             if (_closing) return;
             try
@@ -1852,16 +2965,24 @@ namespace BRStrap.UI
             _trayMenu = new System.Windows.Forms.ContextMenuStrip();
             _trayMenu.ShowImageMargin = false;
 
-            System.Windows.Forms.ToolStripMenuItem openItem = new System.Windows.Forms.ToolStripMenuItem("Abrir BRstrap");
-            openItem.Font = new System.Drawing.Font(openItem.Font, System.Drawing.FontStyle.Bold);
-            openItem.Click += delegate { Dispatcher.BeginInvoke(new Action(ShowFromTray)); };
-            _trayMenu.Items.Add(openItem);
+            _trayOpenItem = new System.Windows.Forms.ToolStripMenuItem(
+                Locale.L("Abrir BRstrap", "Open BRstrap", "Abrir BRstrap"));
+            _trayOpenItem.Font = new System.Drawing.Font(_trayOpenItem.Font, System.Drawing.FontStyle.Bold);
+            _trayOpenItem.Click += delegate { Dispatcher.BeginInvoke(new Action(ShowFromTray)); };
+            _trayMenu.Items.Add(_trayOpenItem);
+
+            _trayPerfItem = new System.Windows.Forms.ToolStripMenuItem(
+                Locale.L("Desativar Modo Desempenho", "Turn off Performance Mode", "Desactivar Modo Rendimiento"));
+            _trayPerfItem.Visible = _state != null && _state.Settings != null && _state.Settings.Optimize;
+            _trayPerfItem.Click += delegate { Dispatcher.BeginInvoke(new Action(DisablePerformanceMode)); };
+            _trayMenu.Items.Add(_trayPerfItem);
 
             _trayMenu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
 
-            System.Windows.Forms.ToolStripMenuItem closeItem = new System.Windows.Forms.ToolStripMenuItem("Fechar BRstrap");
-            closeItem.Click += delegate { Dispatcher.BeginInvoke(new Action(ExitFromTray)); };
-            _trayMenu.Items.Add(closeItem);
+            _trayCloseItem = new System.Windows.Forms.ToolStripMenuItem(
+                Locale.L("Fechar BRstrap", "Close BRstrap", "Cerrar BRstrap"));
+            _trayCloseItem.Click += delegate { Dispatcher.BeginInvoke(new Action(ExitFromTray)); };
+            _trayMenu.Items.Add(_trayCloseItem);
 
             _tray = new System.Windows.Forms.NotifyIcon();
             _tray.Icon = AppIcon.TrayIcon();
@@ -1872,6 +2993,23 @@ namespace BRStrap.UI
             _tray.BalloonTipClicked += delegate { Dispatcher.BeginInvoke(new Action(ShowFromTray)); };
         }
 
+        // Tray items live outside the WPF visual tree, so they are not rebuilt
+        // with the pages; refresh their captions when the language changes.
+        private void RefreshTrayLanguage()
+        {
+            if (_trayOpenItem != null)
+                _trayOpenItem.Text = Locale.L("Abrir BRstrap", "Open BRstrap", "Abrir BRstrap");
+            if (_trayPerfItem != null)
+                _trayPerfItem.Text = Locale.L("Desativar Modo Desempenho", "Turn off Performance Mode", "Desactivar Modo Rendimiento");
+            if (_trayCloseItem != null)
+                _trayCloseItem.Text = Locale.L("Fechar BRstrap", "Close BRstrap", "Cerrar BRstrap");
+            if (_backgroundNotice != null)
+            {
+                try { _backgroundNotice.Close(); } catch (Exception) { }
+                _backgroundNotice = null;
+            }
+        }
+
         private void DisposeTray()
         {
             System.Windows.Forms.NotifyIcon tray = _tray;
@@ -1879,6 +3017,9 @@ namespace BRStrap.UI
             Window notice = _backgroundNotice;
             _tray = null;
             _trayMenu = null;
+            _trayOpenItem = null;
+            _trayPerfItem = null;
+            _trayCloseItem = null;
             _backgroundNotice = null;
 
             try { if (notice != null) notice.Close(); } catch (Exception) { }
@@ -1944,7 +3085,20 @@ namespace BRStrap.UI
             else if (page == 6) active = _support;
             else if (page == 7) active = _update;
             else active = _assistant;
-            Palette.PlayEntrance(active, 10, 210);
+
+            if (Palette.PerformanceMode || !IsAppForeground())
+            {
+                Palette.CancelEntrance(active);
+                return;
+            }
+
+            // Lay the incoming page out while it is still transparent and only
+            // then start the entrance clock. Starting the fade before WPF has
+            // built/measured a page visited for the first time let the first
+            // frame wait for layout and jump straight to a later fade progress.
+            Palette.PrepareEntrance(active, 10);
+            _host.UpdateLayout();
+            Palette.BeginEntrance(active, 10, 210);
         }
 
         private void ApplyNavSelection()
@@ -1956,6 +3110,11 @@ namespace BRStrap.UI
                 _glyphs[i].Fill = active ? Palette.ToolbarPrimary : Palette.Muted;
                 _navLabels[i].Foreground = active ? Palette.NavActiveText : Palette.Muted;
                 _navLabels[i].FontWeight = active ? FontWeights.SemiBold : FontWeights.Normal;
+                if (_navBars != null && _navBars[i] != null)
+                    _navBars[i].Background = active ? Palette.Accent : Brushes.Transparent;
+                AutomationProperties.SetItemStatus(_nav[i], active
+                    ? Locale.L("página atual", "current page", "página actual")
+                    : string.Empty);
             }
         }
 
@@ -1969,6 +3128,26 @@ namespace BRStrap.UI
         public void ShowPage(int page)
         {
             Show(page);
+        }
+
+        // Test hook for --shotexpand: opens one BR preset's flag preview.
+        // "BR adicionais" opens the extras tab; "extra:<key>" expands one
+        // option there.
+        public void ExpandPresetsBuiltIn(string name)
+        {
+            if (string.Equals(name, "BR adicionais", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(name, "BR extras", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(name, "BR adicionales", StringComparison.OrdinalIgnoreCase))
+            {
+                _presets.ShowExtrasTab();
+                return;
+            }
+            if (name != null && name.StartsWith("extra:", StringComparison.OrdinalIgnoreCase))
+            {
+                _presets.ExpandExtra(name.Substring(6));
+                return;
+            }
+            _presets.ExpandBuiltIn(name);
         }
 
         // Test hook: preview the dashboard update banner without touching GitHub.

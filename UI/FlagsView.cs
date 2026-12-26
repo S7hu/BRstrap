@@ -18,7 +18,9 @@ namespace BRStrap.UI
     internal sealed class FlagsView : Grid
     {
         private const string IconFlag = "M6 3 L18 3 L18 21 L12 17 L6 21 Z";
-        private const string IconPlus = "M12 5 V19 M5 12 H19";
+        // Closed outline: CardHead renders filled glyphs, so an open stroke
+        // path here produced an empty tile.
+        private const string IconPlus = "M10 4 H14 V10 H20 V14 H14 V20 H10 V14 H4 V10 H10 Z";
 
         private readonly AppState _state;
         private readonly TextBox _search;
@@ -41,7 +43,6 @@ namespace BRStrap.UI
         private Button _importButton;
         private Button _revertButton;
         private TextBlock _presetNotice;
-        private TextBlock _addSub;
         private TextBlock _emptyHint;
 
         public FlagsView(AppState state)
@@ -68,18 +69,25 @@ namespace BRStrap.UI
             Grid.SetRow(header, 0);
             Children.Add(header);
 
-            _newName = Palette.MakeField("NomeDaFlag");
+            _newName = Palette.MakeField(Locale.L("NomeDaFlag", "FlagName", "NombreDeFlag"));
             _newName.FontFamily = Palette.Mono;
-            _newValue = Palette.MakeField("true, 240, texto");
+            _newValue = Palette.MakeField(Locale.L("true, 240, texto", "true, 240, text", "true, 240, texto"));
             _newValue.FontFamily = Palette.Mono;
             _newType = Palette.MakeCombo("String", "Int", "Bool");
             _newType.Width = 108;
 
-            _typeFilter = Palette.MakeCombo("Todos", "String", "Int", "Bool");
+            _typeFilter = Palette.MakeCombo(Locale.L("Todos", "All", "Todos"), "String", "Int", "Bool");
             _typeFilter.Width = 112;
-            _scopeFilter = Palette.MakeCombo("Todas", "Marcadas", "Nao marcadas", "So alteradas", "Do preset", "Fora do preset");
+            _scopeFilter = Palette.MakeCombo(
+                Locale.L("Todas", "All", "Todas"),
+                Locale.L("Marcadas", "Enabled", "Marcadas"),
+                Locale.L("Não marcadas", "Disabled", "Desmarcadas"),
+                Locale.L("Só alteradas", "Changed only", "Solo cambiadas"),
+                Locale.L("Do preset", "In preset", "Del preset"),
+                Locale.L("Fora do preset", "Outside preset", "Fuera del preset"));
             _scopeFilter.Width = 150;
-            _prefixFilter = Palette.MakeField("prefixo (ex: DFInt)");
+            _scopeFilter.SelectedIndex = 0;
+            _prefixFilter = Palette.MakeField(Locale.L("prefixo (DFInt)", "prefix (DFInt)", "prefijo (DFInt)"));
             _prefixFilter.Width = 140;
             _prefixFilter.FontFamily = Palette.Mono;
             _pendingText = Palette.Label(string.Empty, 10.5, Palette.Muted, FontWeights.Normal);
@@ -89,7 +97,7 @@ namespace BRStrap.UI
             Grid.SetRow(addCard, 1);
             Children.Add(addCard);
 
-            _search = Palette.MakeField("buscar nas flags salvas");
+            _search = Palette.MakeField(Locale.L("buscar nas flags salvas", "search saved flags", "buscar en las flags guardadas"));
             _search.TextChanged += delegate { _view.Refresh(); UpdateStatus(); };
             _prefixFilter.TextChanged += delegate { _view.Refresh(); UpdateStatus(); };
 
@@ -170,6 +178,20 @@ namespace BRStrap.UI
             _state.Loaded.CollectionChanged += OnLoadedCollectionChanged;
             HookLoadedEntries();
             Refresh();
+
+            // The shell rebuilds pages when the language or visual mode
+            // changes. Detach from the long-lived state so the replaced view
+            // can be collected and never runs callbacks against dead controls.
+            Unloaded += delegate
+            {
+                state.Changed -= Refresh;
+                _state.Loaded.CollectionChanged -= OnLoadedCollectionChanged;
+                for (int i = 0; i < _state.Loaded.Count; i++)
+                {
+                    FlagEntry entry = _state.Loaded[i];
+                    if (entry != null) entry.PropertyChanged -= OnEntryPropertyChanged;
+                }
+            };
         }
 
         private void OnLoadedCollectionChanged(object sender, NotifyCollectionChangedEventArgs e)
@@ -226,10 +248,11 @@ namespace BRStrap.UI
             }
         }
 
+        private const int ScopePending = 3;
+
         private bool NeedsPendingRefresh()
         {
-            string scope = _scopeFilter == null ? null : _scopeFilter.SelectedItem as string;
-            return string.Equals(scope, "So alteradas", StringComparison.OrdinalIgnoreCase);
+            return _scopeFilter != null && _scopeFilter.SelectedIndex == ScopePending;
         }
 
         public void Refresh()
@@ -254,42 +277,40 @@ namespace BRStrap.UI
             _newValue.Opacity = dim;
             _newType.Opacity = dim;
 
+            // Both buttons keep their own palette shell: MakeToolbarButton
+            // swaps to the neutral disabled colors when IsEnabled flips, so
+            // only the tooltip lives here. Their Opacity stays at 1 so the
+            // off-state text remains readable.
             if (_addButton != null)
             {
                 _addButton.IsEnabled = !locked;
-                _addButton.Opacity = dim;
-                _addButton.Cursor = locked ? Cursors.Arrow : Cursors.Hand;
-                _addButton.ToolTip = locked ? "desativado no modo presets" : null;
-                _addButton.Background = locked ? Palette.PanelAlt : (Brush)Palette.ToolbarPrimary;
-                _addButton.BorderBrush = locked ? Palette.Line : (Brush)Palette.ToolbarPrimary;
-                _addButton.Foreground = locked ? Palette.Muted : (Brush)Palette.ToolbarPrimaryText;
+                _addButton.ToolTip = locked
+                    ? Locale.L("desativado no modo presets", "disabled in preset mode", "desactivado en modo presets")
+                    : null;
             }
 
             if (_importButton != null)
             {
                 _importButton.IsEnabled = !locked;
-                _importButton.Opacity = dim;
-                _importButton.Cursor = locked ? Cursors.Arrow : Cursors.Hand;
-                _importButton.ToolTip = locked ? "desativado no modo presets" : null;
-                _importButton.Foreground = locked ? Palette.Muted : Palette.ToolbarGhostText;
+                _importButton.ToolTip = locked
+                    ? Locale.L("desativado no modo presets", "disabled in preset mode", "desactivado en modo presets")
+                    : null;
             }
 
+            // One amber notice under the form, instead of repeating the same
+            // sentence in the card header as well.
             if (_presetNotice != null)
                 _presetNotice.Visibility = locked ? Visibility.Visible : Visibility.Collapsed;
-
-            if (_addSub != null)
-            {
-                _addSub.Text = locked
-                    ? "MODO PRESETS ATIVO: valores, adicionar e importar estao desativados. Carregue um preset na pagina Presets ou desative o modo."
-                    : "cria uma entrada personalizada de FastFlag, ou usa o catalogo";
-                _addSub.Foreground = locked ? Palette.Amber : Palette.Muted;
-            }
 
             if (_emptyHint != null)
             {
                 _emptyHint.Text = locked
-                    ? "Modo presets ativo: carregue um preset na pagina Presets."
-                    : "Adicione acima, cole um bloco ou importe um JSON.";
+                    ? Locale.L("Modo presets ativo: carregue um preset na página Presets.",
+                        "Preset mode is on: load a preset on the Presets page.",
+                        "Modo presets activo: carga un preset en la página Presets.")
+                    : Locale.L("Adicione acima, cole um bloco ou importe um JSON.",
+                        "Add one above, paste a block or import a JSON.",
+                        "Agrega una arriba, pega un bloque o importa un JSON.");
             }
         }
 
@@ -307,12 +328,13 @@ namespace BRStrap.UI
                 _statusMemory.Visibility = Visibility.Visible;
                 if (_state.MemoryRunning)
                 {
-                    _statusMemory.Text = "Memoria: " + _state.MemoryApplied + "/" + _state.MemoryTotal;
+                    _statusMemory.Text = Locale.L("Memória: ", "Memory: ", "Memoria: ") +
+                        _state.MemoryApplied + "/" + _state.MemoryTotal;
                     _statusMemory.Foreground = _state.MemoryApplied > 0 ? Palette.Good : Palette.Warn;
                 }
                 else
                 {
-                    _statusMemory.Text = "Memoria: pronta";
+                    _statusMemory.Text = Locale.L("Memória: pronto", "Memory: ready", "Memoria: lista");
                     _statusMemory.Foreground = Palette.Muted;
                 }
             }
@@ -329,8 +351,9 @@ namespace BRStrap.UI
             if (_pendingText != null)
             {
                 _pendingText.Text = pending > 0
-                    ? pending.ToString(CultureInfo.InvariantCulture) + " mudanca(s) nao aplicada(s)"
-                    : "sem mudancas pendentes";
+                    ? string.Format(Locale.L("{0} mudança(s) não aplicada(s)", "{0} unapplied change(s)", "{0} cambio(s) sin aplicar"),
+                        pending.ToString(CultureInfo.InvariantCulture))
+                    : Locale.L("sem mudanças pendentes", "no pending changes", "sin cambios pendientes");
                 _pendingText.Foreground = pending > 0 ? Palette.Warn : Palette.Muted;
             }
             if (_revertButton != null)
@@ -341,10 +364,14 @@ namespace BRStrap.UI
 
             if (_statusLine != null)
             {
-                string apply = "Ultima aplicacao: " + _state.LastApplyText;
+                string lastApply = _state.LastApplyText;
+                if (string.IsNullOrEmpty(lastApply) || string.Equals(lastApply, "nunca", StringComparison.OrdinalIgnoreCase))
+                    lastApply = Locale.L("nunca", "never", "nunca");
+                string apply = Locale.L("Última aplicação: ", "Last apply: ", "Última aplicación: ") + lastApply;
                 _statusLine.Text = visible == _state.Loaded.Count
                     ? apply
-                    : "filtro: " + visible + " de " + _state.Loaded.Count + " | " + apply;
+                    : string.Format(Locale.L("filtro: {0} de {1} | {2}", "filter: {0} of {1} | {2}", "filtro: {0} de {1} | {2}"),
+                        visible, _state.Loaded.Count, apply);
             }
         }
 
@@ -360,15 +387,12 @@ namespace BRStrap.UI
                     return false;
             }
 
-            string scope = _scopeFilter == null ? null : _scopeFilter.SelectedItem as string;
-            if (!string.IsNullOrEmpty(scope) && !string.Equals(scope, "Todas", StringComparison.OrdinalIgnoreCase))
-            {
-                if (string.Equals(scope, "Marcadas", StringComparison.OrdinalIgnoreCase) && !entry.Include) return false;
-                if (string.Equals(scope, "Nao marcadas", StringComparison.OrdinalIgnoreCase) && entry.Include) return false;
-                if (string.Equals(scope, "So alteradas", StringComparison.OrdinalIgnoreCase) && !_state.IsPending(entry)) return false;
-                if (string.Equals(scope, "Do preset", StringComparison.OrdinalIgnoreCase) && !_state.IsInSavedPresets(entry.Name)) return false;
-                if (string.Equals(scope, "Fora do preset", StringComparison.OrdinalIgnoreCase) && _state.IsInSavedPresets(entry.Name)) return false;
-            }
+            int scope = _scopeFilter == null ? 0 : _scopeFilter.SelectedIndex;
+            if (scope == 1 && !entry.Include) return false;
+            if (scope == 2 && entry.Include) return false;
+            if (scope == 3 && !_state.IsPending(entry)) return false;
+            if (scope == 4 && !_state.IsInSavedPresets(entry.Name)) return false;
+            if (scope == 5 && _state.IsInSavedPresets(entry.Name)) return false;
 
             string prefix = _prefixFilter == null ? string.Empty : (_prefixFilter.Text ?? string.Empty).Trim();
             if (prefix.Length > 0 &&
@@ -386,8 +410,7 @@ namespace BRStrap.UI
 
         private bool IsAllTypes()
         {
-            string type = _typeFilter == null ? null : _typeFilter.SelectedItem as string;
-            return type == null || string.Equals(type, "Todos", StringComparison.OrdinalIgnoreCase);
+            return _typeFilter == null || _typeFilter.SelectedIndex <= 0;
         }
         // ---------- header ----------
 
@@ -402,7 +425,9 @@ namespace BRStrap.UI
             right.Children.Add(_statusOffsets);
 
             return Palette.Hero("FastFlags",
-                "fastflags salvas | aplicacao na memoria + ClientAppSettings",
+                Locale.L("fastflags salvas | aplicação na memória + ClientAppSettings",
+                    "saved fastflags | memory overlay + ClientAppSettings",
+                    "fastflags guardadas | aplicación en memoria + ClientAppSettings"),
                 IconFlag, right, 1);
         }
 
@@ -414,16 +439,18 @@ namespace BRStrap.UI
 
             Border badge = new Border();
             badge.Background = Palette.AccentDim;
-            badge.CornerRadius = new CornerRadius(4);
-            badge.Padding = new Thickness(7, 2, 7, 2);
+            badge.CornerRadius = new CornerRadius(20);
+            badge.Padding = new Thickness(9, 2, 9, 2);
             badge.VerticalAlignment = VerticalAlignment.Center;
-            TextBlock badgeText = Palette.Label("CUSTOM", 8.5, Palette.Accent, FontWeights.SemiBold);
+            TextBlock badgeText = Palette.Label("CUSTOM", 10, Palette.NavActiveText, FontWeights.SemiBold);
             badge.Child = badgeText;
 
-            _addSub = Palette.Label(
-                "cria uma entrada personalizada de FastFlag, ou usa o catálogo",
+            TextBlock addSub = Palette.Label(
+                Locale.L("cria uma entrada personalizada de FastFlag, ou usa o catálogo",
+                    "creates a custom FastFlag entry, or use the catalog",
+                    "crea una entrada personalizada de FastFlag, o usa el catálogo"),
                 10.5, Palette.Muted, FontWeights.Normal);
-            body.Children.Add(Palette.CardHead(IconPlus, "NOVA FASTFLAG", _addSub, badge));
+            body.Children.Add(Palette.CardHead(IconPlus, Locale.L("NOVA FASTFLAG", "NEW FASTFLAG", "NUEVA FASTFLAG"), addSub, badge));
 
             Grid row = new Grid();
             row.Margin = new Thickness(0, 10, 0, 0);
@@ -436,26 +463,27 @@ namespace BRStrap.UI
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
             StackPanel nameBox = new StackPanel();
-            nameBox.Children.Add(Palette.Label("Nome da flag", 9.5, Palette.Muted, FontWeights.SemiBold));
+            nameBox.Children.Add(Palette.Label(Locale.L("Nome da flag", "Flag name", "Nombre de la flag"),
+                9.5, Palette.Muted, FontWeights.SemiBold));
             _newName.Margin = new Thickness(0, 4, 0, 0);
             nameBox.Children.Add(_newName);
             row.Children.Add(nameBox);
 
             StackPanel valueBox = new StackPanel();
-            valueBox.Children.Add(Palette.Label("Valor", 9.5, Palette.Muted, FontWeights.SemiBold));
+            valueBox.Children.Add(Palette.Label(Locale.L("Valor", "Value", "Valor"), 9.5, Palette.Muted, FontWeights.SemiBold));
             _newValue.Margin = new Thickness(0, 4, 0, 0);
             valueBox.Children.Add(_newValue);
             Grid.SetColumn(valueBox, 2);
             row.Children.Add(valueBox);
 
             StackPanel typeBox = new StackPanel();
-            typeBox.Children.Add(Palette.Label("Tipo", 9.5, Palette.Muted, FontWeights.SemiBold));
+            typeBox.Children.Add(Palette.Label(Locale.L("Tipo", "Type", "Tipo"), 9.5, Palette.Muted, FontWeights.SemiBold));
             _newType.Margin = new Thickness(0, 4, 0, 0);
             typeBox.Children.Add(_newType);
             Grid.SetColumn(typeBox, 4);
             row.Children.Add(typeBox);
 
-            _addButton = Palette.MakeToolbarButton("Adicionar", Palette.ToolbarKind.Primary);
+            _addButton = Palette.MakeToolbarButton(Locale.L("Adicionar", "Add", "Agregar"), Palette.ToolbarKind.Primary);
             _addButton.Padding = new Thickness(16, 7, 16, 7);
             _addButton.Margin = new Thickness(0, 0, 0, 0);
             _addButton.VerticalAlignment = VerticalAlignment.Bottom;
@@ -466,8 +494,13 @@ namespace BRStrap.UI
             body.Children.Add(row);
 
             _presetNotice = Palette.Label(
-                "MODO PRESETS ATIVO: valores, adicionar e importar estao desativados. " +
-                "Carregue um preset na pagina Presets ou desative o modo.",
+                Locale.L(
+                    "MODO PRESETS ATIVO: valores, adicionar e importar estão desativados. " +
+                    "Carregue um preset na página Presets ou desative o modo.",
+                    "PRESET MODE ON: values, adding and importing are disabled. " +
+                    "Load a preset on the Presets page or turn the mode off.",
+                    "MODO PRESETS ACTIVO: valores, agregar e importar están desactivados. " +
+                    "Carga un preset en la página Presets o desactiva el modo."),
                 10, Palette.Amber, FontWeights.Normal);
             _presetNotice.Margin = new Thickness(0, 7, 0, 0);
             _presetNotice.TextWrapping = TextWrapping.Wrap;
@@ -490,8 +523,9 @@ namespace BRStrap.UI
         {
             if (_state.Settings.PresetOnly)
             {
-                _state.Log("WARN", "modo presets: adicionar flags está bloqueado; " +
-                    "carregue um preset na página Presets");
+                _state.Log("WARN", Locale.L("modo presets: adicionar flags está bloqueado; carregue um preset na página Presets",
+                    "preset mode: adding flags is locked; load a preset on the Presets page",
+                    "modo presets: agregar flags está bloqueado; carga un preset en la página Presets"));
                 return;
             }
 
@@ -500,14 +534,15 @@ namespace BRStrap.UI
 
             if (name.Length == 0)
             {
-                _state.Log("WARN", "nome da flag vazio");
+                _state.Log("WARN", Locale.L("nome da flag vazio", "flag name is empty", "nombre de la flag vacío"));
                 return;
             }
 
             for (int i = 0; i < name.Length; i++)
             {
                 if (!char.IsWhiteSpace(name[i])) continue;
-                _state.Log("WARN", "nome da flag nao pode ter espaco");
+                _state.Log("WARN", Locale.L("o nome da flag não pode ter espaço", "the flag name cannot contain spaces",
+                    "el nombre de la flag no puede tener espacios"));
                 return;
             }
 
@@ -515,8 +550,8 @@ namespace BRStrap.UI
             if (entry == null) return;
 
             _state.Save();
-            _state.Log("OK", "flag adicionada: " + entry.Name + " = " + entry.EffectiveText +
-                             " (" + entry.TypeLabel + ")");
+            _state.Log("OK", Locale.L("flag adicionada: ", "flag added: ", "flag agregada: ") + entry.Name + " = " +
+                             entry.EffectiveText + " (" + entry.TypeLabel + ")");
 
             _newName.Text = string.Empty;
             _newValue.Text = string.Empty;
@@ -544,7 +579,8 @@ namespace BRStrap.UI
             StackPanel left = new StackPanel();
             left.Orientation = Orientation.Horizontal;
             left.VerticalAlignment = VerticalAlignment.Center;
-            left.Children.Add(Palette.Label("FASTFLAGS SALVAS", 10, Palette.Text, FontWeights.SemiBold));
+            left.Children.Add(Palette.Label(Locale.L("FASTFLAGS SALVAS", "SAVED FASTFLAGS", "FASTFLAGS GUARDADAS"),
+                10, Palette.Text, FontWeights.SemiBold));
             _statusCount.Margin = new Thickness(8, 0, 0, 0);
             left.Children.Add(_statusCount);
             if (_pendingText != null) left.Children.Add(_pendingText);
@@ -575,14 +611,15 @@ namespace BRStrap.UI
             primary.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             primary.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-            Button apply = Palette.MakeToolbarButton("Aplicar no Roblox", Palette.ToolbarKind.Primary);
-            apply.Content = ApplyLabel();
-            System.Windows.Automation.AutomationProperties.SetName(apply, "Aplicar no Roblox");
+            string applyText = Locale.L("Aplicar no Roblox", "Apply to Roblox", "Aplicar en Roblox");
+            Button apply = Palette.MakeToolbarButton(applyText, Palette.ToolbarKind.Primary);
+            System.Windows.Automation.AutomationProperties.SetName(apply, applyText);
+            apply.Content = ApplyLabel(applyText);
             apply.Padding = new Thickness(16, 8, 18, 8);
             apply.Margin = new Thickness(0);
             apply.Click += delegate
             {
-                ApplyResult result = _state.Apply(false);
+                ApplyResult result = _state.Apply();
                 if (result != null) Refresh();
             };
             primary.Children.Add(apply);
@@ -593,17 +630,17 @@ namespace BRStrap.UI
             files.VerticalAlignment = VerticalAlignment.Center;
             files.Margin = new Thickness(10, 0, 0, 0);
 
-            Button save = Palette.MakeToolbarButton("Salvar", Palette.ToolbarKind.Ghost);
+            Button save = Palette.MakeToolbarButton(Locale.L("Salvar", "Save", "Guardar"), Palette.ToolbarKind.Ghost);
             save.Margin = new Thickness(0, 0, 6, 0);
             save.Click += delegate { SavePreset(); };
             files.Children.Add(save);
 
-            _importButton = Palette.MakeToolbarButton("Importar", Palette.ToolbarKind.Ghost);
+            _importButton = Palette.MakeToolbarButton(Locale.L("Importar", "Import", "Importar"), Palette.ToolbarKind.Ghost);
             _importButton.Margin = new Thickness(0, 0, 6, 0);
             _importButton.Click += delegate { Import(); };
             files.Children.Add(_importButton);
 
-            Button export = Palette.MakeToolbarButton("Exportar", Palette.ToolbarKind.Ghost);
+            Button export = Palette.MakeToolbarButton(Locale.L("Exportar", "Export", "Exportar"), Palette.ToolbarKind.Ghost);
             export.Margin = new Thickness(0);
             export.Click += delegate { Export(); };
             files.Children.Add(export);
@@ -631,23 +668,17 @@ namespace BRStrap.UI
             tools.Orientation = Orientation.Horizontal;
             tools.VerticalAlignment = VerticalAlignment.Center;
 
-            Button all = Palette.MakeToolbarButton("Selecionar tudo", Palette.ToolbarKind.Ghost);
+            Button all = Palette.MakeToolbarButton(Locale.L("Selecionar tudo", "Select all", "Seleccionar todo"), Palette.ToolbarKind.Ghost);
             all.Margin = new Thickness(0, 0, 6, 0);
             all.Click += delegate { SelectAll(true); };
             tools.Children.Add(all);
 
-            Button shortcut = Palette.MakeToolbarButton("Configurar atalho", Palette.ToolbarKind.Disabled);
-            shortcut.Background = Brushes.Transparent;
-            shortcut.BorderBrush = Brushes.Transparent;
-            shortcut.Margin = new Thickness(0, 0, 6, 0);
-            tools.Children.Add(shortcut);
-
-            Button scan = Palette.MakeToolbarButton("Escanear Offsets (Day-0)", Palette.ToolbarKind.Ghost);
+            Button scan = Palette.MakeToolbarButton(Locale.L("Escanear Offsets (Day-0)", "Scan Offsets (Day-0)", "Escanear Offsets (Day-0)"), Palette.ToolbarKind.Ghost);
             scan.Margin = new Thickness(0, 0, 6, 0);
             scan.Click += delegate { ScanOffsets(); };
             tools.Children.Add(scan);
 
-            _revertButton = Palette.MakeToolbarButton("Reverter sessao", Palette.ToolbarKind.Ghost);
+            _revertButton = Palette.MakeToolbarButton(Locale.L("Reverter sessão", "Revert session", "Revertir sesión"), Palette.ToolbarKind.Ghost);
             _revertButton.Margin = new Thickness(0);
             _revertButton.Click += delegate { RevertSession(); };
             tools.Children.Add(_revertButton);
@@ -658,12 +689,13 @@ namespace BRStrap.UI
             danger.HorizontalAlignment = HorizontalAlignment.Right;
             danger.VerticalAlignment = VerticalAlignment.Center;
 
-            Button remove = Palette.MakeToolbarButton("Remover selecionado", Palette.ToolbarKind.DangerGhost);
+            Button remove = Palette.MakeToolbarButton(Locale.L("Remover selecionada", "Remove selected", "Quitar seleccionada"),
+                Palette.ToolbarKind.DangerGhost);
             remove.Margin = new Thickness(0, 0, 6, 0);
             remove.Click += delegate { RemoveSelected(); };
             danger.Children.Add(remove);
 
-            Button clear = Palette.MakeToolbarButton("Excluir tudo", Palette.ToolbarKind.DangerGhost);
+            Button clear = Palette.MakeToolbarButton(Locale.L("Excluir tudo", "Delete all", "Eliminar todo"), Palette.ToolbarKind.DangerGhost);
             clear.Margin = new Thickness(0);
             clear.Click += delegate { ClearAll(); };
             danger.Children.Add(clear);
@@ -695,18 +727,18 @@ namespace BRStrap.UI
             return Palette.WithShine(shell, 1, 3);
         }
 
-        private static UIElement ApplyLabel()
+        private static UIElement ApplyLabel(string text)
         {
             StackPanel label = new StackPanel();
             label.Orientation = Orientation.Horizontal;
 
             System.Windows.Shapes.Path bolt = Palette.Icon(
-                "M13 2 L4 14 H11 L9 22 L20 9 H13 Z", 11, Palette.ToolbarPrimaryText);
+                "M13 2 L4 14 H11 L9 22 L20 9 H13 Z", 12, Palette.ToolbarPrimaryText);
             bolt.Margin = new Thickness(0, 0, 7, 0);
             label.Children.Add(bolt);
 
-            label.Children.Add(Palette.Label("Aplicar no Roblox", 12.5,
-                Palette.ToolbarPrimaryText, FontWeights.Bold));
+            label.Children.Add(Palette.Label(text, 12.5,
+                Palette.ToolbarPrimaryText, FontWeights.SemiBold));
             return label;
         }
 
@@ -731,31 +763,29 @@ namespace BRStrap.UI
         private UIElement BuildColumnHeader()
         {
             Grid header = new Grid();
-            header.Margin = new Thickness(12, 9, 12, 9);
+            header.Margin = new Thickness(14, 10, 14, 10);
 
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(40) });
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(240) });
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(70) });
-            header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(70) });
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(90) });
 
-            header.Children.Add(Column("Ativo", 0));
-            header.Children.Add(Column("Nome", 1));
-            header.Children.Add(Column("Valor", 2));
-            header.Children.Add(Column("Tipo", 3));
-            header.Children.Add(Column("Atalho", 4));
-            header.Children.Add(Column("Origem", 5));
+            header.Children.Add(Column(Locale.L("Ativo", "On", "Activa"), 0));
+            header.Children.Add(Column(Locale.L("Nome", "Name", "Nombre"), 1));
+            header.Children.Add(Column(Locale.L("Valor", "Value", "Valor"), 2));
+            header.Children.Add(Column(Locale.L("Tipo", "Type", "Tipo"), 3));
+            header.Children.Add(Column(Locale.L("Origem", "Origin", "Origen"), 4));
 
-            Border bottom = new Border();
-            bottom.Height = 1;
-            bottom.Background = Palette.Line;
-            bottom.VerticalAlignment = VerticalAlignment.Bottom;
-
-            Grid wrapper = new Grid();
-            wrapper.Children.Add(header);
-            wrapper.Children.Add(bottom);
-            return wrapper;
+            // A slightly raised header strip separates the column captions
+            // from the scrolling rows while matching the card's rounded top.
+            Border strip = new Border();
+            strip.Background = Palette.PanelAlt;
+            strip.BorderBrush = Palette.Line;
+            strip.BorderThickness = new Thickness(0, 0, 0, 1);
+            strip.CornerRadius = new CornerRadius(13, 13, 0, 0);
+            strip.Child = header;
+            return strip;
         }
 
         private static TextBlock Column(string text, int column)
@@ -779,38 +809,45 @@ namespace BRStrap.UI
         private static DataTemplate RowTemplate()
         {
             // The stock check box and text field pull Windows' light chrome and
-            // blue focus ring, so both get a skin inline here.
+            // blue focus ring, so both get a skin inline here. Colours come from
+            // the live surface brushes so custom/light base colours stay legible.
+            string ink = Palette.ColorHex(Palette.Text.Color);
+            string altBg = Palette.ColorHex(Palette.PanelAlt.Color);
+            string lineInk = Palette.ColorHex(Palette.Line.Color);
+            string mutedInk = Palette.ColorHex(Palette.Muted.Color);
+            string accentInk = Palette.ColorHex(Palette.Accent.Color);
+            string onAccentInk = Palette.ColorHex(Palette.PrimaryButtonText.Color);
+            string hoverInk = Palette.ColorHex(Palette.NavHover.Color);
             string xaml =
                 "<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'" +
                 "              xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>" +
-                "  <Border x:Name='row' Padding='12,4' Background='Transparent'>" +
+                "  <Border x:Name='row' Padding='14,5' Background='Transparent'>" +
                 "    <Grid>" +
                 "      <Grid.ColumnDefinitions>" +
                 "        <ColumnDefinition Width='40'/>" +
                 "        <ColumnDefinition Width='*'/>" +
                 "        <ColumnDefinition Width='240'/>" +
                 "        <ColumnDefinition Width='70'/>" +
-                "        <ColumnDefinition Width='70'/>" +
                 "        <ColumnDefinition Width='90'/>" +
                 "      </Grid.ColumnDefinitions>" +
                 "      <CheckBox Grid.Column='0' IsChecked='{Binding Include, Mode=TwoWay}'" +
                 "                VerticalAlignment='Center' Cursor='Hand'/>" +
-                "      <TextBlock Grid.Column='1' Text='{Binding Name}' Foreground='#F2F3F5'" +
+                "      <TextBlock Grid.Column='1' Text='{Binding Name}' Foreground='" + ink + "'" +
                 "                 FontFamily='Consolas' FontSize='11.5' VerticalAlignment='Center'" +
                 "                 TextTrimming='CharacterEllipsis'/>" +
                 "      <TextBox Grid.Column='2' Text='{Binding Value, Mode=TwoWay," +
                 "               UpdateSourceTrigger=PropertyChanged}' IsReadOnly='{Binding ValueLocked}'" +
-                "               Foreground='#F2F3F5'" +
-                "               Background='#141518' BorderBrush='#24262B' BorderThickness='1'" +
-                "               FontFamily='Consolas' FontSize='11' Padding='5,2,5,2' Margin='2,0,8,0'" +
-                "               CaretBrush='#F2F3F5' SelectionBrush='#F2F3F5' SelectionTextBrush='#050506'" +
-                "               ToolTip='true / false / número / texto'>" +
+                "               Foreground='" + ink + "'" +
+                "               Background='" + altBg + "' BorderBrush='" + lineInk + "' BorderThickness='1'" +
+                "               FontFamily='Consolas' FontSize='11.5' Padding='7,3,7,3' Margin='2,0,8,0'" +
+                "               CaretBrush='" + ink + "' SelectionBrush='" + accentInk + "' SelectionTextBrush='" + onAccentInk + "'" +
+                "               ToolTip='" + Locale.L("true / false / número / texto", "true / false / number / text", "true / false / número / texto") + "'>" +
                 "        <TextBox.Style>" +
                 "          <Style TargetType='TextBox'>" +
                 "            <Setter Property='Template'>" +
                 "              <Setter.Value>" +
                 "                <ControlTemplate TargetType='TextBox'>" +
-                "                  <Border x:Name='shell' CornerRadius='4'" +
+                "                  <Border x:Name='shell' CornerRadius='7'" +
                 "                          Background='{TemplateBinding Background}'" +
                 "                          BorderBrush='{TemplateBinding BorderBrush}'" +
                 "                          BorderThickness='{TemplateBinding BorderThickness}'" +
@@ -821,7 +858,7 @@ namespace BRStrap.UI
                 "                  </Border>" +
                 "                  <ControlTemplate.Triggers>" +
                 "                    <Trigger Property='IsKeyboardFocusWithin' Value='True'>" +
-                "                      <Setter TargetName='shell' Property='BorderBrush' Value='#F2F3F5'/>" +
+                "                      <Setter TargetName='shell' Property='BorderBrush' Value='" + ink + "'/>" +
                 "                    </Trigger>" +
                 "                  </ControlTemplate.Triggers>" +
                 "                </ControlTemplate>" +
@@ -829,24 +866,22 @@ namespace BRStrap.UI
                 "            </Setter>" +
                 "            <Style.Triggers>" +
                 "              <DataTrigger Binding='{Binding ValueLocked}' Value='True'>" +
-                "                <Setter Property='Opacity' Value='0.62'/>" +
+                "                <Setter Property='Opacity' Value='0.72'/>" +
                 "                <Setter Property='Cursor' Value='Arrow'/>" +
                 "              </DataTrigger>" +
                 "            </Style.Triggers>" +
                 "          </Style>" +
                 "        </TextBox.Style>" +
                 "      </TextBox>" +
-                "      <TextBlock Grid.Column='3' Text='{Binding TypeLabel}' Foreground='#8A8F98'" +
-                "                 FontSize='10.5' VerticalAlignment='Center'/>" +
-                "      <TextBlock Grid.Column='4' Text='—' Foreground='#6E727A'" +
-                "                 FontSize='10.5' VerticalAlignment='Center'/>" +
-                "      <TextBlock Grid.Column='5' Text='{Binding OriginLabel}' Foreground='#8A8F98'" +
-                "                 FontSize='10.5' VerticalAlignment='Center'/>" +
+                "      <TextBlock Grid.Column='3' Text='{Binding TypeLabel}' Foreground='" + mutedInk + "'" +
+                "                 FontSize='11' VerticalAlignment='Center'/>" +
+                "      <TextBlock Grid.Column='4' Text='{Binding OriginLabel}' Foreground='" + mutedInk + "'" +
+                "                 FontSize='11' VerticalAlignment='Center'/>" +
                 "    </Grid>" +
                 "  </Border>" +
                 "  <DataTemplate.Triggers>" +
                 "    <Trigger SourceName='row' Property='IsMouseOver' Value='True'>" +
-                "      <Setter TargetName='row' Property='Background' Value='#141518'/>" +
+                "      <Setter TargetName='row' Property='Background' Value='" + hoverInk + "'/>" +
                 "    </Trigger>" +
                 "  </DataTemplate.Triggers>" +
                 "</DataTemplate>";
@@ -865,13 +900,16 @@ namespace BRStrap.UI
             braces.HorizontalAlignment = HorizontalAlignment.Center;
             empty.Children.Add(braces);
 
-            TextBlock title = Palette.Label("Nenhuma FastFlag ainda", 13, Palette.Text, FontWeights.SemiBold);
+            TextBlock title = Palette.Label(Locale.L("Nenhuma FastFlag ainda", "No FastFlags yet", "Aún no hay FastFlags"),
+                13, Palette.Text, FontWeights.SemiBold);
             title.HorizontalAlignment = HorizontalAlignment.Center;
             title.Margin = new Thickness(0, 8, 0, 0);
             empty.Children.Add(title);
 
             _emptyHint = Palette.Label(
-                "Adicione acima, cole um bloco ou importe um JSON.",
+                Locale.L("Adicione acima, cole um bloco ou importe um JSON.",
+                    "Add one above, paste a block or import a JSON.",
+                    "Agrega una arriba, pega un bloque o importa un JSON."),
                 11, Palette.Muted, FontWeights.Normal);
             _emptyHint.HorizontalAlignment = HorizontalAlignment.Center;
             _emptyHint.Margin = new Thickness(0, 4, 0, 0);
@@ -886,8 +924,9 @@ namespace BRStrap.UI
         {
             if (_state.Settings.PresetOnly)
             {
-                _state.Log("WARN", "modo presets: adicionar flags está bloqueado; " +
-                    "carregue um preset na página Presets");
+                _state.Log("WARN", Locale.L("modo presets: adicionar flags está bloqueado; carregue um preset na página Presets",
+                    "preset mode: adding flags is locked; load a preset on the Presets page",
+                    "modo presets: agregar flags está bloqueado; carga un preset en la página Presets"));
                 return;
             }
 
@@ -899,8 +938,8 @@ namespace BRStrap.UI
             if (entry == null) return;
 
             _state.Save();
-            _state.Log("OK", "flag adicionada: " + entry.Name + " = " + entry.EffectiveText +
-                             " (" + entry.TypeLabel + ")");
+            _state.Log("OK", Locale.L("flag adicionada: ", "flag added: ", "flag agregada: ") + entry.Name + " = " +
+                             entry.EffectiveText + " (" + entry.TypeLabel + ")");
             Refresh();
             _list.ScrollIntoView(entry);
         }
@@ -908,11 +947,12 @@ namespace BRStrap.UI
         private void PasteFlags()
         {
             string text = string.Empty;
-            string label = "aguardando conteúdo";
+            string label = Locale.L("aguardando conteúdo", "waiting for content", "esperando contenido");
             try
             {
                 if (Clipboard.ContainsText()) text = Clipboard.GetText();
-                if (text != null && text.Trim().Length > 0) label = "colado da area de transferencia";
+                if (text != null && text.Trim().Length > 0)
+                    label = Locale.L("colado da área de transferência", "pasted from the clipboard", "pegado del portapapeles");
             }
             catch (Exception)
             {
@@ -925,7 +965,10 @@ namespace BRStrap.UI
 
         private void SavePreset()
         {
-            TextPromptDialog dialog = new TextPromptDialog("Salvar", "nome do preset", "meu-preset");
+            TextPromptDialog dialog = new TextPromptDialog(
+                Locale.L("Salvar preset", "Save preset", "Guardar preset"),
+                Locale.L("nome do preset", "preset name", "nombre del preset"),
+                Locale.L("meu-preset", "my-preset", "mi-preset"));
             dialog.Owner = Window.GetWindow(this);
             if (dialog.ShowDialog() != true) return;
             if (_state.SavePreset(dialog.ValueText)) Refresh();
@@ -935,9 +978,11 @@ namespace BRStrap.UI
         // with it closed it scans the installed exe and fills the RVA cache.
         private void ScanOffsets()
         {
+            string scanTitle = Locale.L("Escanear Offsets (Day-0)", "Scan Offsets (Day-0)", "Escanear Offsets (Day-0)");
             if (_state.Loaded.Count == 0)
             {
-                MessageBox.Show("Nenhuma flag salva para escanear.", "Escanear Offsets (Day-0)",
+                MessageBox.Show(Locale.L("Nenhuma flag salva para escanear.", "No saved flags to scan.",
+                    "No hay flags guardadas para escanear."), scanTitle,
                     MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
@@ -945,41 +990,47 @@ namespace BRStrap.UI
             MemoryScanReport report = MemoryEngine.Scan(_state.Loaded);
             if (!report.Ok)
             {
-                string failure = "Não foi possível escanear os offsets.\n\n" + report.Error +
-                    "\n\nAbra o Roblox uma vez e tente de novo.";
-                _state.Log("WARN", "Escanear Offsets (Day-0): " + report.Error);
-                MessageBox.Show(failure, "Escanear Offsets (Day-0)",
+                string failure = Locale.L("Não foi possível escanear os offsets.\n\n", "Could not scan the offsets.\n\n",
+                    "No se pudieron escanear los offsets.\n\n") + report.Error +
+                    Locale.L("\n\nAbra o Roblox uma vez e tente de novo.", "\n\nOpen Roblox once and try again.",
+                        "\n\nAbre Roblox una vez e inténtalo de nuevo.");
+                _state.Log("WARN", scanTitle + ": " + report.Error);
+                MessageBox.Show(failure, scanTitle,
                     MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
-            string message = "Fonte: " + report.Source +
-                             "\nBuild: " + report.Version +
-                             "\n\nFlags resolvidas: " + report.Found + " de " + report.Wanted +
-                             "\nVindas do cache: " + report.Cached;
+            string message = Locale.L("Fonte: ", "Source: ", "Fuente: ") + report.Source +
+                             Locale.L("\nBuild: ", "\nBuild: ", "\nBuild: ") + report.Version +
+                             Locale.L("\n\nFlags resolvidas: ", "\n\nFlags resolved: ", "\n\nFlags resueltas: ") +
+                             report.Found + Locale.L(" de ", " of ", " de ") + report.Wanted +
+                             Locale.L("\nVindas do cache: ", "\nFrom cache: ", "\nDesde la caché: ") + report.Cached;
 
             if (report.Missing > 0)
             {
-                message += "\n\nAusentes neste build:";
+                message += Locale.L("\n\nAusentes neste build:", "\n\nMissing in this build:", "\n\nAusentes en este build:");
                 for (int i = 0; i < report.MissingNames.Count; i++)
                     message += "\n  " + report.MissingNames[i];
                 if (report.Missing > report.MissingNames.Count) message += "\n  ...";
 
-                message += "\n\nSe o cliente estava fechado, abra o Roblox para escanear a memória " +
-                           "do processo em vez do arquivo.";
+                message += Locale.L(
+                    "\n\nSe o cliente estava fechado, abra o Roblox para escanear a memória do processo em vez do arquivo.",
+                    "\n\nIf the client was closed, open Roblox to scan the process memory instead of the file.",
+                    "\n\nSi el cliente estaba cerrado, abre Roblox para escanear la memoria del proceso en vez del archivo.");
             }
 
             _state.Log(report.Found > 0 ? "OK" : "WARN",
-                "Escanear Offsets (Day-0): " + report.Found + "/" + report.Wanted +
-                " em " + report.Source);
+                scanTitle + ": " + report.Found + "/" + report.Wanted +
+                Locale.L(" em ", " in ", " en ") + report.Source);
 
-            MessageBox.Show(message, "Escanear Offsets (Day-0)",
+            MessageBox.Show(message, scanTitle,
                 MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
         private void Import()
         {
-            RunImport(string.Empty, "carregue um arquivo ou cole o conteúdo");
+            RunImport(string.Empty, Locale.L("carregue um arquivo ou cole o conteúdo",
+                "load a file or paste the content", "carga un archivo o pega el contenido"));
         }
 
         // One window for both paths: paste and file land in the same preview.
@@ -987,8 +1038,9 @@ namespace BRStrap.UI
         {
             if (_state.Settings.PresetOnly)
             {
-                _state.Log("WARN", "modo presets: importar está bloqueado; " +
-                    "carregue um preset na página Presets");
+                _state.Log("WARN", Locale.L("modo presets: importar está bloqueado; carregue um preset na página Presets",
+                    "preset mode: importing is locked; load a preset on the Presets page",
+                    "modo presets: importar está bloqueado; carga un preset en la página Presets"));
                 return;
             }
 
@@ -1011,7 +1063,9 @@ namespace BRStrap.UI
             }
 
             _state.Save();
-            _state.Log("OK", "importado: " + added + " novas, " + updated + " atualizadas");
+            _state.Log("OK", string.Format(
+                Locale.L("importado: {0} novas, {1} atualizadas", "imported: {0} new, {1} updated", "importado: {0} nuevas, {1} actualizadas"),
+                added, updated));
             Refresh();
             if (last != null) _list.ScrollIntoView(last);
         }
@@ -1019,7 +1073,7 @@ namespace BRStrap.UI
         private void Export()
         {
             Microsoft.Win32.SaveFileDialog dialog = new Microsoft.Win32.SaveFileDialog();
-            dialog.Title = "Exportar flags";
+            dialog.Title = Locale.L("Exportar flags", "Export flags", "Exportar flags");
             dialog.Filter = "JSON (*.json)|*.json";
             dialog.FileName = "brstrap-flags.json";
 
@@ -1032,35 +1086,38 @@ namespace BRStrap.UI
                 seeds.Add(new FlagSeed(entry.Name, entry.Value, entry.Type, entry.Include, entry.Origin));
             }
 
+            string writeFailed = Locale.L("não gravou o arquivo: ", "could not write the file: ", "no se guardó el archivo: ");
             try
             {
                 Library.SaveSetDetailed(dialog.FileName, seeds);
             }
             catch (IOException ex)
             {
-                _state.Log("WARN", "nao gravou o arquivo: " + ex.Message);
+                _state.Log("WARN", writeFailed + ex.Message);
                 return;
             }
             catch (UnauthorizedAccessException ex)
             {
-                _state.Log("WARN", "nao gravou o arquivo: " + ex.Message);
+                _state.Log("WARN", writeFailed + ex.Message);
                 return;
             }
             catch (System.Security.SecurityException ex)
             {
-                _state.Log("WARN", "nao gravou o arquivo: " + ex.Message);
+                _state.Log("WARN", writeFailed + ex.Message);
                 return;
             }
 
-            _state.Log("OK", "exportado: " + seeds.Count + " flags para " +
-                             Path.GetFileName(dialog.FileName));
+            _state.Log("OK", string.Format(Locale.L("exportado: {0} flags para {1}", "exported: {0} flags to {1}", "exportado: {0} flags a {1}"),
+                seeds.Count, Path.GetFileName(dialog.FileName)));
         }
 
         private void SelectAll(bool include)
         {
             for (int i = 0; i < _state.Loaded.Count; i++) _state.Loaded[i].Include = include;
             _state.Save();
-            _state.Log("OK", include ? "todas marcadas" : "nenhuma marcada");
+            _state.Log("OK", include
+                ? Locale.L("todas marcadas", "all enabled", "todas marcadas")
+                : Locale.L("nenhuma marcada", "none enabled", "ninguna marcada"));
             Refresh();
         }
 
@@ -1075,13 +1132,15 @@ namespace BRStrap.UI
 
             if (selected.Count == 0)
             {
-                _state.Log("WARN", "selecione uma flag na lista para remover");
+                _state.Log("WARN", Locale.L("selecione uma flag na lista para remover", "select a flag in the list to remove",
+                    "selecciona una flag de la lista para quitar"));
                 return;
             }
 
             for (int i = 0; i < selected.Count; i++) _state.Remove(selected[i]);
             _state.Save();
-            _state.Log("OK", selected.Count + " flag(s) removida(s)");
+            _state.Log("OK", string.Format(Locale.L("{0} flag(s) removida(s)", "{0} flag(s) removed", "{0} flag(s) quitada(s)"),
+                selected.Count));
             Refresh();
         }
 
@@ -1090,14 +1149,15 @@ namespace BRStrap.UI
             if (_state.Loaded.Count == 0) return;
 
             MessageBoxResult answer = MessageBox.Show(
-                "Excluir as " + _state.Loaded.Count + " flags salvas?",
+                string.Format(Locale.L("Excluir as {0} flags salvas?", "Delete all {0} saved flags?", "¿Eliminar las {0} flags guardadas?"),
+                    _state.Loaded.Count),
                 "BRstrap", MessageBoxButton.YesNo, MessageBoxImage.Warning);
 
             if (answer != MessageBoxResult.Yes) return;
 
             _state.Clear();
             _state.Save();
-            _state.Log("OK", "lista de flags limpa");
+            _state.Log("OK", Locale.L("lista de flags limpa", "flag list cleared", "lista de flags vaciada"));
             Refresh();
         }
 
@@ -1106,17 +1166,21 @@ namespace BRStrap.UI
             int pending = _state.PendingChangesTotal();
             if (pending == 0)
             {
-                _state.Log("INFO", "nenhuma mudanca pendente para reverter");
+                _state.Log("INFO", Locale.L("nenhuma mudança pendente para reverter", "no pending changes to revert",
+                    "no hay cambios pendientes para revertir"));
                 return;
             }
 
             MessageBoxResult answer = MessageBox.Show(
-                "Reverter as mudancas desta sessao? Isso restaura flags e preset ativo para o estado carregado ao abrir o BRStrap.",
+                Locale.L("Reverter as mudanças desta sessão? Isso restaura flags e preset ativo para o estado carregado ao abrir o BRstrap.",
+                    "Revert this session's changes? This restores flags and the active preset to the state loaded when BRstrap opened.",
+                    "¿Revertir los cambios de esta sesión? Restaura las flags y el preset activo al estado cargado al abrir BRstrap."),
                 "BRstrap", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (answer != MessageBoxResult.Yes) return;
 
             int count = _state.RevertToSessionBaseline();
-            _state.Log("OK", "sessao revertida (" + count + " flags)");
+            _state.Log("OK", string.Format(Locale.L("sessão revertida ({0} flags)", "session reverted ({0} flags)",
+                "sesión revertida ({0} flags)"), count));
             Refresh();
         }
     }

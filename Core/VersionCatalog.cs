@@ -43,34 +43,73 @@ namespace BRStrap.Core
 
         public static VersionCatalogResult Refresh(int count)
         {
+            int take = count <= 0 ? 4 : count;
             VersionCatalogResult result = new VersionCatalogResult();
+            string currentError = null;
             string historyError = null;
+            bool currentOk = false;
+
+            // The official endpoint is authoritative for the latest build. The
+            // history JSON is a third-party mirror and can lag behind, so it is
+            // only used to fill in the previous builds.
+            try
+            {
+                string text = Get(CurrentUrl);
+                result.Versions.AddRange(ParseCurrent(text));
+                if (result.Versions.Count > 0)
+                {
+                    currentOk = true;
+                    result.Source = Locale.L("CDN do Roblox (versão atual)",
+                        "Roblox CDN (current version)", "CDN de Roblox (versión actual)");
+                    result.FetchedAt = DateTime.UtcNow;
+                }
+                else
+                {
+                    currentError = Locale.L("resposta vazia", "empty response", "respuesta vacía");
+                }
+            }
+            catch (Exception ex)
+            {
+                currentError = ex.Message;
+            }
 
             try
             {
                 string text = Get(HistoryUrl);
-                result.Versions.AddRange(ParseHistory(text, count));
-                result.Source = "CDN do Roblox";
-                result.FetchedAt = DateTime.UtcNow;
+                List<RobloxVersion> history = ParseHistory(text, take);
+                for (int i = 0; i < history.Count; i++)
+                {
+                    bool duplicate = false;
+                    for (int j = 0; j < result.Versions.Count; j++)
+                    {
+                        if (RobloxClient.SameVersion(result.Versions[j].Guid, history[i].Guid))
+                        {
+                            duplicate = true;
+                            break;
+                        }
+                    }
+                    if (!duplicate) result.Versions.Add(history[i]);
+                }
+
+                if (history.Count > 0)
+                {
+                    result.Versions.Sort(delegate(RobloxVersion x, RobloxVersion y)
+                    {
+                        return CompareVersions(y.Version, x.Version);
+                    });
+                    while (result.Versions.Count > take)
+                        result.Versions.RemoveAt(result.Versions.Count - 1);
+
+                    if (!currentOk)
+                    {
+                        result.Source = Locale.L("CDN do Roblox", "Roblox CDN", "CDN de Roblox");
+                        result.FetchedAt = DateTime.UtcNow;
+                    }
+                }
             }
             catch (Exception ex)
             {
                 historyError = ex.Message;
-            }
-
-            if (result.Versions.Count == 0)
-            {
-                try
-                {
-                    string text = Get(CurrentUrl);
-                    result.Versions.AddRange(ParseCurrent(text));
-                    result.Source = "CDN do Roblox (versão atual)";
-                    result.FetchedAt = DateTime.UtcNow;
-                }
-                catch (Exception ex)
-                {
-                    result.Error = "histórico: " + historyError + " · atual: " + ex.Message;
-                }
             }
 
             if (result.Versions.Count > 0)
@@ -79,8 +118,12 @@ namespace BRStrap.Core
                 return result;
             }
 
-            VersionCatalogResult cached = Cached(count);
-            cached.Error = result.Error;
+            string empty = Locale.L("vazio", "empty", "vacío");
+            string error = Locale.L("histórico: ", "history: ", "historial: ") +
+                (historyError ?? empty) + " · " +
+                Locale.L("atual: ", "current: ", "actual: ") + (currentError ?? empty);
+            VersionCatalogResult cached = Cached(take);
+            cached.Error = error;
             cached.FromCache = true;
             return cached;
         }
@@ -94,12 +137,13 @@ namespace BRStrap.Core
             {
                 if (!File.Exists(CachePath))
                 {
-                    result.Error = "sem cache local";
+                    result.Error = Locale.L("sem cache local", "no local cache", "sin caché local");
                     return result;
                 }
 
                 JObj root = Json.ParseObject(File.ReadAllText(CachePath));
-                result.Source = root["source"] as string ?? "cache local";
+                result.Source = root["source"] as string ??
+                    Locale.L("cache local", "local cache", "caché local");
                 result.FetchedAt = ParseDate(root["fetchedAt"] as string);
 
                 List<object> items = root["versions"] as List<object>;
@@ -124,7 +168,7 @@ namespace BRStrap.Core
             }
             catch (Exception ex)
             {
-                result.Error = "cache inválido: " + ex.Message;
+                result.Error = Locale.L("cache inválido: ", "invalid cache: ", "caché no válida: ") + ex.Message;
                 result.Versions.Clear();
             }
 
@@ -288,7 +332,7 @@ namespace BRStrap.Core
             ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
 
             HttpWebRequest request = (HttpWebRequest)WebRequest.Create(url);
-            request.UserAgent = "BRstrap/3.0";
+            request.UserAgent = "BRstrap/" + AppIcon.Version;
             request.Timeout = 15000;
             request.ReadWriteTimeout = 15000;
             request.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;

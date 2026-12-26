@@ -114,12 +114,29 @@ namespace BRStrap.Core
         public static MemHandle Open(int pid)
         {
             Process process = Process.GetProcessById(pid);
+
+            // Never open a handle with VM_WRITE into anything that is not the
+            // Roblox client: a recycled pid or a stale cached entry must not
+            // be able to write into an unrelated process.
+            string name = null;
+            try { name = process.ProcessName; }
+            catch (Exception) { }
+            if (!string.Equals(name, "RobloxPlayerBeta", StringComparison.OrdinalIgnoreCase))
+            {
+                process.Dispose();
+                throw new InvalidOperationException(Locale.L(
+                    "processo alvo não é o cliente Roblox", "target process is not the Roblox client",
+                    "el proceso de destino no es el cliente Roblox") +
+                    (string.IsNullOrEmpty(name) ? string.Empty : " (" + name + ")"));
+            }
+
             int access = ProcessVmOperation | ProcessVmRead | ProcessVmWrite | ProcessQueryInformation;
             IntPtr handle = OpenProcessHandle(access, false, pid);
             if (handle == IntPtr.Zero)
             {
                 process.Dispose();
-                throw new InvalidOperationException("Falha ao abrir processo (" +
+                throw new InvalidOperationException(Locale.L("Falha ao abrir processo (",
+                    "Failed to open process (", "Error al abrir el proceso (") +
                     Marshal.GetLastWin32Error().ToString(CultureInfo.InvariantCulture) + ")");
             }
 
@@ -133,7 +150,8 @@ namespace BRStrap.Core
             catch (Exception ex)
             {
                 mem.Dispose();
-                throw new InvalidOperationException("não consegui ler o módulo principal: " + ex.Message);
+                throw new InvalidOperationException(Locale.L("não consegui ler o módulo principal: ",
+                    "could not read the main module: ", "no se pudo leer el módulo principal: ") + ex.Message);
             }
         }
 
@@ -142,12 +160,12 @@ namespace BRStrap.Core
             byte[] buffer = new byte[size];
             IntPtr read;
             if (!ReadRemoteMemory(_handle, new IntPtr(address), buffer, new IntPtr(size), out read))
-                throw new InvalidOperationException("Leitura 0x" +
+                throw new InvalidOperationException(Locale.L("Leitura 0x", "Read 0x", "Lectura 0x") +
                     address.ToString("X", CultureInfo.InvariantCulture) + " (" +
                     Marshal.GetLastWin32Error().ToString(CultureInfo.InvariantCulture) + ")");
 
             if (read.ToInt64() != size)
-                throw new InvalidOperationException("leitura parcial em 0x" +
+                throw new InvalidOperationException(Locale.L("leitura parcial em 0x", "partial read at 0x", "lectura parcial en 0x") +
                     address.ToString("X", CultureInfo.InvariantCulture));
 
             return buffer;
@@ -157,12 +175,12 @@ namespace BRStrap.Core
         {
             IntPtr written;
             if (!WriteRemoteMemory(_handle, new IntPtr(address), data, new IntPtr(data.Length), out written))
-                throw new InvalidOperationException("Escrita 0x" +
+                throw new InvalidOperationException(Locale.L("Escrita 0x", "Write 0x", "Escritura 0x") +
                     address.ToString("X", CultureInfo.InvariantCulture) + " (" +
                     Marshal.GetLastWin32Error().ToString(CultureInfo.InvariantCulture) + ")");
 
             if (written.ToInt64() != data.Length)
-                throw new InvalidOperationException("escrita parcial em 0x" +
+                throw new InvalidOperationException(Locale.L("escrita parcial em 0x", "partial write at 0x", "escritura parcial en 0x") +
                     address.ToString("X", CultureInfo.InvariantCulture));
         }
 
@@ -181,6 +199,12 @@ namespace BRStrap.Core
     // %LOCALAPPDATA%\BRStrap\offsets.json -> { version, full, flags: { name: "RVA" } }
     internal sealed class RvaCache
     {
+        // Bumped when the scanner rules change so a cache produced by an
+        // older scanner (with truncated/BSS junk and without the names now
+        // accepted) is rebuilt once instead of being trusted forever.
+        public const int CurrentSchema = 2;
+
+        public int Schema = CurrentSchema;
         public string Version = string.Empty;
         public bool Full;
         public bool Changed;
@@ -279,9 +303,13 @@ namespace BRStrap.Core
             {
                 JObj root = Json.ParseObject(json);
                 cache.Version = root["version"] as string ?? string.Empty;
+                cache.Schema = 0;
+                object schema = root["schema"];
+                if (schema is long) cache.Schema = (int)(long)schema;
+                else if (schema is int) cache.Schema = (int)schema;
 
                 JObj flags = root["flags"] as JObj;
-                if (flags != null)
+                if (flags != null && cache.Schema >= CurrentSchema)
                 {
                     foreach (KeyValuePair<string, object> pair in flags)
                     {
@@ -295,6 +323,13 @@ namespace BRStrap.Core
 
                 object full = root["full"];
                 if (full is bool) cache.Full = (bool)full;
+                // Cache from an older scanner: keep the build marker but drop
+                // the entries so the next scan rebuilds it with current rules.
+                if (cache.Schema < CurrentSchema)
+                {
+                    cache.Full = false;
+                    cache.Rvas.Clear();
+                }
                 // A scan that recorded nothing is not complete: keep retrying
                 // instead of trusting a zeroed cache forever.
                 if (cache.Rvas.Count == 0) cache.Full = false;
@@ -310,6 +345,7 @@ namespace BRStrap.Core
         {
             RvaCache copy = new RvaCache();
             if (source == null) return copy;
+            copy.Schema = source.Schema;
             copy.Version = source.Version;
             copy.Full = source.Full;
             foreach (KeyValuePair<string, long> pair in source.Rvas)
@@ -357,9 +393,11 @@ namespace BRStrap.Core
                     flags[pair.Key] = pair.Value.ToString("X", CultureInfo.InvariantCulture);
 
                 JObj root = new JObj();
+                root["schema"] = (long)CurrentSchema;
                 root["version"] = Version;
                 root["full"] = Full;
                 root["flags"] = flags;
+                Schema = CurrentSchema;
 
                 string path = CachePath;
                 string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
@@ -439,16 +477,32 @@ namespace BRStrap.Core
             PeSection data = _pe.Find(".data");
             PeSection rdata = _pe.Find(".rdata");
             if (data == null || rdata == null)
-                throw new InvalidOperationException("seções .data/.rdata não encontradas no executável");
+                throw new InvalidOperationException(Locale.L("seções .data/.rdata não encontradas no executável",
+                    "sections .data/.rdata not found in the executable",
+                    "secciones .data/.rdata no encontradas en el ejecutable"));
             if (data.VirtualSize > int.MaxValue || rdata.VirtualSize > int.MaxValue)
-                throw new InvalidOperationException("secao grande demais para ler");
+                throw new InvalidOperationException(Locale.L("secao grande demais para ler",
+                    "section too large to read", "sección demasiado grande para leer"));
 
-            byte[] dataBytes = mem.Read(mem.ModuleBase + data.VirtualAddress, (int)data.VirtualSize);
-            byte[] rdataBytes = mem.Read(mem.ModuleBase + rdata.VirtualAddress, (int)rdata.VirtualSize);
+            // Only the file-backed (initialized) part of .data holds the flag
+            // table. The zero-filled tail is BSS: runtime std::strings live
+            // there and would feed unrelated names into the cache.
+            byte[] dataBytes = mem.Read(mem.ModuleBase + data.VirtualAddress, SectionReadSize(data));
+            byte[] rdataBytes = mem.Read(mem.ModuleBase + rdata.VirtualAddress, SectionReadSize(rdata));
 
             ResolveSections(resolved, missing, dataBytes, rdataBytes, mem.ModuleBase,
                 data.VirtualAddress, rdata.VirtualAddress, cache, true);
             return resolved;
+        }
+
+        private static int SectionReadSize(PeSection section)
+        {
+            long size = section.VirtualSize;
+            if (section.RawSize > 0 && section.RawSize < size) size = section.RawSize;
+            if (size > int.MaxValue)
+                throw new InvalidOperationException(Locale.L("secao grande demais para ler",
+                    "section too large to read", "sección demasiado grande para leer"));
+            return (int)size;
         }
 
         // Walks the whole flag table and records every plausible name in the
@@ -460,12 +514,15 @@ namespace BRStrap.Core
             PeSection data = _pe.Find(".data");
             PeSection rdata = _pe.Find(".rdata");
             if (data == null || rdata == null)
-                throw new InvalidOperationException("seções .data/.rdata não encontradas no executável");
+                throw new InvalidOperationException(Locale.L("seções .data/.rdata não encontradas no executável",
+                    "sections .data/.rdata not found in the executable",
+                    "secciones .data/.rdata no encontradas en el ejecutable"));
             if (data.VirtualSize > int.MaxValue || rdata.VirtualSize > int.MaxValue)
-                throw new InvalidOperationException("secao grande demais para ler");
+                throw new InvalidOperationException(Locale.L("secao grande demais para ler",
+                    "section too large to read", "sección demasiado grande para leer"));
 
-            byte[] dataBytes = mem.Read(mem.ModuleBase + data.VirtualAddress, (int)data.VirtualSize);
-            byte[] rdataBytes = mem.Read(mem.ModuleBase + rdata.VirtualAddress, (int)rdata.VirtualSize);
+            byte[] dataBytes = mem.Read(mem.ModuleBase + data.VirtualAddress, SectionReadSize(data));
+            byte[] rdataBytes = mem.Read(mem.ModuleBase + rdata.VirtualAddress, SectionReadSize(rdata));
 
             int before = cache.Rvas.Count;
             ResolveSections(new Dictionary<string, long>(StringComparer.Ordinal), wanted,
@@ -480,7 +537,9 @@ namespace BRStrap.Core
             PeSection data = _pe.Find(".data");
             PeSection rdata = _pe.Find(".rdata");
             if (data == null || rdata == null)
-                throw new InvalidOperationException("seções .data/.rdata não encontradas no executável");
+                throw new InvalidOperationException(Locale.L("seções .data/.rdata não encontradas no executável",
+                    "sections .data/.rdata not found in the executable",
+                    "secciones .data/.rdata no encontradas en el ejecutable"));
 
             byte[] dataBytes = ReadRawSection(data);
             byte[] rdataBytes = ReadRawSection(rdata);
@@ -511,7 +570,9 @@ namespace BRStrap.Core
             PeSection data = _pe.Find(".data");
             PeSection rdata = _pe.Find(".rdata");
             if (data == null || rdata == null)
-                throw new InvalidOperationException("seções .data/.rdata não encontradas no executável");
+                throw new InvalidOperationException(Locale.L("seções .data/.rdata não encontradas no executável",
+                    "sections .data/.rdata not found in the executable",
+                    "secciones .data/.rdata no encontradas en el ejecutable"));
 
             byte[] dataBytes = ReadRawSection(data);
             byte[] rdataBytes = ReadRawSection(rdata);
@@ -520,13 +581,15 @@ namespace BRStrap.Core
             return resolved;
         }
 
-        // Real flag names are identifiers: ASCII letters, digits and underscores,
-        // starting uppercase and with at least one lowercase letter. This keeps
-        // unrelated std::string globals out of the per-build cache.
+        // Real flag names are identifiers: the shipped catalog names are always
+        // accepted (several real flags break camelCase: CLI20390_2,
+        // mi_option_*, RBXASSERT_CLI*, kCageHoleNum), followed by the explicit
+        // generation markers Roblox keeps adding. Anything else is unrelated
+        // std::string data and stays out of the per-build cache.
         internal static bool PlausibleFlagName(string name)
         {
-            if (string.IsNullOrEmpty(name) || name.Length < 4) return false;
-            if (!char.IsUpper(name[0])) return false;
+            if (string.IsNullOrEmpty(name) || name.Length < 4 || name.IndexOf('\0') >= 0) return false;
+            if (Catalog.IsKnownName(name)) return true;
 
             bool lower = false;
             for (int i = 0; i < name.Length; i++)
@@ -535,7 +598,66 @@ namespace BRStrap.Core
                 if (!(char.IsLetterOrDigit(c) || c == '_')) return false;
                 if (char.IsLower(c)) lower = true;
             }
-            return lower;
+            if (lower && char.IsUpper(name[0])) return true;
+
+            if (IsPrefixedToken(name, "CLI", true)) return true;
+            if (IsPrefixedToken(name, "HTTP2CLI", true)) return true;
+            if (IsPrefixedToken(name, "RBXASSERT_CLI", true)) return true;
+            if (IsPrefixedToken(name, "SRS", true)) return true;
+            if (IsPrefixedToken(name, "SBT", true)) return true;
+            if (IsPrefixedToken(name, "RIDE", false)) return true;
+            if (IsPrefixedToken(name, "US", false)) return true;
+            if (IsPrefixedToken(name, "RCC", false)) return true;
+            if (IsPrefixedToken(name, "WHAM", false)) return true;
+            if (IsPrefixedToken(name, "EXPCHAT", true)) return true;
+            if (IsPrefixedToken(name, "UISYS_", true)) return true;
+            if (IsPrefixedToken(name, "STUDIOPLAT", true)) return true;
+            if (IsPrefixedToken(name, "FIX_CLI", true)) return true;
+            if (name.StartsWith("mi_option_", StringComparison.Ordinal) &&
+                name.Length > 10)
+            {
+                for (int i = 10; i < name.Length; i++)
+                {
+                    char c = name[i];
+                    if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_'))
+                        return false;
+                }
+                return true;
+            }
+            return false;
+        }
+
+        // Digits-only generation marker after a known prefix (CLI20390_2,
+        // CLI241639A, HTTP2CLI246021, UISYS_1436). The prefix carries the
+        // flag name, so lowercase is optional; the trailing word stays limited
+        // so plain English tokens cannot pass.
+        private static bool IsPrefixedToken(string name, string prefix, bool suffix)
+        {
+            if (!name.StartsWith(prefix, StringComparison.Ordinal)) return false;
+            int i = prefix.Length;
+            if (i >= name.Length || name[i] < '0' || name[i] > '9') return false;
+            while (i < name.Length && name[i] >= '0' && name[i] <= '9') i++;
+            if (i == name.Length) return true;
+            if (name[i] == '_')
+            {
+                i++;
+                if (i >= name.Length) return false;
+                int start = i;
+                while (i < name.Length && (char.IsLetterOrDigit(name[i]) || name[i] == '_')) i++;
+                return i == name.Length && (i - start == 1 || !suffix || HasLower(name, start, i));
+            }
+            if (!suffix) return true;
+            if (!char.IsLetter(name[i])) return false;
+            int letters = 0;
+            while (i < name.Length && char.IsLetter(name[i])) { i++; letters++; }
+            return i == name.Length && letters <= 4;
+        }
+
+        private static bool HasLower(string text, int start, int end)
+        {
+            for (int i = start; i < end; i++)
+                if (char.IsLower(text[i])) return true;
+            return false;
         }
 
         internal static void ResolveSections(Dictionary<string, long> resolved, ICollection<string> wanted,
@@ -558,7 +680,7 @@ namespace BRStrap.Core
 
                 long pointer = BitConverter.ToInt64(data, i + 8);
                 long offset = pointer - (pointerBase + rdataRva);
-                if (offset < 0 || offset > rdata.Length - length) continue;
+                if (offset < 0 || offset >= rdata.Length - length) continue;
 
                 bool printable = true;
                 for (int j = 0; j < length; j++)
@@ -567,6 +689,11 @@ namespace BRStrap.Core
                     if (b < 32 || b > 126) { printable = false; break; }
                 }
                 if (!printable) continue;
+
+                // The table stores std::string-like records: a length that
+                // does not reach the terminating NUL is a truncated prefix of
+                // another string (OnScreenKeyboar, PhysicsImp...), not a flag.
+                if (rdata[offset + length] != 0) continue;
 
                 string name = Encoding.ASCII.GetString(rdata, (int)offset, (int)length);
                 bool wantedName = wantedSet.Contains(name);
@@ -618,7 +745,8 @@ namespace BRStrap.Core
                 if (flag.Kind == MemKind.Text)
                 {
                     result.Status = "ignorado";
-                    result.Detail = "string não suportada em memória";
+                    result.Detail = Locale.L("string não suportada em memória",
+                        "string not supported in memory", "string no soportada en memoria");
                     results.Add(result);
                     continue;
                 }
@@ -635,18 +763,35 @@ namespace BRStrap.Core
                 if (!resolved.TryGetValue(flag.Bare, out rva))
                 {
                     result.Status = "ausente";
-                    result.Detail = "flag não existe neste build do cliente";
+                    result.Detail = Locale.L("flag não existe neste build do cliente",
+                        "flag does not exist in this client build",
+                        "la flag no existe en este build del cliente");
+                    results.Add(result);
+                    continue;
+                }
+
+                int size = MemoryEngine.ValueSize(flag.Kind);
+                if (!MemoryEngine.RvaInRange(mem, rva, size))
+                {
+                    // A cached offset for another build (or a tampered cache)
+                    // must never turn into a write outside the client module.
+                    result.Status = "inválido";
+                    result.Detail = Locale.L("offset fora do módulo (0x", "offset outside the module (0x",
+                        "offset fuera del módulo (0x") +
+                        rva.ToString("X", CultureInfo.InvariantCulture) + ")";
                     results.Add(result);
                     continue;
                 }
 
                 long address = mem.ModuleBase + rva;
                 result.Address = address;
+                byte[] before = null;
                 try
                 {
                     try
                     {
-                        result.Previous = MemoryEngine.FromBytes(flag.Kind, mem.Read(address, 8));
+                        before = mem.Read(address, size);
+                        result.Previous = MemoryEngine.FromBytes(flag.Kind, before);
                     }
                     catch (Exception)
                     {
@@ -654,9 +799,20 @@ namespace BRStrap.Core
                         // means this change cannot be reported.
                     }
 
+                    // Already the wanted value: nothing to write.
+                    if (result.Previous == flag.Canonical)
+                    {
+                        result.ReadBack = result.Previous;
+                        result.Status = "aplicado";
+                        result.Detail = "0x" + address.ToString("X", CultureInfo.InvariantCulture);
+                        result.Changed = false;
+                        results.Add(result);
+                        continue;
+                    }
+
                     byte[] data = MemoryEngine.ToBytes(flag.Kind, flag.Canonical);
                     mem.Write(address, data);
-                    byte[] back = mem.Read(address, 8);
+                    byte[] back = mem.Read(address, size);
                     result.ReadBack = MemoryEngine.FromBytes(flag.Kind, back);
 
                     if (result.ReadBack == flag.Canonical)
@@ -669,7 +825,8 @@ namespace BRStrap.Core
                     else
                     {
                         result.Status = "falhou";
-                        result.Detail = "leitura " + result.ReadBack + " != " + flag.Canonical;
+                        result.Detail = Locale.L("leitura ", "read ", "lectura ") +
+                            result.ReadBack + " != " + flag.Canonical;
                     }
                 }
                 catch (Exception ex)
@@ -686,7 +843,8 @@ namespace BRStrap.Core
         private byte[] ReadRawSection(PeSection section)
         {
             if (section.RawSize == 0 || section.RawSize > 512 * 1024 * 1024)
-                throw new InvalidDataException("tamanho de secao suspeito");
+                throw new InvalidDataException(Locale.L("tamanho de secao suspeito",
+                    "suspicious section size", "tamaño de sección sospechoso"));
 
             byte[] buffer = new byte[(int)section.RawSize];
             using (FileStream stream = new FileStream(_path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
@@ -756,12 +914,20 @@ namespace BRStrap.Core
 
         public static MemoryReport Apply(IList<FlagEntry> entries, bool forceScan)
         {
+            return Apply(entries, forceScan, false);
+        }
+
+        // cacheOnly skips the Day-0 scan entirely: cached offsets are applied
+        // in milliseconds, the rest is reported as missing.
+        public static MemoryReport Apply(IList<FlagEntry> entries, bool forceScan, bool cacheOnly)
+        {
             MemoryReport report = new MemoryReport();
             List<MemFlag> flags = Prepare(entries);
             report.Total = flags.Count;
             if (flags.Count == 0)
             {
-                report.Error = "nenhuma flag ativa";
+                report.Error = Locale.L("nenhuma flag ativa", "no active flags",
+                    "ninguna flag activa");
                 return report;
             }
 
@@ -792,7 +958,7 @@ namespace BRStrap.Core
                         caches[version] = cache;
                     }
 
-                    bool allowScan = forceScan || MayScan(version);
+                    bool allowScan = !cacheOnly && (forceScan || MayScan(version));
                     MemoryApplyEngine engine = new MemoryApplyEngine(exe, version);
                     using (MemHandle mem = MemHandle.Open(process.Id))
                     {
@@ -870,7 +1036,8 @@ namespace BRStrap.Core
             if (!report.ClientRunning)
                 report.Error = report.Messages.Count > 0
                     ? report.Messages[0]
-                    : "nenhum cliente acessível";
+                    : Locale.L("nenhum cliente acessível", "no accessible client",
+                        "ningún cliente accesible");
 
             return report;
         }
@@ -884,21 +1051,22 @@ namespace BRStrap.Core
 
             if (entry == null)
             {
-                error = "flag não informada";
+                error = Locale.L("flag não informada", "no flag given", "flag no indicada");
                 return false;
             }
 
             List<MemFlag> flags = Prepare(new FlagEntry[] { entry });
             if (flags.Count == 0)
             {
-                error = "flag inválida";
+                error = Locale.L("flag inválida", "invalid flag", "flag no válida");
                 return false;
             }
 
             MemFlag flag = flags[0];
             if (flag.Kind == MemKind.Text)
             {
-                error = "string não suportada em memória";
+                error = Locale.L("string não suportada em memória",
+                    "string not supported in memory", "string no soportada en memoria");
                 return false;
             }
             if (flag.Error != null)
@@ -910,7 +1078,7 @@ namespace BRStrap.Core
             List<Process> processes = Running();
             if (processes.Count == 0)
             {
-                error = "Roblox fechado";
+                error = Locale.L("Roblox fechado", "Roblox closed", "Roblox cerrado");
                 return false;
             }
 
@@ -931,11 +1099,22 @@ namespace BRStrap.Core
                     long rva;
                     if (!resolved.TryGetValue(flag.Bare, out rva))
                     {
-                        error = "flag não existe neste build do cliente";
+                        error = Locale.L("flag não existe neste build do cliente",
+                            "flag does not exist in this client build",
+                            "la flag no existe en este build del cliente");
                         return false;
                     }
 
-                    byte[] data = mem.Read(mem.ModuleBase + rva, 8);
+                    int size = ValueSize(flag.Kind);
+                    if (!RvaInRange(mem, rva, size))
+                    {
+                        error = Locale.L("offset fora do módulo (0x", "offset outside the module (0x",
+                            "offset fuera del módulo (0x") +
+                            rva.ToString("X", CultureInfo.InvariantCulture) + ")";
+                        return false;
+                    }
+
+                    byte[] data = mem.Read(mem.ModuleBase + rva, size);
                     value = FromBytes(flag.Kind, data);
                     return true;
                 }
@@ -988,7 +1167,8 @@ namespace BRStrap.Core
                     report.Recorded = cache.Rvas.Count;
                     cache.Save();
                     MarkScan(version, true);
-                    report.Source = "memória (pid " + process.Id + ")";
+                    report.Source = Locale.L("memória (pid ", "memory (pid ", "memoria (pid ") +
+                        process.Id + ")";
                     FinishScan(report, wanted, resolved);
                     report.Ok = true;
                     return report;
@@ -997,7 +1177,8 @@ namespace BRStrap.Core
                 ClientInstall install = RobloxClient.Newest();
                 if (install == null)
                 {
-                    report.Error = "Roblox não instalado";
+                    report.Error = Locale.L("Roblox não instalado", "Roblox not installed",
+                        "Roblox no instalado");
                     return report;
                 }
 
@@ -1014,7 +1195,7 @@ namespace BRStrap.Core
                 report.Recorded = diskCache.Rvas.Count;
                 diskCache.Save();
                 MarkScan(versionName, true);
-                report.Source = "arquivo (" + versionName + ")";
+                report.Source = Locale.L("arquivo (", "file (", "archivo (") + versionName + ")";
                 FinishScan(report, wanted, diskResolved);
                 report.Ok = true;
                 return report;
@@ -1086,8 +1267,14 @@ namespace BRStrap.Core
                 {
                     try
                     {
-                        if (all[i].MainModule != null) list.Add(all[i]);
-                        else all[i].Dispose();
+                        // Only the real game window process: the launch-to-tray
+                        // helper Roblox leaves running must not keep the memory
+                        // reapply loop (and its CPU cost) alive after the player
+                        // closes the game.
+                        if (all[i].MainModule != null && RobloxClient.IsGameProcess(all[i]))
+                            list.Add(all[i]);
+                        else
+                            all[i].Dispose();
                     }
                     catch
                     {
@@ -1206,7 +1393,8 @@ namespace BRStrap.Core
                     canonical = "false";
                     return true;
                 }
-                error = "valor booleano inválido: " + raw;
+                error = Locale.L("valor booleano inválido: ", "invalid boolean value: ",
+                    "valor booleano no válido: ") + raw;
                 return false;
             }
 
@@ -1216,7 +1404,8 @@ namespace BRStrap.Core
                 if (!int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture,
                         out value))
                 {
-                    error = "valor int inválido: " + raw;
+                    error = Locale.L("valor int inválido: ", "invalid int value: ",
+                        "valor int no válido: ") + raw;
                     return false;
                 }
                 canonical = value.ToString(CultureInfo.InvariantCulture);
@@ -1229,7 +1418,8 @@ namespace BRStrap.Core
                 if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture,
                         out value))
                 {
-                    error = "valor double inválido: " + raw;
+                    error = Locale.L("valor double inválido: ", "invalid double value: ",
+                        "valor double no válido: ") + raw;
                     return false;
                 }
                 canonical = value.ToString("R", CultureInfo.InvariantCulture);
@@ -1240,35 +1430,43 @@ namespace BRStrap.Core
             return true;
         }
 
+        // Exact width of each flag type. Writing only the bytes the value
+        // really occupies keeps bool/int writes from zeroing neighbouring
+        // fields in the flag table.
+        internal static int ValueSize(MemKind kind)
+        {
+            if (kind == MemKind.Bool) return 1;
+            if (kind == MemKind.Int) return 4;
+            if (kind == MemKind.Double) return 8;
+            return 0;
+        }
+
+        // True when [rva, rva + size) lies inside the main module of the
+        // target process. Guards every read/write done through a cached RVA.
+        internal static bool RvaInRange(MemHandle mem, long rva, int size)
+        {
+            if (mem == null || size <= 0 || rva < 0 || mem.ModuleSize <= 0) return false;
+            return rva <= (long)mem.ModuleSize - size;
+        }
+
         internal static byte[] ToBytes(MemKind kind, string canonical)
         {
-            byte[] data = new byte[8];
             if (kind == MemKind.Bool)
-            {
-                data[0] = canonical == "true" ? (byte)1 : (byte)0;
-                return data;
-            }
+                return new byte[] { canonical == "true" ? (byte)1 : (byte)0 };
             if (kind == MemKind.Int)
-            {
-                Array.Copy(BitConverter.GetBytes(int.Parse(canonical, CultureInfo.InvariantCulture)),
-                    data, 4);
-                return data;
-            }
+                return BitConverter.GetBytes(int.Parse(canonical, CultureInfo.InvariantCulture));
             if (kind == MemKind.Double)
-            {
-                Array.Copy(BitConverter.GetBytes(double.Parse(canonical, CultureInfo.InvariantCulture)),
-                    data, 8);
-                return data;
-            }
+                return BitConverter.GetBytes(double.Parse(canonical, CultureInfo.InvariantCulture));
             return null;
         }
 
         internal static string FromBytes(MemKind kind, byte[] data)
         {
+            if (data == null || data.Length == 0) return null;
             if (kind == MemKind.Bool) return data[0] == 0 ? "false" : "true";
-            if (kind == MemKind.Int)
+            if (kind == MemKind.Int && data.Length >= 4)
                 return BitConverter.ToInt32(data, 0).ToString(CultureInfo.InvariantCulture);
-            if (kind == MemKind.Double)
+            if (kind == MemKind.Double && data.Length >= 8)
                 return BitConverter.ToDouble(data, 0).ToString("R", CultureInfo.InvariantCulture);
             return null;
         }

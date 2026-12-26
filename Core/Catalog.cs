@@ -1,5 +1,5 @@
 // The only flag source this app knows: the offsets.json that ships beside it.
-// name -> numeric offset. Nothing is invented here.
+// name -> numeric offset.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -96,6 +96,51 @@ namespace BRStrap.Core
         public int BuildScanCount;
         public int BuildScanUpdated;
         public string BuildScanVersion = string.Empty;
+
+        private static readonly object KnownGate = new object();
+        private static HashSet<string> _knownNames;
+
+        // The names shipped in the embedded offsets.json. The scanner uses
+        // them as a trusted allow-list: the snapshot holds real flags whose
+        // spelling predates the camelCase rule (CLI20390_2, mi_option_*,
+        // RBXASSERT_CLI*, kCageHoleNum, VCS...). Only the keys are read, and
+        // only once per process.
+        internal static bool IsKnownName(string name)
+        {
+            if (string.IsNullOrEmpty(name) || name.Length < 4) return false;
+            HashSet<string> names = _knownNames;
+            if (names == null)
+            {
+                lock (KnownGate)
+                {
+                    if (_knownNames == null) _knownNames = LoadEmbeddedNames();
+                    names = _knownNames;
+                }
+            }
+            return names.Contains(name);
+        }
+
+        private static HashSet<string> LoadEmbeddedNames()
+        {
+            HashSet<string> names = new HashSet<string>(StringComparer.Ordinal);
+            try
+            {
+                string embedded = EmbeddedName();
+                if (embedded == null) return names;
+                using (Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(embedded))
+                using (StreamReader reader = new StreamReader(stream))
+                {
+                    JObj root = Json.ParseObject(reader.ReadToEnd());
+                    foreach (string key in root.Keys)
+                        if (!string.IsNullOrEmpty(key)) names.Add(key);
+                }
+            }
+            catch (Exception)
+            {
+                // An unreadable resource simply leaves the allow-list empty.
+            }
+            return names;
+        }
 
         public static Catalog Load(string explicitPath)
         {
@@ -274,6 +319,39 @@ namespace BRStrap.Core
         public static FlagType GuessType(string name)
         {
             string lower = name.ToLowerInvariant();
+
+            // DFString/FString etc. hold text even when the value is empty or
+            // numeric-looking; otherwise an empty value would fall through to
+            // Toggle and be written as false. The engine prefixes also settle
+            // bool/int without relying on the suffix heuristics below.
+            if (lower.StartsWith("dfstring", StringComparison.Ordinal) ||
+                lower.StartsWith("fstring", StringComparison.Ordinal) ||
+                lower.StartsWith("sfstring", StringComparison.Ordinal) ||
+                lower.StartsWith("string", StringComparison.Ordinal))
+                return FlagType.Text;
+            string[] numberPrefixes =
+            {
+                "DFDouble", "DFInt64", "DFInt", "FDouble", "FInt64", "FInt",
+                "SFDouble", "SFInt"
+            };
+            for (int i = 0; i < numberPrefixes.Length; i++)
+            {
+                string prefix = numberPrefixes[i];
+                if (name != null && name.Length > prefix.Length &&
+                    name.StartsWith(prefix, StringComparison.Ordinal) &&
+                    char.IsUpper(name[prefix.Length]))
+                    return FlagType.Number;
+            }
+
+            string[] boolPrefixes = { "DFFlag", "FFlag", "SFFlag" };
+            for (int i = 0; i < boolPrefixes.Length; i++)
+            {
+                string prefix = boolPrefixes[i];
+                if (name != null && name.Length > prefix.Length &&
+                    name.StartsWith(prefix, StringComparison.Ordinal) &&
+                    char.IsUpper(name[prefix.Length]))
+                    return FlagType.Toggle;
+            }
 
             if (lower.EndsWith("bool", StringComparison.Ordinal) ||
                 lower.EndsWith("enabled", StringComparison.Ordinal) ||

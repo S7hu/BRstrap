@@ -1,11 +1,11 @@
-// BRstrap setup: a small single-file installer. The app payload is embedded in
-// this executable, so the user never needs the source tree or a loose exe.
+// BRstrap setup: single-file installer with the app payload embedded.
 using System;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
@@ -116,7 +116,22 @@ namespace BRStrap.Setup
                 StringComparison.OrdinalIgnoreCase), "atalho da Área de Trabalho");
             check(Assembly.GetExecutingAssembly().GetName().Version.Major >= 3,
                 "versão do instalador");
+            check(payloadVersion == Assembly.GetExecutingAssembly().GetName().Version,
+                "versão do payload lida sem extrair para %TEMP%");
             check(Palette.Accent != null && Palette.Text != null, "tema carregado");
+
+            string testLink = Path.Combine(Path.GetTempPath(),
+                "brstrap-selftest-" + Guid.NewGuid().ToString("N") + ".lnk");
+            try
+            {
+                InstallerCore.CreateShortcut(testLink);
+                check(File.Exists(testLink), "atalho .lnk criado via IShellLinkW");
+            }
+            finally
+            {
+                try { if (File.Exists(testLink)) File.Delete(testLink); }
+                catch (Exception) { }
+            }
 
             Console.WriteLine(failures == 0
                 ? "SETUP SELFTEST OK  " + checks + " checks"
@@ -183,7 +198,6 @@ namespace BRStrap.Setup
     internal static class InstallerCore
     {
         private static byte[] _payload;
-        private static Version _payloadVersion;
 
         public static string TargetDir
         {
@@ -264,26 +278,13 @@ namespace BRStrap.Setup
             }
         }
 
+        // The setup and the embedded app are built from the same AssemblyInfo
+        // version. Reading it from the setup itself avoids extracting the
+        // payload to %TEMP% just to inspect it (dropper-like behavior that
+        // antivirus heuristics flag).
         public static Version PayloadVersion
         {
-            get
-            {
-                if (_payloadVersion != null) return _payloadVersion;
-
-                string temp = Path.Combine(Path.GetTempPath(),
-                    "BRstrapSetup-" + Guid.NewGuid().ToString("N") + ".exe");
-                try
-                {
-                    File.WriteAllBytes(temp, Payload);
-                    _payloadVersion = ReadVersion(temp);
-                }
-                finally
-                {
-                    try { if (File.Exists(temp)) File.Delete(temp); }
-                    catch (Exception) { }
-                }
-                return _payloadVersion;
-            }
+            get { return Assembly.GetExecutingAssembly().GetName().Version; }
         }
 
         public static Version InstalledVersion
@@ -307,8 +308,8 @@ namespace BRStrap.Setup
                 Directory.CreateDirectory(TargetDir);
 
                 byte[] payload = Payload;
-                temp = Path.Combine(TargetDir,
-                    "BRStrap.exe.tmp-" + Guid.NewGuid().ToString("N"));
+                temp = TargetExe + ".tmp-" + Guid.NewGuid().ToString("N");
+                if (File.Exists(temp)) File.Delete(temp);
 
                 using (FileStream stream = new FileStream(temp, FileMode.CreateNew,
                     FileAccess.Write, FileShare.None))
@@ -317,22 +318,26 @@ namespace BRStrap.Setup
                     stream.Flush(true);
                 }
 
-                if (File.Exists(TargetExe))
+                bool replaced = MoveFileEx(temp, TargetExe, MoveFileReplaceExisting | MoveFileWriteThrough);
+                if (!replaced)
                 {
+                    // fallback for filesystems without MoveFileEx
                     try
                     {
                         File.Replace(temp, TargetExe, null);
+                        replaced = true;
                     }
                     catch (Exception)
                     {
-                        File.Copy(temp, TargetExe, true);
-                        File.Delete(temp);
+                        if (File.Exists(TargetExe))
+                        {
+                            File.Copy(temp, TargetExe, true);
+                            File.Delete(temp);
+                            replaced = true;
+                        }
                     }
                 }
-                else
-                {
-                    File.Move(temp, TargetExe);
-                }
+                if (!replaced) File.Move(temp, TargetExe);
                 temp = null;
 
                 if (startMenu) CreateShortcut(StartMenuLink);
@@ -467,9 +472,62 @@ namespace BRStrap.Setup
             return null;
         }
 
+        private const int MoveFileReplaceExisting = 0x1;
+        private const int MoveFileWriteThrough = 0x8;
+        // WM_APP + 1 handled by MainWindow to run its full exit cleanup.
+        private const int WmRequestExit = 0x8001;
+
+        private delegate bool EnumWindowProc(IntPtr hWnd, IntPtr lParam);
+
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        private static extern bool MoveFileEx(string existing, string destination, int flags);
+
+        [DllImport("user32.dll")]
+        private static extern bool EnumWindows(EnumWindowProc callback, IntPtr lParam);
+
+        [DllImport("user32.dll")]
+        private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern int GetWindowText(IntPtr hWnd, StringBuilder text, int max);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern bool PostMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+
         private static void KillRunning()
         {
             Process[] running = Process.GetProcessesByName("BRStrap");
+            if (running.Length == 0) return;
+
+            // Let the app save state and restore tweaks on close. When hidden
+            // in the tray CloseMainWindow fails, so send its exit message too.
+            for (int i = 0; i < running.Length; i++)
+            {
+                Process process = running[i];
+                try
+                {
+                    if (process.HasExited) continue;
+                    try { process.CloseMainWindow(); } catch (Exception) { }
+                    RequestExit(process.Id);
+                }
+                catch (Exception) { }
+            }
+
+            for (int wait = 0; wait < 70; wait++)
+            {
+                bool alive = false;
+                for (int i = 0; i < running.Length; i++)
+                {
+                    try
+                    {
+                        if (!running[i].HasExited) alive = true;
+                    }
+                    catch (Exception) { }
+                }
+                if (!alive) break;
+                Thread.Sleep(100);
+            }
+
             for (int i = 0; i < running.Length; i++)
             {
                 Process process = running[i];
@@ -477,20 +535,35 @@ namespace BRStrap.Setup
                 {
                     if (!process.HasExited)
                     {
-                        // Ask first: the app saves its state on close. Only
-                        // force it when it does not leave in time.
-                        if (process.CloseMainWindow() && process.WaitForExit(4000))
-                            continue;
                         process.Kill();
-                        process.WaitForExit(2500);
+                        process.WaitForExit(3000);
                     }
                 }
                 catch (Exception) { }
                 finally
                 {
-                    process.Dispose();
+                    try { process.Dispose(); } catch (Exception) { }
                 }
             }
+        }
+
+        private static void RequestExit(int pid)
+        {
+            EnumWindows(delegate(IntPtr handle, IntPtr lParam)
+            {
+                uint owner;
+                GetWindowThreadProcessId(handle, out owner);
+                if (owner != (uint)pid) return true;
+
+                StringBuilder title = new StringBuilder(160);
+                GetWindowText(handle, title, title.Capacity);
+                if (title.Length == 0 ||
+                    !title.ToString().StartsWith("BRstrap", StringComparison.OrdinalIgnoreCase))
+                    return true;
+
+                PostMessage(handle, WmRequestExit, IntPtr.Zero, IntPtr.Zero);
+                return true;
+            }, IntPtr.Zero);
         }
 
         private static void DeleteDataDir()
@@ -520,39 +593,76 @@ namespace BRStrap.Setup
             catch (Exception) { }
         }
 
-        private static void CreateShortcut(string link)
+        [ComImport]
+        [Guid("00021401-0000-0000-C000-000000000046")]
+        private class ShellLink
+        {
+        }
+
+        [ComImport]
+        [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        [Guid("000214F9-0000-0000-C000-000000000046")]
+        private interface IShellLinkW
+        {
+            void GetPath([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder pszFile,
+                int cchMaxPath, IntPtr pfd, int fFlags);
+            void GetIDList(out IntPtr ppidl);
+            void SetIDList(IntPtr pidl);
+            void GetDescription([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder pszName,
+                int cchMaxName);
+            void SetDescription([MarshalAs(UnmanagedType.LPWStr)] string pszName);
+            void GetWorkingDirectory([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder pszDir,
+                int cchMaxPath);
+            void SetWorkingDirectory([MarshalAs(UnmanagedType.LPWStr)] string pszDir);
+            void GetArguments([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder pszArgs,
+                int cchMaxPath);
+            void SetArguments([MarshalAs(UnmanagedType.LPWStr)] string pszArgs);
+            void GetHotkey(out short pwHotkey);
+            void SetHotkey(short wHotkey);
+            void GetShowCmd(out int piShowCmd);
+            void SetShowCmd(int iShowCmd);
+            void GetIconLocation([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder pszIconPath,
+                int cchIconPath, out int piIcon);
+            void SetIconLocation([MarshalAs(UnmanagedType.LPWStr)] string pszIconPath, int iIcon);
+            void SetRelativePath([MarshalAs(UnmanagedType.LPWStr)] string pszPathRel,
+                int dwReserved);
+            void Resolve(IntPtr hwnd, int fFlags);
+            void SetPath([MarshalAs(UnmanagedType.LPWStr)] string pszFile);
+        }
+
+        [ComImport]
+        [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        [Guid("0000010b-0000-0000-C000-000000000046")]
+        private interface IPersistFile
+        {
+            void GetClassID(out Guid pClassID);
+            [PreserveSig]
+            int IsDirty();
+            void Load([MarshalAs(UnmanagedType.LPWStr)] string pszFileName, uint dwMode);
+            void Save([MarshalAs(UnmanagedType.LPWStr)] string pszFileName,
+                [MarshalAs(UnmanagedType.Bool)] bool fRemember);
+            void SaveCompleted([MarshalAs(UnmanagedType.LPWStr)] string pszFileName);
+            void GetCurFile([MarshalAs(UnmanagedType.LPWStr)] out string ppszFileName);
+        }
+
+        internal static void CreateShortcut(string link)
         {
             string folder = Path.GetDirectoryName(link);
             if (!string.IsNullOrEmpty(folder) && !Directory.Exists(folder))
                 Directory.CreateDirectory(folder);
 
-            Type shellType = Type.GetTypeFromProgID("WScript.Shell");
-            if (shellType == null)
-                throw new InvalidOperationException("WScript.Shell não está disponível");
-
-            object shell = Activator.CreateInstance(shellType);
-            object shortcut = null;
+            IShellLinkW shortcut = (IShellLinkW)new ShellLink();
             try
             {
-                shortcut = shellType.InvokeMember("CreateShortcut",
-                    BindingFlags.InvokeMethod, null, shell, new object[] { link });
-
-                Type shortcutType = shortcut.GetType();
-                shortcutType.InvokeMember("TargetPath", BindingFlags.SetProperty,
-                    null, shortcut, new object[] { TargetExe });
-                shortcutType.InvokeMember("WorkingDirectory", BindingFlags.SetProperty,
-                    null, shortcut, new object[] { TargetDir });
-                shortcutType.InvokeMember("IconLocation", BindingFlags.SetProperty,
-                    null, shortcut, new object[] { TargetExe + ",0" });
-                shortcutType.InvokeMember("Description", BindingFlags.SetProperty,
-                    null, shortcut, new object[] { "BRstrap - FastFlags para Roblox" });
-                shortcutType.InvokeMember("Save", BindingFlags.InvokeMethod,
-                    null, shortcut, null);
+                shortcut.SetPath(TargetExe);
+                shortcut.SetWorkingDirectory(TargetDir);
+                shortcut.SetIconLocation(TargetExe, 0);
+                shortcut.SetDescription("BRstrap - FastFlags para Roblox");
+                ((IPersistFile)shortcut).Save(link, true);
             }
             finally
             {
-                if (shortcut != null) Marshal.ReleaseComObject(shortcut);
-                if (shell != null) Marshal.ReleaseComObject(shell);
+                Marshal.FinalReleaseComObject(shortcut);
             }
         }
     }

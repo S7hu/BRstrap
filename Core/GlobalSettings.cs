@@ -1,14 +1,8 @@
-// Roblox's own user settings, stored outside FastFlags in
-// GlobalBasicSettings_13.xml. The engine clamps TaskSchedulerTargetFps to 240,
-// but the frame rate policy reads FramerateCap directly with no such clamp.
-// So the cap above 240 lives here while the FastFlags only keep the zero/user
-// cap path enabled:
-//   DFIntTaskSchedulerTargetFps=0
-//   FFlagApplicationFrameRatePolicy=true
-//   FFlagApplicationFrameRateClampToDisplay=false
-// The graphics quality settings are managed here too: "Modo Desempenho" lowers
-// them to the minimum/performance mode and puts the original values back when
-// turned off or when the app closes.
+// Reads/writes Roblox's own GlobalBasicSettings_13.xml for the frame cap and
+// graphics quality. The engine clamps TaskSchedulerTargetFps to 240, but the
+// frame rate policy reads FramerateCap directly, so caps above 240 live here
+// while the FastFlags keep the uncap path enabled. The original values are
+// saved and restored when the mode is turned off or the app closes.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -20,6 +14,10 @@ namespace BRStrap.Core
     public static class GlobalSettings
     {
         public const int DefaultFramerateCap = 240;
+
+        // Level 1 is the lowest manual graphics setting. SavedQualityLevel 0
+        // is "Automatic", which lets the client pick quality on its own.
+        public const int PerformanceQualityLevel = 1;
         private const string FileName = "GlobalBasicSettings_13.xml";
 
         public const string TargetFpsFlag = "DFIntTaskSchedulerTargetFps";
@@ -44,24 +42,31 @@ namespace BRStrap.Core
             public int Fallback;
             public string Tag;
             public Regex Pattern;
+            public bool IsBool;
 
-            public ManagedProp(string xmlName, string key, int fallback, string tag)
+            public ManagedProp(string xmlName, string key, int fallback, string tag, bool isBool)
             {
                 XmlName = xmlName;
                 Key = key;
                 Fallback = fallback;
                 Tag = tag;
-                // Accept int or token on read so a client that serializes the
+                IsBool = isBool;
+                // Accept int/token/bool on read so a client that serializes the
                 // property with the other tag does not get a duplicate entry.
                 // Self-closing tags count as the same property (no value yet)
                 // so Set replaces them instead of inserting a duplicate.
                 string name = Regex.Escape(xmlName);
                 string value = "[\\\"']" + name + "[\\\"']";
                 Pattern = new Regex(
-                    "(?<normal>(?<open><(?<tag>int|token)\\s+name\\s*=\\s*" + value +
+                    "(?<normal>(?<open><(?<tag>int|token|bool)\\s+name\\s*=\\s*" + value +
                     "\\s*>)(?<value>[^<]*)(?<close></\\k<tag>>))" +
-                    "|(?<self><(?<selftag>int|token)\\s+name\\s*=\\s*" + value + "\\s*/>)",
+                    "|(?<self><(?<selftag>int|token|bool)\\s+name\\s*=\\s*" + value + "\\s*/>)",
                     RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+            }
+
+            public ManagedProp(string xmlName, string key, int fallback, string tag)
+                : this(xmlName, key, fallback, tag, false)
+            {
             }
         }
 
@@ -72,19 +77,51 @@ namespace BRStrap.Core
         private static readonly ManagedProp QualityProp =
             new ManagedProp("GraphicsQualityLevel", "quality", 5, "int");
 
-        // The saved preference the client applies on its next launch and the
-        // performance/balanced/quality trade-off (0 = Performance, 1 = Balanced,
-        // 2 = Quality). Both are XML tokens, not ints.
+        // The saved quality the client loads on the next launch. In Roblox 0
+        // means "Automatic" (the client picks quality itself); 1..10 are the
+        // explicit levels. With GraphicsOptimizationMode=0 (Performance) the
+        // 1..3 range is used, so 1 is the lowest explicit level of that range.
+        // Both are XML tokens, not ints.
         private static readonly ManagedProp SavedQualityProp =
             new ManagedProp("SavedQualityLevel", "savedQuality", 0, "token");
 
         private static readonly ManagedProp OptimizationModeProp =
             new ManagedProp("GraphicsOptimizationMode", "optimizationMode", 1, "token");
 
+        // "Modo Desempenho" also forces fullscreen and lowers the stored window
+        // size as a fallback for windowed/old sessions, so the Roblox window
+        // fills the display without BRstrap changing the Windows resolution
+        // (and without writing any FastFlag). This is reversible via the
+        // existing backup/restore flow.
+        private static readonly ManagedProp FullscreenProp =
+            new ManagedProp("Fullscreen", "fullscreen", 0, "bool", true);
+
         private static readonly ManagedProp[] ManagedProps =
         {
-            FramerateProp, QualityProp, SavedQualityProp, OptimizationModeProp
+            FramerateProp, QualityProp, SavedQualityProp, OptimizationModeProp, FullscreenProp
         };
+
+        // Written while Modo Desempenho is on. SavedQualityLevel is 1 rather
+        // than 0 because 0 means "Automatic" and makes the client ignore the
+        // manual quality level; 0 for the optimization mode is Performance.
+        private static readonly ManagedProp[] PerformanceProps =
+        {
+            QualityProp, SavedQualityProp, OptimizationModeProp, FullscreenProp
+        };
+        private static readonly int[] PerformanceValues =
+        {
+            PerformanceQualityLevel, PerformanceQualityLevel, 0, 1
+        };
+
+        private static readonly Regex StartSizePattern = new Regex(
+            "(?<block><Vector2\\s+name\\s*=\\s*[\\\"']StartScreenSize[\\\"']\\s*>[\\s\\S]*?</Vector2>)",
+            RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+        private static readonly Regex StartSizeXPattern = new Regex(
+            "(?<open><X\\s*>)(?<value>[^<]*)(?<close></X>)",
+            RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+        private static readonly Regex StartSizeYPattern = new Regex(
+            "(?<open><Y\\s*>)(?<value>[^<]*)(?<close></Y>)",
+            RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
 
         private static readonly object Gate = new object();
 
@@ -180,6 +217,12 @@ namespace BRStrap.Core
 
         // ---------- pure XML helpers (also covered by the selftest) ----------
 
+        private static string FormatValue(ManagedProp prop, int value)
+        {
+            if (prop != null && prop.IsBool) return value != 0 ? "true" : "false";
+            return value.ToString(CultureInfo.InvariantCulture);
+        }
+
         private static bool TryRead(string xml, Regex pattern, out int value)
         {
             value = 0;
@@ -188,15 +231,21 @@ namespace BRStrap.Core
             Match match = pattern.Match(xml);
             if (!match.Success || !match.Groups["value"].Success) return false;
 
-            return int.TryParse(match.Groups["value"].Value.Trim(), NumberStyles.Integer,
-                CultureInfo.InvariantCulture, out value);
+            string raw = match.Groups["value"].Value.Trim();
+            bool b;
+            if (bool.TryParse(raw, out b))
+            {
+                value = b ? 1 : 0;
+                return true;
+            }
+            return int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out value);
         }
 
         private static string Set(string xml, ManagedProp prop, int value)
         {
             if (xml == null) return null;
 
-            string text = value.ToString(CultureInfo.InvariantCulture);
+            string text = FormatValue(prop, value);
             if (prop.Pattern.IsMatch(xml))
             {
                 return prop.Pattern.Replace(xml, delegate(Match match)
@@ -340,7 +389,7 @@ namespace BRStrap.Core
             if (node["original"] is long)
             {
                 long value = (long)node["original"];
-                if (value >= 0 && value <= int.MaxValue) info.Value = (int)value;
+                if (value >= int.MinValue && value <= int.MaxValue) info.Value = (int)value;
             }
             if (node["applied"] is long)
             {
@@ -353,7 +402,30 @@ namespace BRStrap.Core
         private static void EnsureBackup(ManagedProp prop, string path, string xml, int applied)
         {
             JObj root = LoadBackupRoot();
-            if (ReadBackup(root, prop) != null) return;
+            PropBackup existing = ReadBackup(root, prop);
+            if (existing != null)
+            {
+                // A backup from the same file is authoritative. A backup
+                // pointing at another file (or one that no longer holds the
+                // value BRstrap wrote) is stale and is replaced below, so the
+                // restore always targets the file that was actually changed.
+                if (string.IsNullOrEmpty(existing.Path) ||
+                    string.Equals(existing.Path, path, StringComparison.OrdinalIgnoreCase))
+                    return;
+                bool oldApplied = false;
+                try
+                {
+                    int oldNow;
+                    oldApplied = existing.Applied >= 0 && File.Exists(existing.Path) &&
+                        TryRead(File.ReadAllText(existing.Path), prop.Pattern, out oldNow) &&
+                        oldNow == existing.Applied;
+                }
+                catch (Exception)
+                {
+                    oldApplied = false;
+                }
+                if (oldApplied) return;
+            }
 
             PropBackup info = new PropBackup();
             info.Path = path;
@@ -448,6 +520,39 @@ namespace BRStrap.Core
                         dropped = true;
                     }
 
+                    // Custom StartScreenSize backup (fullscreen/low-res perf mode).
+                    bool hadSize; string originalSize;
+                    ReadCustomBackup("startScreenSize", out hadSize, out originalSize);
+                    if (hadSize)
+                    {
+                        any = true;
+                        remaining++;
+                        int cw, ch, ow = 0, oh = 0;
+                        bool hasSize = TryReadStartSizeText(xml, out cw, out ch);
+                        string[] parts = (originalSize ?? string.Empty).Split('x');
+                        bool origOk = parts.Length == 2 &&
+                            int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out ow) &&
+                            int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out oh) &&
+                            ow > 0 && oh > 0;
+                        if (origOk && hasSize && cw == ow && ch == oh)
+                        {
+                            root.Remove("startScreenSize");
+                            remaining--;
+                            dropped = true;
+                        }
+                        else if (!origOk && !hasSize)
+                        {
+                            root.Remove("startScreenSize");
+                            remaining--;
+                            dropped = true;
+                        }
+                        else
+                        {
+                            // Still different/missing: keep backup until we can restore safely.
+                            keep = true;
+                        }
+                    }
+
                     if (!any) return;
                     if (remaining == 0)
                     {
@@ -476,6 +581,128 @@ namespace BRStrap.Core
             }
         }
 
+        public static bool TryReadFullscreenText(string xml, out bool fullscreen)
+        {
+            fullscreen = false;
+            int value;
+            if (!TryRead(xml, FullscreenProp.Pattern, out value)) return false;
+            fullscreen = value != 0;
+            return true;
+        }
+
+        public static string SetFullscreenText(string xml, bool fullscreen)
+        {
+            return Set(xml, FullscreenProp, fullscreen ? 1 : 0);
+        }
+
+        // Quality writes done by Sync when Modo Desempenho is on, without
+        // touching files (used by the selftest).
+        public static string ApplyPerformanceText(string xml)
+        {
+            if (string.IsNullOrEmpty(xml)) return xml;
+            string updated = xml;
+            for (int i = 0; i < PerformanceProps.Length; i++)
+                updated = Set(updated, PerformanceProps[i], PerformanceValues[i]);
+            return updated;
+        }
+
+        public static bool TryReadStartSizeText(string xml, out int width, out int height)
+        {
+            width = 0; height = 0;
+            if (string.IsNullOrEmpty(xml)) return false;
+            Match block = StartSizePattern.Match(xml);
+            if (!block.Success) return false;
+            Match x = StartSizeXPattern.Match(block.Groups["block"].Value);
+            Match y = StartSizeYPattern.Match(block.Groups["block"].Value);
+            if (!x.Success || !y.Success) return false;
+            double xd, yd;
+            if (!double.TryParse(x.Groups["value"].Value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out xd)) return false;
+            if (!double.TryParse(y.Groups["value"].Value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out yd)) return false;
+            width = (int)Math.Round(xd);
+            height = (int)Math.Round(yd);
+            return width > 0 && height > 0;
+        }
+
+        public static string SetStartSizeText(string xml, int width, int height)
+        {
+            if (string.IsNullOrEmpty(xml)) return xml;
+            Match block = StartSizePattern.Match(xml);
+            if (!block.Success) return xml;
+            string inner = block.Groups["block"].Value;
+            string replaced = StartSizeXPattern.Replace(inner,
+                m => m.Groups["open"].Value + width.ToString(CultureInfo.InvariantCulture) + m.Groups["close"].Value, 1);
+            replaced = StartSizeYPattern.Replace(replaced,
+                m => m.Groups["open"].Value + height.ToString(CultureInfo.InvariantCulture) + m.Groups["close"].Value, 1);
+            if (replaced == inner) return xml;
+            return xml.Substring(0, block.Index) + replaced + xml.Substring(block.Index + block.Length);
+        }
+
+        private static void EnsureCustomBackup(string key, string path, bool hadValue, string original)
+        {
+            JObj root = LoadBackupRoot();
+            if (root[key] is JObj) return;
+            JObj node = new JObj();
+            node["path"] = path;
+            node["hadValue"] = hadValue;
+            node["original"] = original ?? string.Empty;
+            root["version"] = (long)3;
+            root[key] = node;
+            SaveBackupRoot(root);
+        }
+
+        private static string ReadCustomBackup(string key, out bool hadValue, out string original)
+        {
+            hadValue = false; original = string.Empty;
+            JObj root = LoadBackupRoot();
+            JObj node = root[key] as JObj;
+            if (node == null) return null;
+            string path = node["path"] as string;
+            if (node["hadValue"] is bool) hadValue = (bool)node["hadValue"];
+            string o = node["original"] as string;
+            original = o ?? string.Empty;
+            return path;
+        }
+
+        private static void RemoveCustomBackup(string key)
+        {
+            JObj root = LoadBackupRoot();
+            if (!(root[key] is JObj)) return;
+            root.Remove(key);
+            SaveBackupRoot(root);
+        }
+
+        public static void GetLowResolution(int screenWidth, int screenHeight, out int width, out int height)
+        {
+            if (screenWidth <= 0) screenWidth = 1366;
+            if (screenHeight <= 0) screenHeight = 768;
+
+            // Half resolution already cuts the pixel count to a quarter; on
+            // 1440p or 4K there is room to go a little lower. Keep the monitor
+            // aspect so the upscale does not stretch the image.
+            double scale = screenHeight >= 2000 ? 0.4 : (screenHeight >= 1300 ? 0.45 : 0.5);
+            width = RoundEven(screenWidth * scale);
+            height = RoundEven(screenHeight * scale);
+
+            if (width < 640)
+            {
+                width = RoundEven(Math.Min(640, screenWidth));
+                height = RoundEven(width * (double)screenHeight / screenWidth);
+            }
+            if (height < 360)
+            {
+                height = RoundEven(Math.Min(360, screenHeight));
+                width = RoundEven(height * (double)screenWidth / screenHeight);
+            }
+
+            width = Math.Min(width, RoundEven(screenWidth));
+            height = Math.Min(height, RoundEven(screenHeight));
+        }
+
+        private static int RoundEven(double value)
+        {
+            int even = ((int)Math.Round(value) / 2) * 2;
+            return even < 2 ? 2 : even;
+        }
         private static string WriteProp(string xml, ManagedProp prop, int value,
             string path, IList<string> errors)
         {
@@ -487,7 +714,9 @@ namespace BRStrap.Core
             {
                 // Without the original safely on disk, changing the XML would
                 // make the change impossible to undo. Skip this property.
-                if (errors != null) errors.Add("backup do GlobalBasicSettings: " + ex.Message);
+                if (errors != null) errors.Add(Locale.L("backup do GlobalBasicSettings: ",
+                    "GlobalBasicSettings backup: ",
+                    "copia de seguridad de GlobalBasicSettings: ") + ex.Message);
                 return xml;
             }
 
@@ -497,13 +726,14 @@ namespace BRStrap.Core
 
             string updated = Set(xml, prop, value);
             if (updated == xml && !has && errors != null)
-                errors.Add("GlobalBasicSettings: " + prop.XmlName + " não encontrado");
+                errors.Add(Locale.L("GlobalBasicSettings: ", "GlobalBasicSettings: ",
+                    "GlobalBasicSettings: ") + prop.XmlName +
+                    Locale.L(" não encontrado", " not found", " no encontrado"));
             return updated;
         }
 
-        private static string RestoreProp(string xml, ManagedProp prop, IList<string> errors)
+        private static string RestoreProp(string xml, ManagedProp prop, PropBackup info)
         {
-            PropBackup info = ReadBackup(LoadBackupRoot(), prop);
             if (info == null) return xml;
 
             int current;
@@ -516,14 +746,64 @@ namespace BRStrap.Core
             return Remove(xml, prop.Pattern);
         }
 
+        // True when xml already carries the backed-up original for this prop.
+        private static bool IsPropRestored(string xml, ManagedProp prop, PropBackup info)
+        {
+            if (info == null) return false;
+            int current;
+            bool has = TryRead(xml, prop.Pattern, out current);
+            return info.HadValue ? (has && current == info.Value) : !has;
+        }
+
+        // Drops the backup entries already restored, deleting the file when
+        // nothing is left. Called with Roblox closed: a running client can
+        // still write its in-memory values back on exit, so its baseline is
+        // kept until the next start's ReconcileBackup.
+        private static void PruneRestoredBackup(string xml, bool sizeDone)
+        {
+            JObj root = LoadBackupRoot();
+            bool removed = false;
+            for (int i = 0; i < ManagedProps.Length; i++)
+            {
+                PropBackup info = ReadBackup(root, ManagedProps[i]);
+                if (info == null) continue;
+                if (!IsPropRestored(xml, ManagedProps[i], info)) continue;
+                root.Remove(ManagedProps[i].Key);
+                removed = true;
+            }
+
+            if (sizeDone && root["startScreenSize"] is JObj)
+            {
+                root.Remove("startScreenSize");
+                removed = true;
+            }
+
+            if (!removed) return;
+
+            bool anyLeft = false;
+            for (int i = 0; i < ManagedProps.Length; i++)
+                if (ReadBackup(root, ManagedProps[i]) != null) anyLeft = true;
+            if (root["startScreenSize"] is JObj) anyLeft = true;
+
+            if (!anyLeft)
+            {
+                ForgetBackup();
+                return;
+            }
+            root["version"] = (long)3;
+            SaveBackupRoot(root);
+        }
+
         // ---------- live file access ----------
 
-        // cap > 0 writes FramerateCap (the effective uncap); optimize lowers the
-        // graphics quality, saves level 1 for the next launch and selects the
-        // Performance optimization mode. Turning each one off puts the original
-        // values back. force writes even while Roblox is open (explicit user
-        // action); the watchdog only writes with the client closed so the
-        // client cannot overwrite the XML when it saves its settings on exit.
+        // cap > 0 writes FramerateCap (the effective uncap); optimize writes the
+        // manual quality at level 1 (SavedQualityLevel 0 would mean Automatic),
+        // selects the Performance optimization mode, turns fullscreen on and
+        // lowers the stored window size. Turning each one off puts the
+        // original values back. force writes even while Roblox is open
+        // (explicit user action); the watchdog only writes with the client
+        // closed so the client cannot overwrite the XML when it saves its
+        // settings on exit.
         public static bool Sync(int cap, bool optimize, bool force, IList<string> errors)
         {
             lock (Gate)
@@ -536,7 +816,9 @@ namespace BRStrap.Core
                     if (!File.Exists(path))
                     {
                         if (force && errors != null)
-                            errors.Add("GlobalBasicSettings_13.xml não encontrado");
+                            errors.Add(Locale.L("GlobalBasicSettings_13.xml não encontrado",
+                    "GlobalBasicSettings_13.xml not found",
+                    "GlobalBasicSettings_13.xml no encontrado"));
                         return false;
                     }
 
@@ -544,23 +826,135 @@ namespace BRStrap.Core
                     string updated = text;
 
                     if (cap > 0) updated = WriteProp(updated, FramerateProp, cap, path, errors);
-                    else updated = RestoreProp(updated, FramerateProp, errors);
+                    else updated = RestoreProp(updated, FramerateProp, ReadBackup(LoadBackupRoot(), FramerateProp));
 
                     if (optimize)
                     {
-                        updated = WriteProp(updated, QualityProp, 1, path, errors);
-                        updated = WriteProp(updated, SavedQualityProp, 1, path, errors);
-                        updated = WriteProp(updated, OptimizationModeProp, 0, path, errors);
+                        for (int i = 0; i < PerformanceProps.Length; i++)
+                            updated = WriteProp(updated, PerformanceProps[i], PerformanceValues[i], path, errors);
+
+                        // Lower the stored window size as a fallback for windowed
+                        // sessions; Fullscreen (on) lets the Roblox window cover
+                        // the display while Windows keeps its own resolution.
+                        int curW, curH;
+                        if (TryReadStartSizeText(updated, out curW, out curH))
+                        {
+                            bool hadSize;
+                            string originalSize;
+                            ReadCustomBackup("startScreenSize", out hadSize, out originalSize);
+
+                            int baseW = curW;
+                            int baseH = curH;
+                            if (hadSize && !string.IsNullOrEmpty(originalSize))
+                            {
+                                int ow, oh;
+                                string[] parts = originalSize.Split('x');
+                                if (parts.Length == 2 &&
+                                    int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out ow) &&
+                                    int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out oh) &&
+                                    ow > 0 && oh > 0)
+                                {
+                                    baseW = ow;
+                                    baseH = oh;
+                                }
+                            }
+
+                            int targetW, targetH;
+                            GetLowResolution(baseW, baseH, out targetW, out targetH);
+                            // Only reduce (never increase), and keep target stable across repeated syncs.
+                            if (targetW > 0 && targetH > 0 && targetW < baseW && targetH < baseH && (curW != targetW || curH != targetH))
+                            {
+                                bool backedUp = hadSize;
+                                if (!backedUp)
+                                {
+                                    try
+                                    {
+                                        EnsureCustomBackup("startScreenSize", path, true,
+                                            curW.ToString(CultureInfo.InvariantCulture) + "x" + curH.ToString(CultureInfo.InvariantCulture));
+                                        backedUp = true;
+                                    }
+                                    catch (Exception ex)
+                                    {
+                                        if (errors != null) errors.Add(Locale.L("backup do GlobalBasicSettings: ",
+                    "GlobalBasicSettings backup: ",
+                    "copia de seguridad de GlobalBasicSettings: ") + ex.Message);
+                                    }
+                                }
+
+                                if (backedUp)
+                                    updated = SetStartSizeText(updated, targetW, targetH);
+                            }
+                        }
                     }
                     else
                     {
-                        updated = RestoreProp(updated, QualityProp, errors);
-                        updated = RestoreProp(updated, SavedQualityProp, errors);
-                        updated = RestoreProp(updated, OptimizationModeProp, errors);
+                        JObj restoreRoot = LoadBackupRoot();
+                        updated = RestoreProp(updated, QualityProp, ReadBackup(restoreRoot, QualityProp));
+                        updated = RestoreProp(updated, SavedQualityProp, ReadBackup(restoreRoot, SavedQualityProp));
+                        updated = RestoreProp(updated, OptimizationModeProp, ReadBackup(restoreRoot, OptimizationModeProp));
+                        updated = RestoreProp(updated, FullscreenProp, ReadBackup(restoreRoot, FullscreenProp));
                     }
 
-                    if (updated == text) return false;
+                    bool removeSizeBackup = false;
+                    if (!optimize)
+                    {
+                        bool hadSize; string originalSize;
+                        ReadCustomBackup("startScreenSize", out hadSize, out originalSize);
+
+                        if (hadSize)
+                        {
+                            int ow = 0, oh = 0;
+                            string[] parts = (originalSize ?? string.Empty).Split('x');
+                            bool origOk = parts.Length == 2 &&
+                                int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out ow) &&
+                                int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out oh) &&
+                                ow > 0 && oh > 0;
+
+                            if (!origOk)
+                            {
+                                // Invalid backup payload; nothing safe to restore.
+                                removeSizeBackup = true;
+                            }
+                            else
+                            {
+                                int curW, curH;
+                                bool hasSize = TryReadStartSizeText(updated, out curW, out curH);
+                                if (hasSize && curW == ow && curH == oh)
+                                {
+                                    removeSizeBackup = true;
+                                }
+                                else
+                                {
+                                    string restored = SetStartSizeText(updated, ow, oh);
+                                    int rw, rh;
+                                    bool restoredOk = TryReadStartSizeText(restored, out rw, out rh) && rw == ow && rh == oh;
+                                    if (restoredOk)
+                                    {
+                                        updated = restored;
+                                        removeSizeBackup = true;
+                                    }
+                                    else
+                                    {
+                                        // Could not restore size safely; keep backup for a later attempt.
+                                        removeSizeBackup = false;
+                                        if (errors != null) errors.Add(Locale.L("GlobalBasicSettings: StartScreenSize não restaurado",
+                    "GlobalBasicSettings: StartScreenSize not restored",
+                    "GlobalBasicSettings: StartScreenSize no restablecido"));
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    bool closed = RobloxClient.Running() == 0;
+                    if (updated == text)
+                    {
+                        if (!optimize && closed) PruneRestoredBackup(updated, removeSizeBackup);
+                        return false;
+                    }
+
                     Library.WriteAtomic(path, updated);
+                    if (!optimize && closed) PruneRestoredBackup(updated, removeSizeBackup);
                     return true;
                 }
                 catch (Exception ex)
@@ -577,10 +971,8 @@ namespace BRStrap.Core
             {
                 try
                 {
-                    if (!File.Exists(BackupPath)) return false;
+                    JObj root = File.Exists(BackupPath) ? LoadBackupRoot() : new JObj();
                     if (!force && RobloxClient.Running() != 0) return false;
-
-                    JObj root = LoadBackupRoot();
                     PropBackup[] backups = new PropBackup[ManagedProps.Length];
                     bool any = false;
                     string path = null;
@@ -592,6 +984,15 @@ namespace BRStrap.Core
                         if (string.IsNullOrEmpty(path) && !string.IsNullOrEmpty(backups[i].Path))
                             path = backups[i].Path;
                     }
+
+                    bool hadSize; string originalSize;
+                    string sizePath = ReadCustomBackup("startScreenSize", out hadSize, out originalSize);
+                    if (hadSize)
+                    {
+                        any = true;
+                        if (string.IsNullOrEmpty(path) && !string.IsNullOrEmpty(sizePath)) path = sizePath;
+                    }
+
                     if (!any) return false;
                     if (string.IsNullOrEmpty(path)) path = FilePath;
                     if (!File.Exists(path)) return false;
@@ -601,12 +1002,55 @@ namespace BRStrap.Core
                     for (int i = 0; i < ManagedProps.Length; i++)
                     {
                         if (backups[i] == null) continue;
-                        updated = RestoreProp(updated, ManagedProps[i], errors);
+                        updated = RestoreProp(updated, ManagedProps[i], backups[i]);
                     }
 
-                    if (updated == text) return false;
-                    Library.WriteAtomic(path, updated);
-                    return true;
+                    bool sizeDone = false;
+                    if (hadSize)
+                    {
+                        int ow = 0, oh = 0;
+                        string[] parts = (originalSize ?? string.Empty).Split('x');
+                        bool origOk = parts.Length == 2 &&
+                            int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out ow) &&
+                            int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out oh) &&
+                            ow > 0 && oh > 0;
+
+                        if (!origOk)
+                        {
+                            // Invalid backup payload; nothing safe to restore.
+                            sizeDone = true;
+                        }
+                        else
+                        {
+                            int curW, curH;
+                            bool hasSize = TryReadStartSizeText(updated, out curW, out curH);
+                            if (hasSize && curW == ow && curH == oh)
+                            {
+                                sizeDone = true;
+                            }
+                            else
+                            {
+                                string restored = SetStartSizeText(updated, ow, oh);
+                                int rw, rh;
+                                bool restoredOk = TryReadStartSizeText(restored, out rw, out rh) && rw == ow && rh == oh;
+                                if (restoredOk)
+                                {
+                                    updated = restored;
+                                    sizeDone = true;
+                                }
+                                else
+                                {
+                                    if (errors != null) errors.Add(Locale.L("GlobalBasicSettings: StartScreenSize não restaurado",
+                    "GlobalBasicSettings: StartScreenSize not restored",
+                    "GlobalBasicSettings: StartScreenSize no restablecido"));
+                                }
+                            }
+                        }
+                    }
+
+                    if (updated != text) Library.WriteAtomic(path, updated);
+                    if (RobloxClient.Running() == 0) PruneRestoredBackup(updated, sizeDone);
+                    return updated != text;
                 }
                 catch (Exception ex)
                 {

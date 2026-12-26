@@ -18,24 +18,127 @@ $targetExe = Join-Path $target 'BRStrap.exe'
 
 New-Item -ItemType Directory -Force -Path $target | Out-Null
 
+if (-not ('BRStrapLink' -as [type])) {
+    Add-Type -TypeDefinition @'
+using System;
+using System.Text;
+using System.Runtime.InteropServices;
+
+public static class BRStrapLink
+{
+    public delegate bool EnumProc(IntPtr hwnd, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    private static extern bool EnumWindows(EnumProc callback, IntPtr lParam);
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetWindowText(IntPtr hwnd, StringBuilder text, int max);
+    [DllImport("user32.dll")]
+    private static extern bool PostMessage(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam);
+
+    // Asks a running BRstrap to run its normal exit cleanup (0x8001 is the
+    // app's WM_APP + 1 message, needed when it is hidden in the tray).
+    public static void RequestExit(int pid)
+    {
+        EnumWindows(delegate(IntPtr hwnd, IntPtr lParam)
+        {
+            uint owner;
+            GetWindowThreadProcessId(hwnd, out owner);
+            if (owner != (uint)pid) return true;
+            StringBuilder title = new StringBuilder(128);
+            GetWindowText(hwnd, title, title.Capacity);
+            if (title.Length > 0 &&
+                title.ToString().StartsWith("BRstrap", StringComparison.OrdinalIgnoreCase))
+                PostMessage(hwnd, 0x8001, IntPtr.Zero, IntPtr.Zero);
+            return true;
+        }, IntPtr.Zero);
+    }
+
+    [ComImport, Guid("00021401-0000-0000-C000-000000000046")]
+    private class ShellLink { }
+
+    [ComImport, InterfaceType(ComInterfaceType.InterfaceIsIUnknown), Guid("000214F9-0000-0000-C000-000000000046")]
+    private interface IShellLinkW
+    {
+        void GetPath(IntPtr a, int b, IntPtr c, int d);
+        void GetIDList(out IntPtr a); void SetIDList(IntPtr a);
+        void GetDescription(IntPtr a, int b);
+        void SetDescription([MarshalAs(UnmanagedType.LPWStr)] string a);
+        void GetWorkingDirectory(IntPtr a, int b);
+        void SetWorkingDirectory([MarshalAs(UnmanagedType.LPWStr)] string a);
+        void GetArguments(IntPtr a, int b);
+        void SetArguments([MarshalAs(UnmanagedType.LPWStr)] string a);
+        void GetHotkey(out short a); void SetHotkey(short a);
+        void GetShowCmd(out int a); void SetShowCmd(int a);
+        void GetIconLocation(IntPtr a, int b, out int c);
+        void SetIconLocation([MarshalAs(UnmanagedType.LPWStr)] string a, int b);
+        void SetRelativePath([MarshalAs(UnmanagedType.LPWStr)] string a, int b);
+        void Resolve(IntPtr a, int b);
+        void SetPath([MarshalAs(UnmanagedType.LPWStr)] string a);
+    }
+
+    [ComImport, InterfaceType(ComInterfaceType.InterfaceIsIUnknown), Guid("0000010b-0000-0000-C000-000000000046")]
+    private interface IPersistFile
+    {
+        void GetClassID(out Guid a);
+        [PreserveSig] int IsDirty();
+        void Load([MarshalAs(UnmanagedType.LPWStr)] string a, uint b);
+        void Save([MarshalAs(UnmanagedType.LPWStr)] string a, [MarshalAs(UnmanagedType.Bool)] bool b);
+        void SaveCompleted([MarshalAs(UnmanagedType.LPWStr)] string a);
+        void GetCurFile([MarshalAs(UnmanagedType.LPWStr)] out string a);
+    }
+
+    public static void Create(string link, string destination, string workDir, string description)
+    {
+        IShellLinkW shortcut = (IShellLinkW)new ShellLink();
+        try
+        {
+            shortcut.SetPath(destination);
+            shortcut.SetWorkingDirectory(workDir);
+            shortcut.SetIconLocation(destination, 0);
+            shortcut.SetDescription(description);
+            ((IPersistFile)shortcut).Save(link, true);
+        }
+        finally { Marshal.FinalReleaseComObject(shortcut); }
+    }
+}
+'@
+}
+
 $running = Get-Process -Name 'BRStrap' -ErrorAction SilentlyContinue
 if ($running) {
     Write-Host '[*] fechando BRstrap em execucao'
-    $running | Stop-Process -Force
+    foreach ($proc in $running) { [BRStrapLink]::RequestExit($proc.Id) }
+    $deadline = (Get-Date).AddSeconds(8)
+    while ((Get-Date) -lt $deadline -and @($running | Where-Object { -not $_.HasExited }).Count -gt 0) {
+        Start-Sleep -Milliseconds 150
+    }
+    $running | Where-Object { -not $_.HasExited } | Stop-Process -Force -ErrorAction SilentlyContinue
     Start-Sleep -Milliseconds 400
 }
 
-Copy-Item $exe $targetExe -Force
+# Replace only after the running app is gone; Windows keeps the exe locked
+# until the old process fully exits, so retry briefly before failing.
+$copied = $false
+$copyError = $null
+for ($attempt = 0; $attempt -lt 40 -and -not $copied; $attempt++) {
+    try {
+        Copy-Item $exe $targetExe -Force
+        $copied = $true
+    }
+    catch {
+        $copyError = $_
+        Start-Sleep -Milliseconds 150
+    }
+}
+if (-not $copied) {
+    throw "nao foi possivel substituir $targetExe : $($copyError.Exception.Message)"
+}
 Write-Host "[*] instalado em $targetExe"
 
 function New-Shortcut([string]$link, [string]$destination) {
-    $shell = New-Object -ComObject WScript.Shell
-    $shortcut = $shell.CreateShortcut($link)
-    $shortcut.TargetPath = $destination
-    $shortcut.WorkingDirectory = $target
-    $shortcut.IconLocation = "$destination,0"
-    $shortcut.Description = 'BRstrap - FastFlags para Roblox'
-    $shortcut.Save()
+    [BRStrapLink]::Create($link, $destination, $target, 'BRstrap - FastFlags para Roblox')
 }
 
 if (-not $NoShortcut) {

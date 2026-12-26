@@ -24,7 +24,15 @@ namespace BRStrap.UI
         public string Name { get { return Seed.Name; } }
         public string ValueText { get { return Seed.Value; } }
         public string TypeLabel { get { return Catalog.TypeName(Seed.Type); } }
-        public string StatusLabel { get { return Exists ? "atualiza" : "nova"; } }
+        public string StatusLabel
+        {
+            get
+            {
+                return Exists
+                    ? Locale.L("atualiza", "updates", "actualiza")
+                    : Locale.L("nova", "new", "nueva");
+            }
+        }
         public bool Exists;
         public bool Checked
         {
@@ -70,7 +78,7 @@ namespace BRStrap.UI
             _state = state;
             Selected = new List<FlagSeed>();
 
-            Title = "Importar FastFlags";
+            Title = Locale.L("Importar FastFlags", "Import FastFlags", "Importar FastFlags");
             Width = 800;
             Height = 592;
             MinWidth = 720;
@@ -124,7 +132,10 @@ namespace BRStrap.UI
             Parse();
             if (state.Settings.PresetOnly)
             {
-                _status.Text = "modo presets ativo: importar está bloqueado; carregue um preset";
+                _status.Text = Locale.L(
+                    "modo presets ativo: importar está bloqueado; carregue um preset",
+                    "preset mode active: importing is locked; load a preset",
+                    "modo presets activo: importar está bloqueado; carga un preset");
                 _status.Foreground = Palette.Amber;
             }
             Loaded += delegate
@@ -150,16 +161,19 @@ namespace BRStrap.UI
             header.Margin = new Thickness(0, 0, 0, 14);
 
             StackPanel left = new StackPanel();
-            left.Children.Add(Palette.Label("IMPORTAR FASTFLAGS", 19, Palette.Text, FontWeights.Bold));
+            left.Children.Add(Palette.Label(Locale.L("IMPORTAR FASTFLAGS", "IMPORT FASTFLAGS", "IMPORTAR FASTFLAGS"),
+                19, Palette.Text, FontWeights.Bold));
 
-            TextBlock sub = Palette.Label(
-                "Cole um objeto ou uma lista JSON, jogue um arquivo aqui, ou carregue do disco.",
+            TextBlock sub = Palette.Label(Locale.L(
+                    "Cole um objeto ou uma lista JSON, solte um arquivo aqui ou carregue do disco.",
+                    "Paste a JSON object or array, drop a file here, or load from disk.",
+                    "Pega un objeto o una lista JSON, suelta un archivo aquí o carga desde el disco."),
                 11.5, Palette.Muted, FontWeights.Normal);
             sub.Margin = new Thickness(0, 3, 0, 0);
             left.Children.Add(sub);
             header.Children.Add(left);
 
-            _format = Palette.Label("formato: —", 10, Palette.Muted, FontWeights.SemiBold);
+            _format = Palette.Label(Locale.L("formato: —", "format: —", "formato: —"), 10, Palette.Muted, FontWeights.SemiBold);
             _format.HorizontalAlignment = HorizontalAlignment.Right;
             _format.VerticalAlignment = VerticalAlignment.Center;
 
@@ -212,7 +226,7 @@ namespace BRStrap.UI
             shell.Background = Palette.Panel;
             shell.BorderBrush = Palette.Line;
             shell.BorderThickness = new Thickness(1);
-            shell.CornerRadius = new CornerRadius(8);
+            shell.CornerRadius = new CornerRadius(12);
             shell.Padding = new Thickness(2);
 
             _input = new TextBox();
@@ -225,8 +239,8 @@ namespace BRStrap.UI
             _input.BorderThickness = new Thickness(0);
             _input.Padding = new Thickness(10, 8, 10, 8);
             _input.CaretBrush = Palette.Text;
-            _input.SelectionBrush = Palette.Text;
-            _input.SelectionTextBrush = Palette.Back;
+            _input.SelectionBrush = Palette.Accent;
+            _input.SelectionTextBrush = Palette.Text;
             _input.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
             _input.HorizontalScrollBarVisibility = ScrollBarVisibility.Auto;
             _input.TextWrapping = TextWrapping.NoWrap;
@@ -275,7 +289,7 @@ namespace BRStrap.UI
             Grid head = new Grid();
             head.Margin = new Thickness(0, 0, 0, 8);
 
-            TextBlock title = Palette.Label("PRÉVIA", 10, Palette.Text, FontWeights.SemiBold);
+            TextBlock title = Palette.Label(Locale.L("PRÉVIA", "PREVIEW", "VISTA PREVIA"), 10, Palette.Text, FontWeights.SemiBold);
             title.VerticalAlignment = VerticalAlignment.Center;
             head.Children.Add(title);
 
@@ -301,7 +315,7 @@ namespace BRStrap.UI
             shell.Background = Palette.Panel;
             shell.BorderBrush = Palette.Line;
             shell.BorderThickness = new Thickness(1);
-            shell.CornerRadius = new CornerRadius(8);
+            shell.CornerRadius = new CornerRadius(12);
 
             _preview = new ListBox();
             _preview.Background = Brushes.Transparent;
@@ -351,8 +365,8 @@ namespace BRStrap.UI
             shell.Background = Palette.PanelAlt;
             shell.BorderBrush = Palette.Line;
             shell.BorderThickness = new Thickness(1);
-            shell.CornerRadius = new CornerRadius(4);
-            shell.Padding = new Thickness(7, 3, 7, 3);
+            shell.CornerRadius = new CornerRadius(20);
+            shell.Padding = new Thickness(9, 3, 9, 3);
             shell.Margin = new Thickness(0, 0, 6, 0);
             shell.Child = label;
             return shell;
@@ -367,12 +381,12 @@ namespace BRStrap.UI
             WrapPanel left = new WrapPanel();
             left.VerticalAlignment = VerticalAlignment.Center;
 
-            Button file = Palette.MakeButton("Selecionar arquivo JSON", false);
+            Button file = Palette.MakeButton(Locale.L("Selecionar arquivo JSON", "Select JSON file", "Seleccionar archivo JSON"), false);
             file.Margin = new Thickness(0, 0, 8, 0);
             file.Click += delegate { PickFile(); };
             left.Children.Add(file);
 
-            Button sample = Palette.MakeButton("Exemplo", false);
+            Button sample = Palette.MakeButton(Locale.L("Exemplo", "Sample", "Ejemplo"), false);
             sample.Click += delegate { _input.Text = SampleText; };
             left.Children.Add(sample);
 
@@ -383,18 +397,18 @@ namespace BRStrap.UI
             right.HorizontalAlignment = HorizontalAlignment.Right;
             right.VerticalAlignment = VerticalAlignment.Center;
 
-            _summary = Palette.Label("nada lido ainda", 10.5, Palette.Muted, FontWeights.Normal);
+            _summary = Palette.Label(Locale.L("nada lido ainda", "nothing read yet", "nada leído aún"), 10.5, Palette.Muted, FontWeights.Normal);
             _summary.VerticalAlignment = VerticalAlignment.Center;
             _summary.Margin = new Thickness(0, 0, 14, 0);
             right.Children.Add(_summary);
 
-            Button cancel = Palette.MakeButton("Cancelar", false);
+            Button cancel = Palette.MakeButton(Locale.L("Cancelar", "Cancel", "Cancelar"), false);
             cancel.IsCancel = true;
             cancel.Margin = new Thickness(0, 0, 8, 0);
             cancel.Click += delegate { DialogResult = false; };
             right.Children.Add(cancel);
 
-            _apply = Palette.MakeButton("Importar", true);
+            _apply = Palette.MakeButton(Locale.L("Importar", "Import", "Importar"), true);
             _apply.Padding = new Thickness(18, 7, 18, 7);
             _apply.Click += delegate { Accept(); };
             right.Children.Add(_apply);
@@ -424,24 +438,30 @@ namespace BRStrap.UI
             _preview.ItemsSource = null;
             _preview.ItemsSource = _rows;
 
-            _format.Text = "formato: " + DetectFormat(text);
+            _format.Text = string.Format(Locale.L("formato: {0}", "format: {0}", "formato: {0}"), DetectFormat(text));
             _format.Foreground = text.Trim().Length == 0 ? Palette.Muted : Palette.Text;
 
             if (text.Trim().Length == 0)
             {
-                _status.Text = "aguardando conteúdo";
+                _status.Text = Locale.L("aguardando conteúdo", "waiting for content", "esperando contenido");
                 _status.Foreground = Palette.Muted;
             }
             else if (errors.Count > 0)
             {
                 _status.Text = errors[0] + (errors.Count > 1
-                    ? "  ·  +" + (errors.Count - 1) + " aviso(s)"
+                    ? string.Format(CultureInfo.InvariantCulture,
+                        Locale.L("  ·  +{0} aviso(s)", "  ·  +{0} warning(s)", "  ·  +{0} aviso(s)"),
+                        errors.Count - 1)
                     : string.Empty);
                 _status.Foreground = Palette.Bad;
             }
             else
             {
-                _status.Text = seeds.Count + " flags lidas  ·  Ctrl+Enter importa";
+                _status.Text = string.Format(CultureInfo.InvariantCulture,
+                    Locale.L("{0} flags lidas  ·  Ctrl+Enter importa",
+                        "{0} flags read  ·  Ctrl+Enter imports",
+                        "{0} flags leídas  ·  Ctrl+Enter importa"),
+                    seeds.Count);
                 _status.Foreground = Palette.Muted;
             }
 
@@ -476,34 +496,46 @@ namespace BRStrap.UI
 
             bool locked = _state.Settings.PresetOnly;
             _apply.IsEnabled = checkedCount > 0 && !locked;
-            _apply.Content = checkedCount == 0 ? "Importar" : "Importar " + checkedCount;
-            _apply.ToolTip = locked ? "desativado no modo presets" : null;
+            _apply.Content = checkedCount == 0
+                ? Locale.L("Importar", "Import", "Importar")
+                : string.Format(CultureInfo.InvariantCulture,
+                    Locale.L("Importar {0}", "Import {0}", "Importar {0}"), checkedCount);
+            _apply.ToolTip = locked
+                ? Locale.L("desativado no modo presets", "disabled in preset mode", "desactivado en modo presets")
+                : null;
 
             if (_rows.Count == 0)
             {
-                _summary.Text = "nada lido ainda";
+                _summary.Text = Locale.L("nada lido ainda", "nothing read yet", "nada leído aún");
                 return;
             }
 
             int fresh = checkedCount - updates;
-            _summary.Text = fresh + " nova(s)  ·  " + updates + " atualiza(m)";
+            _summary.Text = string.Format(CultureInfo.InvariantCulture,
+                Locale.L(
+                    "{0} nova(s)  ·  {1} atualiza(m)",
+                    "{0} new  ·  {1} update(s)",
+                    "{0} nueva(s)  ·  {1} actualiza(n)"),
+                fresh, updates);
         }
 
         private static string DetectFormat(string text)
         {
             string trimmed = (text ?? string.Empty).Trim();
             if (trimmed.Length == 0) return "—";
-            if (trimmed.StartsWith("[", StringComparison.Ordinal)) return "array JSON";
+            if (trimmed.StartsWith("[", StringComparison.Ordinal))
+                return Locale.L("lista JSON", "JSON array", "lista JSON");
             if (trimmed.StartsWith("{", StringComparison.Ordinal))
             {
                 if (trimmed.IndexOf("\"flags\"", StringComparison.OrdinalIgnoreCase) >= 0)
-                    return "conjunto { flags }";
+                    return Locale.L("conjunto { flags }", "{ flags } set", "conjunto { flags }");
                 if (trimmed.IndexOf("\"name\"", StringComparison.OrdinalIgnoreCase) >= 0)
-                    return "objeto do BRstrap";
-                return "JSON plano";
+                    return Locale.L("objeto do BRstrap", "BRstrap object", "objeto de BRstrap");
+                return Locale.L("JSON plano", "flat JSON", "JSON plano");
             }
-            if (trimmed.IndexOf('=') > 0) return "Nome=valor";
-            return "texto";
+            if (trimmed.IndexOf('=') > 0)
+                return Locale.L("Nome=valor", "Name=value", "Nombre=valor");
+            return Locale.L("texto", "text", "texto");
         }
 
         // ---------- actions ----------
@@ -511,8 +543,11 @@ namespace BRStrap.UI
         private void PickFile()
         {
             Microsoft.Win32.OpenFileDialog dialog = new Microsoft.Win32.OpenFileDialog();
-            dialog.Title = "Importar flags";
-            dialog.Filter = "JSON (*.json)|*.json|Texto (*.txt)|*.txt|Tudo (*.*)|*.*";
+            dialog.Title = Locale.L("Importar flags", "Import flags", "Importar flags");
+            dialog.Filter = Locale.L(
+                "JSON (*.json)|*.json|Texto (*.txt)|*.txt|Tudo (*.*)|*.*",
+                "JSON (*.json)|*.json|Text (*.txt)|*.txt|All files (*.*)|*.*",
+                "JSON (*.json)|*.json|Texto (*.txt)|*.txt|Todos (*.*)|*.*");
             if (dialog.ShowDialog(this) != true) return;
             Load(dialog.FileName);
         }
@@ -529,7 +564,9 @@ namespace BRStrap.UI
             catch (Exception ex)
             {
                 // Dropped paths can be folders or files we cannot read.
-                _status.Text = "não leu: " + ex.Message;
+                _status.Text = string.Format(
+                    Locale.L("não foi possível ler: {0}", "could not read: {0}", "no se pudo leer: {0}"),
+                    ex.Message);
                 _status.Foreground = Palette.Bad;
             }
         }
@@ -538,7 +575,10 @@ namespace BRStrap.UI
         {
             if (_state.Settings.PresetOnly)
             {
-                _status.Text = "modo presets ativo: importar está bloqueado; carregue um preset";
+                _status.Text = Locale.L(
+                    "modo presets ativo: importar está bloqueado; carregue um preset",
+                    "preset mode active: importing is locked; load a preset",
+                    "modo presets activo: importar está bloqueado; carga un preset");
                 _status.Foreground = Palette.Amber;
                 _apply.IsEnabled = false;
                 return;
@@ -585,6 +625,7 @@ namespace BRStrap.UI
 
         private static DataTemplate RowTemplate()
         {
+            string hoverBg = Palette.ColorHex(Palette.PanelAlt.Color);
             string xaml =
                 "<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'" +
                 "              xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>" +
@@ -593,23 +634,23 @@ namespace BRStrap.UI
                 "      <Grid.ColumnDefinitions>" +
                 "        <ColumnDefinition Width='22'/>" +
                 "        <ColumnDefinition Width='*'/>" +
-                "        <ColumnDefinition Width='64'/>" +
-                "        <ColumnDefinition Width='44'/>" +
+                "        <ColumnDefinition Width='72'/>" +
+                "        <ColumnDefinition Width='62'/>" +
                 "      </Grid.ColumnDefinitions>" +
                 "      <CheckBox Grid.Column='0' IsChecked='{Binding Checked, Mode=TwoWay}'" +
                 "                VerticalAlignment='Center' Cursor='Hand'/>" +
-                "      <TextBlock Grid.Column='1' Text='{Binding Name}' Foreground='#F2F3F5'" +
-                "                 FontFamily='Consolas' FontSize='10.5' VerticalAlignment='Center'" +
+                "      <TextBlock Grid.Column='1' Text='{Binding Name}' Foreground='" + Palette.ColorHex(Palette.Text.Color) + "'" +
+                "                 FontFamily='Consolas' FontSize='11' VerticalAlignment='Center'" +
                 "                 TextTrimming='CharacterEllipsis' Margin='0,0,6,0'/>" +
-                "      <TextBlock Grid.Column='2' Text='{Binding TypeLabel}' Foreground='#8A8F98'" +
-                "                 FontSize='9.5' VerticalAlignment='Center'/>" +
-                "      <TextBlock Grid.Column='3' Text='{Binding StatusLabel}' Foreground='#8A8F98'" +
-                "                 FontSize='9.5' VerticalAlignment='Center'/>" +
+                "      <TextBlock Grid.Column='2' Text='{Binding TypeLabel}' Foreground='" + Palette.ColorHex(Palette.Muted.Color) + "'" +
+                "                 FontSize='10.5' VerticalAlignment='Center'/>" +
+                "      <TextBlock Grid.Column='3' Text='{Binding StatusLabel}' Foreground='" + Palette.ColorHex(Palette.Muted.Color) + "'" +
+                "                 FontSize='10.5' VerticalAlignment='Center'/>" +
                 "    </Grid>" +
                 "  </Border>" +
                 "  <DataTemplate.Triggers>" +
                 "    <Trigger SourceName='row' Property='IsMouseOver' Value='True'>" +
-                "      <Setter TargetName='row' Property='Background' Value='#141518'/>" +
+                "      <Setter TargetName='row' Property='Background' Value='" + hoverBg + "'/>" +
                 "    </Trigger>" +
                 "  </DataTemplate.Triggers>" +
                 "</DataTemplate>";

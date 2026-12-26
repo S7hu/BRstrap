@@ -9,6 +9,9 @@ shots/
 # Editor / development backups
 *.bak
 *.bak-*
+*.normalref.cs
+build.normalref.cmd
+_norm_methods.txt
 *.tmp
 
 # Logs and Windows clutter

@@ -227,7 +227,7 @@ namespace BRStrap.Core
             while (i < text.Length)
             {
                 char c = text[i];
-                if (c == ' ' || c == '\t' || c == '\r' || c == '\n') { i++; continue; }
+                if (c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == '\uFEFF') { i++; continue; }
                 break;
             }
         }
