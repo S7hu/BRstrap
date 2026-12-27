@@ -1,13 +1,13 @@
 /* ==========================================================================
    BRStrap 3.0 - textos dinâmicos do site em português, inglês e espanhol.
    O HTML de cada idioma já sai traduzido (gerado por scripts/gerar-idiomas.ps1);
-   aqui ficam só os textos que o app.js e o natal.js trocam na tela.
+   aqui ficam só os textos que o app.js e o ano-novo.js trocam na tela.
    ========================================================================== */
 window.BRSTRAP_I18N = {
   pt: {
     numberLocale: "pt-BR",
     nav: { open: "Abrir menu", close: "Fechar menu" },
-    theme: { toNormal: "Voltar ao tema normal", toNatal: "Ativar tema de Natal" },
+    theme: { toNormal: "Voltar ao tema normal", toAnoNovo: "Ativar tema de Ano Novo" },
     downloads: { one: "download no GitHub", many: "downloads no GitHub", installer: "Instalador", portable: "Portátil" },
     gallery: {
       prev: "Captura anterior",
@@ -85,7 +85,7 @@ window.BRSTRAP_I18N = {
   en: {
     numberLocale: "en-US",
     nav: { open: "Open menu", close: "Close menu" },
-    theme: { toNormal: "Back to the normal theme", toNatal: "Turn on the Christmas theme" },
+    theme: { toNormal: "Back to the normal theme", toAnoNovo: "Turn on the New Year theme" },
     downloads: { one: "download on GitHub", many: "downloads on GitHub", installer: "Installer", portable: "Portable" },
     gallery: {
       prev: "Previous screenshot",
@@ -163,7 +163,7 @@ window.BRSTRAP_I18N = {
   es: {
     numberLocale: "es-ES",
     nav: { open: "Abrir menú", close: "Cerrar menú" },
-    theme: { toNormal: "Volver al tema normal", toNatal: "Activar el tema de Navidad" },
+    theme: { toNormal: "Volver al tema normal", toAnoNovo: "Activar el tema de Año Nuevo" },
     downloads: { one: "descarga en GitHub", many: "descargas en GitHub", installer: "Instalador", portable: "Portátil" },
     gallery: {
       prev: "Captura anterior",

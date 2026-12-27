@@ -1648,9 +1648,9 @@ h1, h2, h3, h4 {
   font-size: 0.76rem;
   line-height: 1.45;
 }
-html[data-tema="natal"] .download-count {
-  border-color: rgba(127, 214, 164, 0.22);
-  background: rgba(127, 214, 164, 0.06);
+html[data-tema="ano-novo"] .download-count {
+  border-color: rgba(246, 200, 95, 0.22);
+  background: rgba(246, 200, 95, 0.06);
 }
 .hash-box {
   margin-top: 18px;
