@@ -225,6 +225,7 @@ namespace BRStrap.Core
         private bool _warnedPerMachine;
         private readonly ExecutorWatch _executorWatch;
         private bool _executorConfigured;
+        private string _autoUpdateGuardSignature = string.Empty;
 
         private sealed class FlagSnapshot
         {
@@ -503,9 +504,9 @@ namespace BRStrap.Core
                 !payload.Has("FIntTaskSchedulerTargetFps"))
                 payload["DFIntTaskSchedulerTargetFps"] = payload["TaskSchedulerTargetFps"];
 
-            // Frame cap above 0: the engine clamps TaskSchedulerTargetFps to
-            // 240, so the flag is forced to 0 and the real limit comes from
-            // GlobalBasicSettings (FramerateCap) read through the policy path.
+            // Frame cap above 0: caps up to 240 keep DFIntTaskSchedulerTargetFps
+            // at 0 and come from GlobalBasicSettings (FramerateCap); above that
+            // the overlay writes the cap itself into the scheduler flag.
             if (CapOverlayActive())
                 GlobalSettings.ApplyFlags(payload, Settings.FrameCap);
 
@@ -531,20 +532,24 @@ namespace BRStrap.Core
             return new FlagEntry(info, value, type, "framerate");
         }
 
-        private static IList<FlagEntry> FpsOverlayEntries()
+        // Caps up to 240 keep the scheduler flag at the client default (0) and
+        // use the XML/in-game cap; above 240 the scheduler flag carries the cap
+        // itself. The old policy/clamp flags are not part of this client and
+        // are no longer written.
+        private IList<FlagEntry> FpsOverlayEntries()
         {
             List<FlagEntry> list = new List<FlagEntry>();
-            list.Add(FpsFlag(GlobalSettings.TargetFpsFlag, "0", FlagType.Number));
-            list.Add(FpsFlag(GlobalSettings.PolicyFlag, "true", FlagType.Toggle));
-            list.Add(FpsFlag(GlobalSettings.ClampFlag, "false", FlagType.Toggle));
+            list.Add(FpsFlag(GlobalSettings.TargetFpsFlag,
+                GlobalSettings.SchedulerCapValue(Settings.FrameCap).ToString(CultureInfo.InvariantCulture),
+                FlagType.Number));
             return list;
         }
 
         // The frame cap is also a memory target even when the user never added
-        // the flags to the visible set. The forced entries go first because
+        // the flag to the visible set. The forced entry goes first because
         // MemoryEngine.Prepare keeps the first entry of each bare flag name; any
-        // loaded TaskSchedulerTargetFps entry (old 240/99999) is dropped so it
-        // cannot win over the policy path.
+        // marked TaskSchedulerTargetFps entry is dropped so the Home framecap
+        // (including 0 = client default) stays in charge of the FPS limit.
         private IList<FlagEntry> MemoryEntries()
         {
             HashSet<string> allowed = Settings.PresetOnly ? PresetFlagNames() : null;
@@ -583,6 +588,9 @@ namespace BRStrap.Core
                 FlagEntry entry = Loaded[i];
                 if (!PresetAllows(allowed, entry.Name)) continue;
                 if (forced.Contains(MemoryEngine.StripPrefix(entry.Name))) continue;
+                // Same FPS keys the payload overlay drops: they are retired
+                // names that collide with real scheduler/display flags.
+                if (GlobalSettings.IsObsoleteExistingKey(entry.Name)) continue;
                 list.Add(entry);
             }
 
@@ -897,7 +905,7 @@ namespace BRStrap.Core
         private bool SyncGlobalCap(bool force, bool announce)
         {
             List<string> errors = new List<string>();
-            int running = force ? RobloxClient.Running() : 0;
+            int running = force ? RobloxClient.GameRunning() : 0;
             bool changed = GlobalSettings.Sync(Settings.FrameCap, Settings.Optimize, force, errors);
 
             if (announce)
@@ -943,12 +951,12 @@ namespace BRStrap.Core
                 ApplyResult cleared = ClientSettings.Apply(payload);
                 for (int i = 0; i < cleared.Errors.Count; i++) Log("WARN", cleared.Errors[i]);
 
-                MemoryRunning = RobloxClient.Running() > 0;
+                MemoryRunning = RobloxClient.GameRunning() > 0;
                 MemoryApplied = 0;
                 MemoryTotal = 0;
                 AppliedCount = 0;
                 LastApplyText = DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
-                _lastRunning = RobloxClient.Running();
+                _lastRunning = RobloxClient.GameRunning();
                 _lastMemorySweep = DateTime.UtcNow;
                 _lastMemorySignature = string.Empty;
                 Save();
@@ -995,7 +1003,7 @@ namespace BRStrap.Core
             HashSet<string> changedNames = new HashSet<string>(StringComparer.Ordinal);
             AddChanges(changes, changedNames, memory.Changes);
 
-            _lastRunning = RobloxClient.Running();
+            _lastRunning = RobloxClient.GameRunning();
             _lastMemorySweep = DateTime.UtcNow;
             _lastMemorySignature = string.Empty;
 
@@ -1192,9 +1200,65 @@ namespace BRStrap.Core
             return text.ToString();
         }
 
+        // Roblox checks for RobloxPlayerInstaller.exe in its own version folder
+        // at launch and auto-updates when it finds one. BRstrap parks that file
+        // (RobloxClient.BlockAutoUpdates) so the installed build keeps running
+        // and the update only happens when the user clicks the dashboard
+        // banner. Runs at startup, when a new build folder appears and before
+        // every launch. The signature keeps the periodic tick from touching
+        // the filesystem after the first pass.
+        public void EnsureRobloxAutoUpdateBlocked()
+        {
+            string signature = AutoUpdateGuardSignature();
+            if (signature.Length == 0 ||
+                string.Equals(signature, _autoUpdateGuardSignature, StringComparison.Ordinal))
+                return;
+            _autoUpdateGuardSignature = signature;
+
+            List<string> errors = new List<string>();
+            int blocked = RobloxClient.BlockAutoUpdates(errors);
+            if (blocked > 0)
+                Log("OK", Locale.L(
+                    "atualização automática do Roblox desativada em ",
+                    "Roblox auto-update disabled in ",
+                    "actualización automática de Roblox desactivada en ") + blocked +
+                    Locale.L(" instalação(ões); o banner do BRstrap cuida da atualização",
+                        " installation(s); the BRstrap banner handles updates",
+                        " instalación(es); el banner de BRstrap gestiona las actualizaciones"));
+            for (int i = 0; i < errors.Count; i++)
+                Log("WARN", Locale.L(
+                    "atualização automática do Roblox: ",
+                    "Roblox auto-update: ",
+                    "actualización automática de Roblox: ") + errors[i]);
+            _autoUpdateGuardSignature = AutoUpdateGuardSignature();
+        }
+
+        private static string AutoUpdateGuardSignature()
+        {
+            try
+            {
+                List<ClientInstall> installs = RobloxClient.Installs();
+                if (installs.Count == 0) return string.Empty;
+                StringBuilder signature = new StringBuilder();
+                for (int i = 0; i < installs.Count; i++)
+                {
+                    signature.Append(installs[i].Folder);
+                    signature.Append(File.Exists(Path.Combine(installs[i].Folder,
+                        RobloxClient.UpdaterFileName)) ? '1' : '0');
+                    signature.Append('|');
+                }
+                return signature.ToString();
+            }
+            catch (Exception)
+            {
+                return string.Empty;
+            }
+        }
+
         public void AutoTick()
         {
             _autoTickCount++;
+            if ((_autoTickCount % 8) == 5) EnsureRobloxAutoUpdateBlocked();
             if ((_autoTickCount % 4) == 1) AutoTickFiles();
             AutoTickMemory();
             if ((_autoTickCount % 2) == 1) AutoTickExecutorWatch();

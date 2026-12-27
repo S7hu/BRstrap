@@ -181,35 +181,19 @@ namespace BRStrap.Core
 
             AddKnown("TaskSchedulerTargetFps",
                 Locale.L(
-                    "Alvo de FPS do agendador do cliente. O motor do Roblox limita esse caminho a 240; " +
-                    "acima disso o BRstrap usa o FramerateCap no GlobalBasicSettings_13.xml com o overlay de flags.",
-                    "Client scheduler FPS target. The Roblox engine caps this path at 240; " +
-                    "above that BRstrap uses FramerateCap in GlobalBasicSettings_13.xml with the flag overlay.",
-                    "Objetivo de FPS del planificador del cliente. El motor de Roblox limita esta vía a 240; " +
-                    "por encima de eso BRstrap usa FramerateCap en GlobalBasicSettings_13.xml con el overlay de flags."),
+                    "Alvo de FPS do agendador do cliente (padrão 0). O BRstrap controla esse valor pelo framecap da " +
+                    "tela Início: até 240 usa o limite padrão do Roblox, e acima de 240 grava o próprio valor aqui.",
+                    "Client scheduler FPS target (default 0). BRstrap controls this value through the Home framecap: " +
+                    "up to 240 it uses Roblox's default limit, and above 240 it writes the value itself here.",
+                    "Objetivo de FPS del planificador del cliente (estándar 0). BRstrap controla este valor desde el " +
+                    "framecap de la pantalla Inicio: hasta 240 usa el límite estándar de Roblox y por encima de 240 escribe el valor aquí."),
                 Locale.L(
-                    "O BRstrap usa 0 dentro do overlay quando o framecap passa de 240; para definir o limite use " +
-                    "Início > Framerate cap (ex.: 240, 360 ou Max).",
-                    "BRstrap uses 0 inside the overlay when the framecap is above 240; to set the limit use " +
-                    "Home > Framerate cap (e.g. 240, 360 or Max).",
-                    "BRstrap usa 0 dentro del overlay cuando el framecap supera 240; para definir el límite usa " +
-                    "Inicio > Framerate cap (ej.: 240, 360 o Max)."));
-            AddKnown("ApplicationFrameRatePolicy",
-                Locale.L(
-                    "Liga a política de framerate do cliente. O BRstrap ativa junto com o overlay quando o framecap passa de 240.",
-                    "Enables the client frame rate policy. BRstrap turns it on with the overlay when the framecap is above 240.",
-                    "Activa la política de framerate del cliente. BRstrap la activa junto con el overlay cuando el framecap supera 240."),
-                Locale.L("true — o overlay do framecap liga essa flag automaticamente.",
-                    "true — the framecap overlay turns this flag on automatically.",
-                    "true — el overlay del framecap activa esta flag automáticamente."));
-            AddKnown("ApplicationFrameRateClampToDisplay",
-                Locale.L(
-                    "Prende (true) ou não (false) o FPS à taxa do monitor. O BRstrap usa false no overlay do framecap.",
-                    "Locks (true) or not (false) FPS to the monitor refresh rate. BRstrap uses false in the framecap overlay.",
-                    "Fija (true) o no (false) los FPS a la tasa del monitor. BRstrap usa false en el overlay del framecap."),
-                Locale.L("false — o overlay usa false para não prender o FPS à taxa do monitor.",
-                    "false — the overlay uses false so FPS is not locked to the monitor refresh rate.",
-                    "false — el overlay usa false para no fijar los FPS a la tasa del monitor."));
+                    "Para mudar o limite use Início > Framerate cap (ex.: 60, 144, 240, 360 ou Max). " +
+                    "Valores acima de 240 dependem do cliente e do monitor.",
+                    "To change the limit use Home > Framerate cap (e.g. 60, 144, 240, 360 or Max). " +
+                    "Values above 240 depend on the client and the monitor.",
+                    "Para cambiar el límite usa Inicio > Framerate cap (ej.: 60, 144, 240, 360 o Max). " +
+                    "Los valores por encima de 240 dependen del cliente y del monitor."));
             AddKnown("DebugFRMQualityLevelOverride",
                 Locale.L(
                     "Sobrescreve o nível de qualidade gráfica do render (1 a 21); nos clientes atuais isso também " +
@@ -1768,15 +1752,15 @@ namespace BRStrap.Core
                 "• Set it on Home > Framerate cap and click Set (minimum 15; Max = 999999).",
                 "• Defínelo en Inicio > Framerate cap y haz clic en Definir (mínimo 15; Max = 999999)."));
             sb.AppendLine(Locale.L(
-                "• O motor do Roblox limita TaskSchedulerTargetFps a 240. Acima de 240 o BRstrap grava " +
-                "FramerateCap no GlobalBasicSettings_13.xml e usa o overlay DFIntTaskSchedulerTargetFps=0, " +
-                "FFlagApplicationFrameRatePolicy=true e FFlagApplicationFrameRateClampToDisplay=false.",
-                "• The Roblox engine caps TaskSchedulerTargetFps at 240. Above 240 BRstrap writes " +
-                "FramerateCap into GlobalBasicSettings_13.xml and uses the overlay DFIntTaskSchedulerTargetFps=0, " +
-                "FFlagApplicationFrameRatePolicy=true and FFlagApplicationFrameRateClampToDisplay=false.",
-                "• El motor de Roblox limita TaskSchedulerTargetFps a 240. Por encima de 240 BRstrap escribe " +
-                "FramerateCap en GlobalBasicSettings_13.xml y usa el overlay DFIntTaskSchedulerTargetFps=0, " +
-                "FFlagApplicationFrameRatePolicy=true y FFlagApplicationFrameRateClampToDisplay=false."));
+                "• Até 240 o BRstrap mantém DFIntTaskSchedulerTargetFps em 0 e grava FramerateCap no " +
+                "GlobalBasicSettings_13.xml (o limite padrão do Roblox). Acima de 240 o próprio " +
+                "DFIntTaskSchedulerTargetFps recebe o valor do framecap, em arquivo e na memória.",
+                "• Up to 240 BRstrap keeps DFIntTaskSchedulerTargetFps at 0 and writes FramerateCap into " +
+                "GlobalBasicSettings_13.xml (Roblox's default limit). Above 240 DFIntTaskSchedulerTargetFps " +
+                "itself receives the framecap value, in the file and in memory.",
+                "• Hasta 240 BRstrap mantiene DFIntTaskSchedulerTargetFps en 0 y escribe FramerateCap en " +
+                "GlobalBasicSettings_13.xml (el límite estándar de Roblox). Por encima de 240 el propio " +
+                "DFIntTaskSchedulerTargetFps recibe el valor del framecap, en el archivo y en la memoria."));
             sb.AppendLine(Locale.L("• O Roblox lê esse XML só ao iniciar: se estiver aberto, reinicie para valer.",
                 "• Roblox reads that XML only at startup: if it is open, restart it for the change to apply.",
                 "• Roblox lee ese XML solo al iniciar: si está abierto, reinícialo para que surta efecto."));

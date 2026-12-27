@@ -452,11 +452,43 @@ namespace BRStrap.Core
         private readonly string _path;
         private readonly string _version;
 
+        // Roblox renamed these flags and community presets still carry the old
+        // names. The typed name always wins; the current spelling is used only
+        // when the typed name does not exist in the client's table (present in
+        // a full cache, or checked by a scan when the cache is not full yet).
+        private static readonly string[][] LegacyFlagNames =
+        {
+            new string[] { "TM2SkipMipsForUnstreamable2", "TM2SkipMipsForUnstreamable" },
+            new string[] { "AutomaticDRS5", "AutomaticDRS" }
+        };
+
         public MemoryApplyEngine(string exePath, string version)
         {
             _pe = new PeImage(exePath);
             _path = exePath;
             _version = version ?? string.Empty;
+        }
+
+        // Table name used to resolve a bare flag name (pure, covered by selftest).
+        internal static string ResolveTableName(string bare, RvaCache cache, bool allowScan)
+        {
+            if (string.IsNullOrEmpty(bare)) return bare;
+            string alias = null;
+            for (int i = 0; i < LegacyFlagNames.Length; i++)
+            {
+                if (string.Equals(bare, LegacyFlagNames[i][0], StringComparison.Ordinal))
+                {
+                    alias = LegacyFlagNames[i][1];
+                    break;
+                }
+            }
+            if (alias == null) return bare;
+
+            bool hasCache = cache != null && cache.Rvas.Count > 0;
+            if (hasCache && cache.Rvas.ContainsKey(bare)) return bare;
+            if (hasCache && cache.Rvas.ContainsKey(alias)) return alias;
+            if (allowScan && (cache == null || !cache.Full)) return alias;
+            return bare;
         }
 
         public Dictionary<string, long> Resolve(MemHandle mem, RvaCache cache,
@@ -724,11 +756,19 @@ namespace BRStrap.Core
         {
             List<MemFlagResult> results = new List<MemFlagResult>();
             HashSet<string> wanted = new HashSet<string>(StringComparer.Ordinal);
+            List<string> lookups = new List<string>(flags.Count);
 
             for (int i = 0; i < flags.Count; i++)
             {
-                if (flags[i].Kind == MemKind.Text || flags[i].Error != null) continue;
-                wanted.Add(flags[i].Bare);
+                MemFlag candidate = flags[i];
+                if (candidate.Kind == MemKind.Text || candidate.Error != null)
+                {
+                    lookups.Add(candidate.Bare);
+                    continue;
+                }
+                string lookup = ResolveTableName(candidate.Bare, cache, allowScan);
+                lookups.Add(lookup);
+                wanted.Add(lookup);
             }
 
             Dictionary<string, long> resolved =
@@ -760,7 +800,7 @@ namespace BRStrap.Core
                 }
 
                 long rva;
-                if (!resolved.TryGetValue(flag.Bare, out rva))
+                if (!resolved.TryGetValue(lookups[i], out rva))
                 {
                     result.Status = "ausente";
                     result.Detail = Locale.L("flag não existe neste build do cliente",
@@ -1092,12 +1132,13 @@ namespace BRStrap.Core
 
                 using (MemHandle mem = MemHandle.Open(process.Id))
                 {
+                    string lookup = MemoryApplyEngine.ResolveTableName(flag.Bare, cache, true);
                     Dictionary<string, long> resolved = engine.Resolve(
-                        mem, cache, new string[] { flag.Bare }, true);
+                        mem, cache, new string[] { lookup }, true);
                     cache.Save();
 
                     long rva;
-                    if (!resolved.TryGetValue(flag.Bare, out rva))
+                    if (!resolved.TryGetValue(lookup, out rva))
                     {
                         error = Locale.L("flag não existe neste build do cliente",
                             "flag does not exist in this client build",

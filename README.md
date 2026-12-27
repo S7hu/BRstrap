@@ -7,7 +7,7 @@ O BRStrap grava as flags no `ClientAppSettings.json` e, com o Roblox já aberto,
 ## Download
 
 - Site: https://s7hu.github.io/BRstrap/
-- Última versão: https://github.com/S7hu/BRstrap/releases/latest (`v3.0.0`: instalador `BRstrap-Setup-3.0.exe` e portátil `BRStrap.exe`)
+- Última versão: https://github.com/S7hu/BRstrap/releases/latest (`v3.0.1`: instalador `BRstrap-Setup-3.0.exe` e portátil `BRStrap.exe`)
 - Código-fonte: branch `main` deste repositório (https://github.com/S7hu/BRstrap)
 
 ## Repositórios e endpoints
@@ -23,6 +23,7 @@ O BRStrap grava as flags no `ClientAppSettings.json` e, com o Roblox já aberto,
 - Interface em português, inglês e espanhol (Configurações > Idioma).
 - Perfil público do Roblox em Configurações: avatar, nome e atalho na página inicial.
 - Não troca o `RobloxPlayerLauncher` nem protocolo nenhum: só abre o Roblox.
+- Segura a atualização automática do Roblox: o `RobloxPlayerInstaller.exe` que vem dentro de cada versão é guardado como `RobloxPlayerInstaller.exe.brstrap-disabled`, então abrir o Roblox não baixa outra versão sozinho. Nada é apagado; renomear de volta desfaz.
 
 ## Como usar
 
@@ -41,13 +42,13 @@ Em **Configurações > Meu perfil Roblox** dá para digitar seu nome de usuário
 
 Em **Configurações** o app mostra a versão instalada/ativa, se o cache de offsets bate com o build e a lista de versões da CDN do Roblox para instalar ou trocar. O botão **Corrigir offsets** apaga o cache local; ele é recriado na próxima aplicação a partir do build ativo.
 
-O cache de offsets é por build e se atualiza sozinho quando o Roblox troca de versão: o app escaneia a tabela de flags do build instalado (ou do processo aberto) e mescla os nomes novos no catálogo da sessão, sem alterar o `offsets.json` embutido. O scanner lê só a parte inicializada de `.data`, exige string terminada em NUL e aceita os nomes reais do catálogo e os padrões de build (`CLI*`, `HTTP2CLI*`, `RBXASSERT_CLI*`, `mi_option_*`...), então nomes truncados ou strings soltas do runtime não entram no cache. Um cache completo gerado para qualquer build instalado — por exemplo o build novo que o Roblox baixou sozinho enquanto outra versão está fixada em Configurações — também é aceito e mesclado no catálogo. O cache tem um número de formato (`schema`); um cache gerado por versão anterior do scanner é descartado e refeito uma vez com as regras atuais.
+O cache de offsets é por build e se atualiza sozinho quando o Roblox troca de versão: o app escaneia a tabela de flags do build instalado (ou do processo aberto) e mescla os nomes novos no catálogo da sessão, sem alterar o `offsets.json` embutido. O scanner lê só a parte inicializada de `.data`, exige string terminada em NUL e aceita os nomes reais do catálogo e os padrões de build (`CLI*`, `HTTP2CLI*`, `RBXASSERT_CLI*`, `mi_option_*`...), então nomes truncados ou strings soltas do runtime não entram no cache. Um cache completo gerado para qualquer build instalado — por exemplo um build novo instalado pelo próprio BRstrap enquanto outra versão está fixada em Configurações — também é aceito e mesclado no catálogo. O cache tem um número de formato (`schema`); um cache gerado por versão anterior do scanner é descartado e refeito uma vez com as regras atuais.
 
 A versão mais recente vem de `clientsettingscdn.roblox.com/v2/client-version/WindowsPlayer`. O histórico JSON só entra como fallback e para builds anteriores. O instalador do Roblox roda direto com `version-<hash>` (sem `-channel LIVE`, que dava 403 e ficava ~70 s tentando de novo).
 
 O download do instalador usa `setup.rbxcdn.com`, `setup-ak.rbxcdn.com` e `setup-aws.rbxcdn.com` nessa ordem, com timeout de conexão/leitura (antes um host morto travava o download por ~100 s ou mais). O arquivo baixado é validado como executável PE antes de rodar, downloads parciais/inválidos são apagados, e a instalação espera até 3 minutos depois que o instalador principal sai (ele pode terminar antes do helper que copia os arquivos). Builds instalados para todos os usuários em `C:\Program Files\Roblox\Versions` também são encontrados; com o BRstrap elevado as flags em arquivo vão para eles, sem elevação os valores entram só na memória e o log avisa.
 
-Com o Roblox desatualizado, a Home mostra "Atualização do Roblox disponível" e o botão abre Configurações com a versão mais recente já selecionada. O BRStrap não instala o Roblox sozinho. A checagem roda a cada 10 min; para testar pela linha de comando use `BRStrap.exe --check-roblox` (0 = atualizado, 1 = desatualizado, 2 = falha ou sem Roblox).
+Com o Roblox desatualizado, a Home mostra "Atualização do Roblox disponível" e o botão **Atualizar** abre Configurações com a versão mais recente selecionada e já baixa e instala (ou só troca para ela, se já estiver instalada; com o Roblox aberto, pede para fechar antes). O BRstrap não instala o Roblox sozinho em segundo plano, e o Roblox não se auto-atualiza ao abrir. A checagem roda a cada 10 min; para testar pela linha de comando use `BRStrap.exe --check-roblox` (0 = atualizado, 1 = desatualizado, 2 = falha ou sem Roblox).
 
 ## Modo presets
 

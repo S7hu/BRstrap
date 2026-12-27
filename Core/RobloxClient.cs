@@ -76,6 +76,103 @@ namespace BRStrap.Core
             return true;
         }
 
+        // RobloxPlayerBeta checks for this updater in its own version folder at
+        // launch. When the file is missing it logs "Updater not found. Skipping
+        // update." and keeps running the installed build instead of silently
+        // downloading and restarting into a newer one. BRstrap keeps the file
+        // parked under a different name, so nothing is deleted and the block
+        // can be undone by renaming it back.
+        public const string UpdaterFileName = "RobloxPlayerInstaller.exe";
+        public const string ParkedUpdaterFileName = "RobloxPlayerInstaller.exe.brstrap-disabled";
+
+        public static int BlockAutoUpdates(List<string> errors)
+        {
+            int blocked = 0;
+            HashSet<string> visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            string localRoot = ClientSettings.RobloxRoot;
+            string machineRoot = MachineRobloxRoot;
+            BlockAutoUpdatesInRoot(localRoot, visited, errors, ref blocked);
+
+            // A per-user BRstrap cannot rename files under Program Files, so
+            // scanning that root unprivileged would only emit a permission
+            // error on every launch. When elevated all builds are guarded;
+            // otherwise only the active machine build is attempted, so a user
+            // that selects a per-machine version still gets the warning.
+            if (ClientSettings.IsElevated())
+            {
+                BlockAutoUpdatesInRoot(machineRoot, visited, errors, ref blocked);
+            }
+            else
+            {
+                ClientInstall active = Newest();
+                if (active != null && IsUnderRoot(active.Folder, machineRoot))
+                    BlockUpdaterInFolder(active.Folder, visited, errors, ref blocked);
+            }
+            return blocked;
+        }
+
+        private static bool IsUnderRoot(string folder, string root)
+        {
+            if (string.IsNullOrEmpty(folder) || string.IsNullOrEmpty(root)) return false;
+            try
+            {
+                string fullRoot = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar) +
+                    Path.DirectorySeparatorChar;
+                string fullFolder = Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar);
+                return fullFolder.StartsWith(fullRoot, StringComparison.OrdinalIgnoreCase);
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        private static void BlockAutoUpdatesInRoot(string root, HashSet<string> visited,
+            List<string> errors, ref int blocked)
+        {
+            if (string.IsNullOrEmpty(root)) return;
+            string versions;
+            string[] dirs;
+            try
+            {
+                versions = Path.Combine(root, "Versions");
+                if (!Directory.Exists(versions)) return;
+                dirs = Directory.GetDirectories(versions, "version-*");
+            }
+            catch (Exception ex)
+            {
+                if (errors != null) errors.Add(root + ": " + ex.Message);
+                return;
+            }
+
+            Array.Sort(dirs, StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < dirs.Length; i++)
+                BlockUpdaterInFolder(dirs[i], visited, errors, ref blocked);
+        }
+
+        private static void BlockUpdaterInFolder(string folder, HashSet<string> visited,
+            List<string> errors, ref int blocked)
+        {
+            string full;
+            try { full = Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar); }
+            catch (Exception) { return; }
+            if (!visited.Add(full)) return;
+
+            string updater = Path.Combine(full, UpdaterFileName);
+            string parked = Path.Combine(full, ParkedUpdaterFileName);
+            try
+            {
+                if (!File.Exists(updater)) return;
+                if (File.Exists(parked)) File.Delete(parked);
+                File.Move(updater, parked);
+                blocked++;
+            }
+            catch (Exception ex)
+            {
+                if (errors != null) errors.Add(updater + ": " + ex.Message);
+            }
+        }
+
         public static bool IsInstalled(string version)
         {
             string folder = NormalizeVersion(version);
@@ -577,6 +674,11 @@ namespace BRStrap.Core
 
             try
             {
+                // Last check right before starting: a freshly deployed build
+                // (or a manual launch of Roblox's own updater) must not sneak
+                // an automatic update past the guard.
+                BlockAutoUpdates(null);
+
                 ProcessStartInfo info = new ProcessStartInfo(install.Exe);
                 info.WorkingDirectory = install.Folder;
                 info.UseShellExecute = true;

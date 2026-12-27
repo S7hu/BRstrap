@@ -1160,21 +1160,15 @@ namespace BRStrap
             guardState.RefreshViews();
             JObj guardCapPayload = guardState.Payload();
             IList<FlagEntry> guardCapMemory = guardState.MemoryApplyEntries();
-            check(guardCapPayload.Count == 3 &&
+            check(guardCapPayload.Count == 1 &&
                   guardCapPayload[GlobalSettings.TargetFpsFlag] is long &&
-                  (long)guardCapPayload[GlobalSettings.TargetFpsFlag] == 0 &&
-                  guardCapPayload[GlobalSettings.PolicyFlag] is bool &&
-                  (bool)guardCapPayload[GlobalSettings.PolicyFlag] &&
-                  guardCapPayload[GlobalSettings.ClampFlag] is bool &&
-                  !(bool)guardCapPayload[GlobalSettings.ClampFlag],
-                "presets: framecap continua livre e entra no payload com o modo ligado");
-            check(guardCapMemory.Count == 3 &&
+                  (long)guardCapPayload[GlobalSettings.TargetFpsFlag] == 360,
+                "presets: framecap > 240 continua livre e entra no payload com o modo ligado");
+            check(guardCapMemory.Count == 1 &&
                   guardCapMemory[0].Name == GlobalSettings.TargetFpsFlag &&
-                  guardCapMemory[0].Value == "0" &&
+                  guardCapMemory[0].Value == "360" &&
                   string.Equals(guardCapMemory[0].Origin, "framerate",
-                      StringComparison.OrdinalIgnoreCase) &&
-                  guardCapMemory[1].Name == GlobalSettings.PolicyFlag &&
-                  guardCapMemory[2].Name == GlobalSettings.ClampFlag,
+                      StringComparison.OrdinalIgnoreCase),
                 "presets: overlay do framecap entra na memória com o modo ligado");
             guardSettings.FrameCap = 0;
             guardState.RefreshViews();
@@ -1510,8 +1504,9 @@ namespace BRStrap
             guardSettings.PresetOnly = false;
             guardState.RefreshViews();
 
-            // Frame cap path: the engine flag is forced to 0 and the policy/clamp
-            // flags carry the real cap (>240) stored in GlobalBasicSettings.
+            // Frame cap path: above 240 the scheduler flag itself carries the
+            // cap (in file and memory); up to 240 it stays 0 and the XML
+            // FramerateCap is the cap. The old policy/clamp flags never appear.
             Settings capSettings = new Settings();
             capSettings.FrameCap = 360;
             AppState capState = new AppState(catalog, capSettings, false);
@@ -1520,13 +1515,11 @@ namespace BRStrap
             JObj capPayload = capState.Payload();
             check(capPayload.Has("DFIntTaskSchedulerTargetFps") &&
                   capPayload["DFIntTaskSchedulerTargetFps"] is long &&
-                  (long)capPayload["DFIntTaskSchedulerTargetFps"] == 0 &&
-                  capPayload["FFlagApplicationFrameRatePolicy"] is bool &&
-                  (bool)capPayload["FFlagApplicationFrameRatePolicy"] &&
-                  capPayload["FFlagApplicationFrameRateClampToDisplay"] is bool &&
-                  !(bool)capPayload["FFlagApplicationFrameRateClampToDisplay"] &&
+                  (long)capPayload["DFIntTaskSchedulerTargetFps"] == 360 &&
+                  !capPayload.Has("FFlagApplicationFrameRatePolicy") &&
+                  !capPayload.Has("FFlagApplicationFrameRateClampToDisplay") &&
                   !capPayload.Has("FIntTargetRefreshRate"),
-                "cap > 240: flags de uncap forçadas no payload");
+                "cap > 240: scheduler flag recebe o cap e flags obsoletas somem do payload");
 
             IList<FlagEntry> capEntries = capState.MemoryApplyEntries();
             int targetEntries = 0;
@@ -1535,31 +1528,52 @@ namespace BRStrap
                 if (MemoryEngine.StripPrefix(capEntries[i].Name) == "TaskSchedulerTargetFps")
                     targetEntries++;
             }
-            check(capEntries.Count >= 3 && targetEntries == 1 &&
-                  capEntries[0].Value == "0" &&
-                  capEntries[1].Name == GlobalSettings.PolicyFlag &&
-                  capEntries[1].Value == "true" &&
-                  capEntries[2].Name == GlobalSettings.ClampFlag &&
-                  capEntries[2].Value == "false",
-                "cap > 240: memória recebe 0 + policy + clamp=false");
+            check(capEntries.Count == 1 && targetEntries == 1 &&
+                  capEntries[0].Name == GlobalSettings.TargetFpsFlag &&
+                  capEntries[0].Value == "360",
+                "cap > 240: memória recebe o cap no scheduler flag");
 
             JObj staleClient = new JObj();
             staleClient["DFIntTaskSchedulerTargetFps"] = 240L;
             staleClient["FIntTargetRefreshRate"] = 240L;
+            staleClient["FFlagApplicationFrameRatePolicy"] = true;
+            staleClient["FFlagApplicationFrameRateClampToDisplay"] = false;
             staleClient["KeepMe"] = 7L;
             JObj mergedCap = ClientSettings.MergeForWrite(staleClient, capPayload);
             check(mergedCap.Has("DFIntTaskSchedulerTargetFps") &&
-                  (long)mergedCap["DFIntTaskSchedulerTargetFps"] == 0 &&
+                  (long)mergedCap["DFIntTaskSchedulerTargetFps"] == 360 &&
                   !mergedCap.Has("FIntTargetRefreshRate") &&
+                  !mergedCap.Has("FFlagApplicationFrameRatePolicy") &&
+                  !mergedCap.Has("FFlagApplicationFrameRateClampToDisplay") &&
                   (long)mergedCap["KeepMe"] == 7,
-                "cap > 240: escrita remove flags antigas do arquivo");
+                "cap > 240: escrita tira flags antigas/obsoletas e grava o cap");
+
+            check(GlobalSettings.SchedulerCapValue(0) == 0 &&
+                  GlobalSettings.SchedulerCapValue(60) == 0 &&
+                  GlobalSettings.SchedulerCapValue(240) == 0 &&
+                  GlobalSettings.SchedulerCapValue(241) == 241 &&
+                  GlobalSettings.SchedulerCapValue(999999) == 999999,
+                "cap: scheduler só carrega o valor acima de 240");
+            Settings midSettings = new Settings();
+            midSettings.FrameCap = 144;
+            AppState midState = new AppState(catalog, midSettings, false);
+            midState.Add("DFIntTaskSchedulerTargetFps", "999", FlagType.Number, "import");
+            midState.Add("FIntTargetRefreshRate", "240", FlagType.Number, "import");
+            JObj midPayload = midState.Payload();
+            IList<FlagEntry> midEntries = midState.MemoryApplyEntries();
+            check((long)midPayload["DFIntTaskSchedulerTargetFps"] == 0 &&
+                  !midPayload.Has("FFlagApplicationFrameRatePolicy") &&
+                  !midPayload.Has("FIntTargetRefreshRate") &&
+                  midEntries.Count == 1 && midEntries[0].Value == "0",
+                "cap <= 240: scheduler fica em 0 e o limite vem do XML");
 
             Settings offSettings = new Settings();
             AppState offState = new AppState(catalog, offSettings, false);
             offState.Add("DFIntTaskSchedulerTargetFps", "240", FlagType.Number, "import");
             JObj offPayload = offState.Payload();
             check((long)offPayload["DFIntTaskSchedulerTargetFps"] == 240 &&
-                  !offPayload.Has("FFlagApplicationFrameRateClampToDisplay"),
+                  !offPayload.Has("FFlagApplicationFrameRateClampToDisplay") &&
+                  !offPayload.Has("FFlagApplicationFrameRatePolicy"),
                 "cap 0: payload manual continua igual");
 
             string gbsXml = "<roblox><Properties>\n\t\t<int name=\"FramerateCap\">60</int>\n</Properties></roblox>";
@@ -2039,16 +2053,39 @@ namespace BRStrap
                     string dir = Path.Combine(localRoot, "Versions", localVersions[i]);
                     Directory.CreateDirectory(dir);
                     File.WriteAllText(Path.Combine(dir, "RobloxPlayerBeta.exe"), "stub");
+                    File.WriteAllText(Path.Combine(dir, RobloxClient.UpdaterFileName), "updater");
                 }
                 for (int i = 0; i < machineVersions.Length; i++)
                 {
                     string dir = Path.Combine(machineRoot, "Versions", machineVersions[i]);
                     Directory.CreateDirectory(dir);
                     File.WriteAllText(Path.Combine(dir, "RobloxPlayerBeta.exe"), "stub");
+                    File.WriteAllText(Path.Combine(dir, RobloxClient.UpdaterFileName), "updater");
                 }
 
                 Environment.SetEnvironmentVariable("BRSTRAP_ROBLOX_ROOT", localRoot);
                 Environment.SetEnvironmentVariable("BRSTRAP_ROBLOX_MACHINE_ROOT", machineRoot);
+                RobloxClient.SetPreferred("version-aaaaaaaaaaaaaaaa");
+                List<string> guardErrors = new List<string>();
+                int blockedUpdaters = RobloxClient.BlockAutoUpdates(guardErrors);
+                string parkedA = Path.Combine(localRoot, "Versions", localVersions[0],
+                    RobloxClient.ParkedUpdaterFileName);
+                string parkedB = Path.Combine(localRoot, "Versions", localVersions[1],
+                    RobloxClient.ParkedUpdaterFileName);
+                string machineCUpdater = Path.Combine(machineRoot, "Versions", "version-cccccccccccccccc",
+                    RobloxClient.UpdaterFileName);
+                string machineCParked = Path.Combine(machineRoot, "Versions", "version-cccccccccccccccc",
+                    RobloxClient.ParkedUpdaterFileName);
+                bool elevatedTests = ClientSettings.IsElevated();
+                check(guardErrors.Count == 0 && File.Exists(parkedA) && File.Exists(parkedB) &&
+                      !File.Exists(Path.Combine(localRoot, "Versions", localVersions[0], RobloxClient.UpdaterFileName)) &&
+                      !File.Exists(Path.Combine(localRoot, "Versions", localVersions[1], RobloxClient.UpdaterFileName)) &&
+                      (elevatedTests ? File.Exists(machineCParked) && !File.Exists(machineCUpdater)
+                                     : File.Exists(machineCUpdater)) &&
+                      blockedUpdaters == (elevatedTests ? 4 : 2),
+                    "atualizações: instalador do Roblox estacionado no build local (e por máquina se elevado)");
+                check(RobloxClient.BlockAutoUpdates(null) == 0,
+                    "atualizações: bloquear de novo não mexe no que já está estacionado");
                 RobloxClient.SetPreferred(string.Empty);
 
                 List<ClientInstall> both = RobloxClient.Installs();
@@ -2274,6 +2311,25 @@ namespace BRStrap
             check(MemoryEngine.FromBytes(MemKind.Bool, new byte[] { 1 }) == "true" &&
                   MemoryEngine.FromBytes(MemKind.Bool, new byte[] { 0 }) == "false",
                 "memoria: leitura bool");
+
+            RvaCache aliasCache = new RvaCache();
+            aliasCache.Full = true;
+            aliasCache.Rvas["TM2SkipMipsForUnstreamable"] = 0x86F0460;
+            aliasCache.Rvas["AutomaticDRS"] = 0x8706B28;
+            check(MemoryApplyEngine.ResolveTableName("TM2SkipMipsForUnstreamable2", aliasCache, false) ==
+                  "TM2SkipMipsForUnstreamable" &&
+                  MemoryApplyEngine.ResolveTableName("AutomaticDRS5", aliasCache, false) ==
+                  "AutomaticDRS" &&
+                  MemoryApplyEngine.ResolveTableName("UnknownFlag", aliasCache, true) == "UnknownFlag",
+                "memoria: nomes antigos do pacote caem no flag atual");
+            aliasCache.Rvas["TM2SkipMipsForUnstreamable2"] = 0x1111;
+            RvaCache emptyCache = new RvaCache();
+            emptyCache.Full = false;
+            check(MemoryApplyEngine.ResolveTableName("TM2SkipMipsForUnstreamable2", aliasCache, false) ==
+                  "TM2SkipMipsForUnstreamable2" &&
+                  MemoryApplyEngine.ResolveTableName("AutomaticDRS5", emptyCache, false) == "AutomaticDRS5" &&
+                  MemoryApplyEngine.ResolveTableName("AutomaticDRS5", emptyCache, true) == "AutomaticDRS",
+                "memoria: nome tipado vence e cache vazio só usa alias com scan");
 
             check(SystemTweaks.SetGpuHigh(null) == "GpuPreference=2;" &&
                   SystemTweaks.SetGpuHigh("GpuPreference=1;") == "GpuPreference=2;" &&

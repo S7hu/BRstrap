@@ -135,6 +135,7 @@ namespace BRStrap.UI
         private DateTime _lastFetchAttempt = DateTime.MinValue;
         private bool _pendingRobloxUpdateFocus;
         private bool _robloxUpdateNotice;
+        private bool _pendingRobloxUpdateAutoInstall;
 
         public SettingsView(AppState state, Action presenceChanged, Action visualChanged, Action profileVisualChanged,
             Action profileChanged)
@@ -151,6 +152,7 @@ namespace BRStrap.UI
                 if (_updatingCombo) return;
                 _pendingRobloxUpdateFocus = false;
                 _robloxUpdateNotice = false;
+                _pendingRobloxUpdateAutoInstall = false;
                 _versionInputDirty = false;
                 SyncInputToSelection();
                 UpdateInstallButton();
@@ -167,6 +169,7 @@ namespace BRStrap.UI
                 if (_updatingInput) return;
                 _pendingRobloxUpdateFocus = false;
                 _robloxUpdateNotice = false;
+                _pendingRobloxUpdateAutoInstall = false;
                 _versionInputDirty = _versionInput.Text.Length > 0;
                 UpdateInstallButton();
             };
@@ -193,6 +196,7 @@ namespace BRStrap.UI
             {
                 _pendingRobloxUpdateFocus = false;
                 _robloxUpdateNotice = false;
+                _pendingRobloxUpdateAutoInstall = false;
                 Refresh();
                 LoadVersions(true);
                 _state.Log("INFO", Locale.L("versões: consulta atualizada",
@@ -779,10 +783,11 @@ namespace BRStrap.UI
             return bar;
         }
 
-        public void FocusRobloxUpdate()
+        public void FocusRobloxUpdate(bool autoInstall)
         {
             _pendingRobloxUpdateFocus = true;
             _robloxUpdateNotice = true;
+            _pendingRobloxUpdateAutoInstall = autoInstall;
             Refresh();
             LoadVersions(true);
             TrySelectLatestForUpdate();
@@ -800,8 +805,14 @@ namespace BRStrap.UI
         private void TrySelectLatestForUpdate()
         {
             if (!_pendingRobloxUpdateFocus && !_robloxUpdateNotice) return;
+            if (_installingVersion)
+            {
+                _pendingRobloxUpdateAutoInstall = false;
+                return;
+            }
             if (_choices.Count == 0) return;
 
+            bool autoInstall = _pendingRobloxUpdateAutoInstall;
             ClientInstall active = RobloxClient.Newest();
             RobloxVersion target = null;
 
@@ -818,6 +829,7 @@ namespace BRStrap.UI
             if (target == null)
             {
                 _pendingRobloxUpdateFocus = false;
+                _pendingRobloxUpdateAutoInstall = false;
                 return;
             }
 
@@ -829,6 +841,7 @@ namespace BRStrap.UI
                 _versionStatus.Foreground = Palette.Good;
                 _pendingRobloxUpdateFocus = false;
                 _robloxUpdateNotice = false;
+                _pendingRobloxUpdateAutoInstall = false;
                 return;
             }
 
@@ -845,6 +858,18 @@ namespace BRStrap.UI
             _versionInputDirty = false;
             SyncInputToSelection();
             UpdateInstallButton();
+
+            // The dashboard banner's Update button asks for the download
+            // directly. InstallOrUseSelected switches to the build when it is
+            // already installed, or starts the installer download otherwise.
+            if (autoInstall)
+            {
+                _pendingRobloxUpdateFocus = false;
+                _robloxUpdateNotice = false;
+                _pendingRobloxUpdateAutoInstall = false;
+                InstallOrUseSelected();
+                return;
+            }
 
             if (active != null && !SameVersion(active.Name, target.Guid))
             {
@@ -883,6 +908,7 @@ namespace BRStrap.UI
 
             _pendingRobloxUpdateFocus = false;
             _robloxUpdateNotice = false;
+            _pendingRobloxUpdateAutoInstall = false;
         }
 
         private void LoadVersions(bool force)
@@ -1214,6 +1240,7 @@ namespace BRStrap.UI
 
             _pendingRobloxUpdateFocus = false;
             _robloxUpdateNotice = false;
+            _pendingRobloxUpdateAutoInstall = false;
             _state.Settings.PreferredVersion = normalized;
             _state.Settings.Save();
             RobloxClient.SetPreferred(normalized);
@@ -1258,6 +1285,7 @@ namespace BRStrap.UI
         {
             _pendingRobloxUpdateFocus = false;
             _robloxUpdateNotice = false;
+            _pendingRobloxUpdateAutoInstall = false;
             if (RobloxClient.Running() > 0)
             {
                 MessageBox.Show(

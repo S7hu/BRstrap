@@ -160,7 +160,7 @@ namespace BRStrap.Core
                 case "home.roblox_update.sub": return "Seu cliente ({0}) est\u00E1 desatualizado. A vers\u00E3o mais recente \u00E9 {1}. {2}";
                 case "home.roblox_update.cache_recreate": return "Ap\u00F3s atualizar, o cache de offsets ser\u00E1 recriado para o novo build (compat\u00EDvel com a vers\u00E3o dos offsets).";
                 case "home.roblox_update.cache_recreate_compat": return "Ap\u00F3s atualizar, o cache de offsets ser\u00E1 recriado para o novo build para manter compatibilidade.";
-                case "home.roblox_update.cta": return "Clique em Atualizar para instalar a vers\u00E3o compat\u00EDvel.";
+                case "home.roblox_update.cta": return "A atualiza\u00E7\u00E3o autom\u00E1tica est\u00E1 desativada; clique em Atualizar para baixar e instalar a vers\u00E3o mais recente.";
                 case "home.console.title": return "CONSOLE";
                 case "home.console.sub": return "eventos recentes";
                 case "home.console.open_logs": return "Abrir logs";
@@ -266,7 +266,7 @@ namespace BRStrap.Core
                 case "home.roblox_update.sub": return "Your client ({0}) is outdated. The latest version is {1}. {2}";
                 case "home.roblox_update.cache_recreate": return "After updating, the offsets cache will be recreated for the new build (compatible with the offsets version).";
                 case "home.roblox_update.cache_recreate_compat": return "After updating, the offsets cache will be recreated for the new build to keep compatibility.";
-                case "home.roblox_update.cta": return "Click Update to install the compatible version.";
+                case "home.roblox_update.cta": return "Automatic updates are disabled; click Update to download and install the latest version.";
                 case "home.console.title": return "CONSOLE";
                 case "home.console.sub": return "recent events";
                 case "home.console.open_logs": return "Open logs";
@@ -372,7 +372,7 @@ namespace BRStrap.Core
                 case "home.roblox_update.sub": return "Tu cliente ({0}) est\u00E1 desactualizado. La versi\u00F3n m\u00E1s reciente es {1}. {2}";
                 case "home.roblox_update.cache_recreate": return "Despu\u00E9s de actualizar, la cach\u00E9 de offsets se recrear\u00E1 para la nueva build (compatible con la versi\u00F3n de offsets).";
                 case "home.roblox_update.cache_recreate_compat": return "Despu\u00E9s de actualizar, la cach\u00E9 de offsets se recrear\u00E1 para la nueva build para mantener compatibilidad.";
-                case "home.roblox_update.cta": return "Haz clic en Actualizar para instalar la versi\u00F3n compatible.";
+                case "home.roblox_update.cta": return "La actualizaci\u00F3n autom\u00E1tica est\u00E1 desactivada; haz clic en Actualizar para descargar e instalar la versi\u00F3n m\u00E1s reciente.";
                 case "home.console.title": return "CONSOLA";
                 case "home.console.sub": return "eventos recientes";
                 case "home.console.open_logs": return "Abrir logs";

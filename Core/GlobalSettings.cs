@@ -1,8 +1,8 @@
 // Reads/writes Roblox's own GlobalBasicSettings_13.xml for the frame cap and
-// graphics quality. The engine clamps TaskSchedulerTargetFps to 240, but the
-// frame rate policy reads FramerateCap directly, so caps above 240 live here
-// while the FastFlags keep the uncap path enabled. The original values are
-// saved and restored when the mode is turned off or the app closes.
+// graphics quality. Caps up to 240 use the in-game cap stored here with
+// DFIntTaskSchedulerTargetFps at 0; above 240 the scheduler flag itself carries
+// the cap (see ApplyFlags). The original values are saved and restored when
+// the mode is turned off or the app closes.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -21,17 +21,24 @@ namespace BRStrap.Core
         private const string FileName = "GlobalBasicSettings_13.xml";
 
         public const string TargetFpsFlag = "DFIntTaskSchedulerTargetFps";
-        public const string PolicyFlag = "FFlagApplicationFrameRatePolicy";
-        public const string ClampFlag = "FFlagApplicationFrameRateClampToDisplay";
+
+        // The task scheduler clamps TaskSchedulerTargetFps to 240, so caps up
+        // to that value stay on the in-game/XML path with the flag at its
+        // default 0. Above 240 the scheduler flag itself must carry the cap:
+        // current clients do not read FramerateCap from the XML on launch, and
+        // the old policy/clamp flags are not flags of this client at all.
+        public const int SchedulerClampLimit = 240;
 
         // Old BRStrap files carried these around; they either do not exist in
         // the current client or fight the user cap path. They are removed from
-        // the payload and from ClientAppSettings when the uncap is written.
+        // the payload and from ClientAppSettings when the cap overlay is written.
         private static readonly string[] ObsoleteBareNames =
         {
             "TaskSchedulerLimitTargetFpsTo2402",
             "GameBasicSettingsFramerateCap5",
-            "TargetRefreshRate"
+            "TargetRefreshRate",
+            "ApplicationFrameRatePolicy",
+            "ApplicationFrameRateClampToDisplay"
         };
 
         // One XML property BRStrap manages, with its own backup entry.
@@ -161,14 +168,22 @@ namespace BRStrap.Core
             }
         }
 
-        // ---------- FastFlag uncap overlay (pure, also covered by selftest) ----------
+        // ---------- FastFlag framecap overlay (pure, also covered by selftest) ----------
+
+        // Value the overlay writes for DFIntTaskSchedulerTargetFps: the cap
+        // itself above 240, otherwise 0 (client default -> XML/in-game cap).
+        public static int SchedulerCapValue(int cap)
+        {
+            return cap > SchedulerClampLimit ? cap : 0;
+        }
 
         public static bool HasUncapFlags(JObj payload)
         {
             if (payload == null) return false;
             foreach (string key in payload.Keys)
             {
-                if (string.Equals(key, ClampFlag, StringComparison.OrdinalIgnoreCase))
+                string bare = MemoryEngine.StripPrefix(key);
+                if (string.Equals(bare, "TaskSchedulerTargetFps", StringComparison.OrdinalIgnoreCase))
                     return true;
             }
             return false;
@@ -195,9 +210,11 @@ namespace BRStrap.Core
             return IsForcedTargetKey(name);
         }
 
-        // Rewrites a payload in place so it drives the policy/user cap path.
-        // The real frame limit comes from GlobalBasicSettings_13.xml; this only
-        // keeps the engine away from the TaskSchedulerTargetFps clamp of 240.
+        // Rewrites a payload in place so the stored frame cap drives the client:
+        // replaces any TaskSchedulerTargetFps variant and drops the old FPS
+        // keys. Caps up to 240 keep the scheduler flag at 0 and rely on the
+        // FramerateCap stored in GlobalBasicSettings_13.xml; above 240 the
+        // scheduler flag carries the cap itself.
         public static void ApplyFlags(JObj payload, int cap)
         {
             if (payload == null || cap <= 0) return;
@@ -210,9 +227,7 @@ namespace BRStrap.Core
             for (int i = 0; i < remove.Count; i++)
                 payload.Remove(remove[i]);
 
-            payload[TargetFpsFlag] = 0L;
-            payload[PolicyFlag] = true;
-            payload[ClampFlag] = false;
+            payload[TargetFpsFlag] = (long)SchedulerCapValue(cap);
         }
 
         // ---------- pure XML helpers (also covered by the selftest) ----------
@@ -565,7 +580,7 @@ namespace BRStrap.Core
                         // client can still write back the values BRstrap had
                         // in memory when it exits. Keep the original baseline
                         // until the client is closed.
-                        if (RobloxClient.Running() != 0)
+                        if (RobloxClient.GameRunning() != 0)
                         {
                             if (dropped) SaveBackupRoot(root);
                             return;
@@ -810,7 +825,10 @@ namespace BRStrap.Core
             {
                 try
                 {
-                    if (!force && RobloxClient.Running() != 0) return false;
+                    // Only the game window process counts: the launch-to-tray
+                    // helper stays alive after the player closes and must not
+                    // keep the XML from being repaired for the next launch.
+                    if (!force && RobloxClient.GameRunning() != 0) return false;
 
                     string path = FilePath;
                     if (!File.Exists(path))
@@ -946,7 +964,7 @@ namespace BRStrap.Core
                         }
                     }
 
-                    bool closed = RobloxClient.Running() == 0;
+                    bool closed = RobloxClient.GameRunning() == 0;
                     if (updated == text)
                     {
                         if (!optimize && closed) PruneRestoredBackup(updated, removeSizeBackup);
@@ -972,7 +990,7 @@ namespace BRStrap.Core
                 try
                 {
                     JObj root = File.Exists(BackupPath) ? LoadBackupRoot() : new JObj();
-                    if (!force && RobloxClient.Running() != 0) return false;
+                    if (!force && RobloxClient.GameRunning() != 0) return false;
                     PropBackup[] backups = new PropBackup[ManagedProps.Length];
                     bool any = false;
                     string path = null;
@@ -1049,7 +1067,7 @@ namespace BRStrap.Core
                     }
 
                     if (updated != text) Library.WriteAtomic(path, updated);
-                    if (RobloxClient.Running() == 0) PruneRestoredBackup(updated, sizeDone);
+                    if (RobloxClient.GameRunning() == 0) PruneRestoredBackup(updated, sizeDone);
                     return updated != text;
                 }
                 catch (Exception ex)

@@ -519,6 +519,7 @@ namespace BRStrap.UI
             try
             {
                 GlobalSettings.ReconcileBackup();
+                _state.EnsureRobloxAutoUpdateBlocked();
 
                 if (_state.Settings.AutoApplyOnLaunch)
                 {
@@ -796,7 +797,7 @@ namespace BRStrap.UI
                 delegate
                 {
                     Show(5);
-                    _settings.FocusRobloxUpdate();
+                    _settings.FocusRobloxUpdate(true);
                 },
                 ShowRobloxProfileSettings);
             _flags = new FlagsView(_state);
