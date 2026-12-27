@@ -46,6 +46,16 @@ namespace BRStrap.Core
         private const int SWP_SHOWWINDOW = 0x0040;
         private const int HWND_TOPMOST = -1;
         private const uint GW_OWNER = 4;
+        private const uint GW_HWNDNEXT = 2;
+        // A foreign always-on-top window covering at least a quarter of the
+        // low-res game area (Discord's in-game overlay, for example) pauses
+        // the low-res mode instead of letting the game window chase the cursor
+        // underneath it. The taskbar at the screen edge stays well below this.
+        private const int ForeignCoverPercent = 25;
+        // Polls (~70 ms each) the foreign overlay must stay gone before the
+        // low-res mode resumes; avoids resizing back and forth while Roblox
+        // and the other overlay regain focus in different ticks.
+        private const int ForeignGoneTicks = 8;
         private const uint MONITOR_DEFAULTTOPRIMARY = 1;
         private const uint MONITOR_DEFAULTTONEAREST = 2;
         private const int CS_VREDRAW = 0x0001;
@@ -92,7 +102,7 @@ namespace BRStrap.Core
         private const uint WAIT_FAILED = 0xFFFFFFFF;
 
         [StructLayout(LayoutKind.Sequential)]
-        private struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
+        internal struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
 
         [StructLayout(LayoutKind.Sequential)]
         private struct POINT { public int X; public int Y; }
@@ -197,6 +207,7 @@ namespace BRStrap.Core
         [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr hWnd);
         [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
         [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr hWnd, uint cmd);
+        [DllImport("user32.dll")] private static extern IntPtr GetTopWindow(IntPtr hWnd);
         [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr hWnd, IntPtr after,
             int x, int y, int cx, int cy, int flags);
         [DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr hWnd, uint flags);
@@ -294,6 +305,10 @@ namespace BRStrap.Core
         private static int _sourceClientW;
         private static int _sourceClientH;
         private static bool _sourceFillsMonitor;
+        private static bool _foreignPause;
+        private static IntPtr _foreignPausedBy;
+        private static int _foreignGoneTicks;
+        private static readonly uint CurrentPid = (uint)Process.GetCurrentProcess().Id;
 
         public static bool IsEnabled
         {
@@ -528,6 +543,9 @@ namespace BRStrap.Core
             if (stop != null)
                 try { stop.Close(); } catch (Exception) { }
 
+            _foreignPause = false;
+            _foreignPausedBy = IntPtr.Zero;
+            _foreignGoneTicks = 0;
             lock (Gate)
             {
                 RestoreAll();
@@ -615,6 +633,104 @@ namespace BRStrap.Core
             }
         }
 
+        // ---- External always-on-top overlays (Discord, etc.) ---------------
+
+        private static void SetForeignPause(bool pause, IntPtr foreign, bool log)
+        {
+            if (_foreignPause == pause)
+            {
+                if (pause) _foreignPausedBy = foreign;
+                return;
+            }
+            _foreignPause = pause;
+            _foreignPausedBy = pause ? foreign : IntPtr.Zero;
+            _foreignGoneTicks = 0;
+            if (!log) return;
+            QueueLog("INFO", pause
+                ? Locale.L(
+                    "janela: outra janela sempre no topo cobre o Roblox (ex.: overlay do Discord); baixa resolução pausada e o jogo fica em tela cheia sem bordas até ela sumir",
+                    "window: another always-on-top window covers Roblox (e.g. Discord overlay); low resolution paused and the game stays borderless fullscreen until it goes away",
+                    "ventana: otra ventana siempre encima cubre Roblox (p. ej., overlay de Discord); baja resolución pausada y el juego queda en pantalla completa sin bordes hasta que desaparezca")
+                : Locale.L(
+                    "janela: overlay externo sumiu; baixa resolução retomada",
+                    "window: external overlay is gone; low resolution resumed",
+                    "ventana: el overlay externo desapareció; se reanudó la baja resolución"));
+        }
+
+        private static bool IsForeignOverlayWindow(IntPtr candidate, IntPtr game, uint gamePid, uint ownPid)
+        {
+            if (candidate == IntPtr.Zero || !IsWindow(candidate) ||
+                candidate == game || candidate == _overlay)
+                return false;
+            if (!IsWindowVisible(candidate) || IsIconic(candidate)) return false;
+            if ((GetWindowLong(candidate, GWL_EXSTYLE) & WS_EX_TOPMOST) == 0) return false;
+            uint pid = 0;
+            GetWindowThreadProcessId(candidate, out pid);
+            if (pid == gamePid || pid == ownPid) return false;
+            return true;
+        }
+
+        internal static IntPtr FindForeignOverlayAbove(IntPtr game, uint gamePid, RECT rect)
+        {
+            return FindForeignOverlayAbove(game, gamePid, rect, CurrentPid);
+        }
+
+        // Walks the always-on-top band from the front window down to the game
+        // window and returns the first foreign window covering at least
+        // ForeignCoverPercent of rect. The taskbar, invisible helper windows
+        // and small always-on-top tools stay below the threshold.
+        internal static IntPtr FindForeignOverlayAbove(IntPtr game, uint gamePid,
+            int left, int top, int right, int bottom, uint ownPid)
+        {
+            RECT rect = new RECT();
+            rect.Left = left; rect.Top = top; rect.Right = right; rect.Bottom = bottom;
+            return FindForeignOverlayAbove(game, gamePid, rect, ownPid);
+        }
+
+        internal static IntPtr FindForeignOverlayAbove(IntPtr game, uint gamePid, RECT rect, uint ownPid)
+        {
+            long area = (long)(rect.Right - rect.Left) * (rect.Bottom - rect.Top);
+            if (area <= 0) return IntPtr.Zero;
+            IntPtr h = GetTopWindow(IntPtr.Zero);
+            int guard = 0;
+            while (h != IntPtr.Zero && guard++ < 4096)
+            {
+                if (h == game) break;
+                if (IsForeignOverlayWindow(h, game, gamePid, ownPid))
+                {
+                    RECT r;
+                    if (GetWindowRect(h, out r) &&
+                        IsForeignCoverEnough(OverlapPercent(r.Left, r.Top, r.Right, r.Bottom,
+                            rect.Left, rect.Top, rect.Right, rect.Bottom)))
+                        return h;
+                }
+                h = GetWindow(h, GW_HWNDNEXT);
+            }
+            return IntPtr.Zero;
+        }
+
+        // Percentage (0-100) of the reference rectangle covered by other.
+        internal static int OverlapPercent(int ol, int ot, int or, int ob,
+            int rl, int rt, int rr, int rb)
+        {
+            long refArea = (long)(rr - rl) * (rb - rt);
+            if (refArea <= 0) return 0;
+            if (or <= ol || ob <= ot) return 0;
+            int il = ol > rl ? ol : rl;
+            int it = ot > rt ? ot : rt;
+            int ir = or < rr ? or : rr;
+            int ib = ob < rb ? ob : rb;
+            if (ir <= il || ib <= it) return 0;
+            long overlap = (long)(ir - il) * (ib - it);
+            int percent = (int)(overlap * 100 / refArea);
+            return percent > 100 ? 100 : percent;
+        }
+
+        internal static bool IsForeignCoverEnough(int percent)
+        {
+            return percent >= ForeignCoverPercent;
+        }
+
         private static void Tick()
         {
             uint gamePid;
@@ -665,6 +781,36 @@ namespace BRStrap.Core
                 else
                 {
                     lowRes = false;
+                }
+            }
+
+            // Low-res pauses while another app's always-on-top window (such as
+            // Discord's in-game overlay) sits over the Roblox area: the game
+            // window stays still as normal borderless fullscreen instead of
+            // being shrunk and dragged around under the cursor, which made the
+            // external overlay jump with it. It resumes when that window goes
+            // away.
+            bool pauseForeign = false;
+            if (!lowRes || fills)
+            {
+                if (_foreignPause) SetForeignPause(false, IntPtr.Zero, lowRes);
+            }
+            else if (_foreignPause)
+            {
+                if (IsForeignOverlayWindow(_foreignPausedBy, hwnd, gamePid, CurrentPid))
+                {
+                    _foreignGoneTicks = 0;
+                    pauseForeign = true;
+                }
+                else if (++_foreignGoneTicks < ForeignGoneTicks)
+                {
+                    // Grace period: the other overlay may just be hidden
+                    // while Roblox regains focus and about to show again.
+                    pauseForeign = true;
+                }
+                else
+                {
+                    SetForeignPause(false, IntPtr.Zero, true);
                 }
             }
 
@@ -719,6 +865,42 @@ namespace BRStrap.Core
                     // was off, or reset by an explicit change: fall through
                     // to convert it to the low-res rectangle plus overlay.
                 }
+            }
+
+            if (!pauseForeign && lowRes && !fills)
+            {
+                // Only windows above the low-res Roblox rectangle count: the
+                // centered target before the first shrink, the real current
+                // window while it is following the cursor.
+                RECT probe = tracked && backup.State == WindowStateLowRes ? window : target;
+                IntPtr foreign = FindForeignOverlayAbove(hwnd, gamePid, probe);
+                if (foreign != IntPtr.Zero)
+                {
+                    SetForeignPause(true, foreign, true);
+                    pauseForeign = true;
+                }
+            }
+            if (pauseForeign)
+            {
+                if (!tracked && !CoversMonitor(window, monitor))
+                {
+                    SaveBackup(hwnd, window);
+                    backup = Backups[hwnd];
+                    tracked = true;
+                    Handled.Add(hwnd);
+                    QueueLog("INFO", Locale.L(
+                        "janela: Roblox em modo janela -> tela cheia sem bordas (só a janela do Roblox)",
+                        "window: Roblox in windowed mode -> borderless fullscreen (Roblox window only)",
+                        "ventana: Roblox en modo ventana -> pantalla completa sin bordes (solo la ventana de Roblox)"));
+                }
+                if (tracked && backup.State != WindowStateUserFullscreen)
+                {
+                    ApplyBorderless(hwnd, monitor, true);
+                    backup.State = WindowStateFullscreen;
+                }
+                _sourceFillsMonitor = false;
+                HideOverlay(true, false);
+                return;
             }
 
             // Windowed while focused: convert once per window to a borderless

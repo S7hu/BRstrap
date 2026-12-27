@@ -25,6 +25,17 @@ namespace BRStrap
         // Selftest output belongs on the console, not in the user's log.
         private static bool LogToFile = true;
 
+        // Real Win32 windows for the external-overlay detector selftest
+        // (offscreen, never activated, destroyed right after the check).
+        [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, SetLastError = true)]
+        private static extern IntPtr CreateWindowEx(int exStyle, string className, string title,
+            int style, int x, int y, int width, int height,
+            IntPtr parent, IntPtr menu, IntPtr instance, IntPtr param);
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool DestroyWindow(IntPtr hwnd);
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool MoveWindow(IntPtr hwnd, int x, int y, int width, int height, bool repaint);
+
         [STAThread]
         private static int Main(string[] args)
         {
@@ -2467,6 +2478,77 @@ namespace BRStrap
                       PerformanceDisplay.WindowStateFullscreen, false, out fullOffNext) &&
                   fullOffNext == PerformanceDisplay.WindowStateFullscreen,
                 "desempenho: com baixa resolucao desligada a tela cheia sem bordas fica como esta");
+
+            // External always-on-top overlays (Discord, etc.) over the low-res
+            // area: full overlay glued to the small window, monitor-sized
+            // overlay, widget-only overlays and the taskbar.
+            int ovFullWindow = PerformanceDisplay.OverlapPercent(100, 100, 900, 550, 100, 100, 900, 550);
+            int ovMonitor = PerformanceDisplay.OverlapPercent(0, 0, 1920, 1080, 560, 315, 1360, 765);
+            int ovHalf = PerformanceDisplay.OverlapPercent(560, 315, 960, 765, 560, 315, 1360, 765);
+            int ovQuarter = PerformanceDisplay.OverlapPercent(560, 315, 960, 540, 560, 315, 1360, 765);
+            int ovWidgetCorner = PerformanceDisplay.OverlapPercent(560, 315, 760, 415, 560, 315, 1360, 765);
+            int ovWidgetOutside = PerformanceDisplay.OverlapPercent(0, 0, 400, 200, 560, 315, 1360, 765);
+            int ovTaskbar = PerformanceDisplay.OverlapPercent(0, 1040, 1920, 1080, 560, 315, 1360, 765);
+            int ov4k = PerformanceDisplay.OverlapPercent(1000, 500, 3000, 1700, 1280, 720, 2560, 1440);
+            int ovEmpty = PerformanceDisplay.OverlapPercent(0, 0, 0, 0, 560, 315, 1360, 765);
+            int ovContained = PerformanceDisplay.OverlapPercent(600, 350, 700, 450, 560, 315, 1360, 765);
+            check(ovFullWindow == 100 && ovMonitor == 100 && ov4k == 100 &&
+                  ovHalf == 50 && ovQuarter == 25 && ovWidgetCorner == 5 &&
+                  ovWidgetOutside == 0 && ovTaskbar == 0 && ovEmpty == 0 &&
+                  ovContained == 2 &&
+                  PerformanceDisplay.IsForeignCoverEnough(ovFullWindow) &&
+                  PerformanceDisplay.IsForeignCoverEnough(ovMonitor) &&
+                  PerformanceDisplay.IsForeignCoverEnough(ovHalf) &&
+                  PerformanceDisplay.IsForeignCoverEnough(ovQuarter) &&
+                  !PerformanceDisplay.IsForeignCoverEnough(24) &&
+                  PerformanceDisplay.IsForeignCoverEnough(25) &&
+                  !PerformanceDisplay.IsForeignCoverEnough(ovWidgetCorner) &&
+                  !PerformanceDisplay.IsForeignCoverEnough(ovWidgetOutside) &&
+                  !PerformanceDisplay.IsForeignCoverEnough(ovTaskbar) &&
+                  !PerformanceDisplay.IsForeignCoverEnough(ovEmpty) &&
+                  !PerformanceDisplay.IsForeignCoverEnough(ovContained),
+                "desempenho: overlay externo no topo (Discord) pausa a baixa resolucao; widget pequeno e barra de tarefas nao");
+
+            // Real Win32 check of the detector: an offscreen topmost "overlay"
+            // window glued to an offscreen "game" window. ownPid = 0 plays the
+            // role of another process, since both test windows belong to this
+            // selftest process.
+            IntPtr fakeGame = CreateWindowEx(0, "STATIC", "BRStrapSelfTestGame",
+                unchecked((int)0x90000000), -4200, -4200, 800, 450,
+                IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+            IntPtr fakeOverlay = CreateWindowEx(0x00000008 | 0x00000080 | 0x08000000,
+                "STATIC", "BRStrapSelfTestOverlay", unchecked((int)0x90000000),
+                -4200, -4200, 800, 450, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+            bool realOverlayWin32 = false;
+            try
+            {
+                if (fakeGame != IntPtr.Zero && fakeOverlay != IntPtr.Zero)
+                {
+                    IntPtr hit = PerformanceDisplay.FindForeignOverlayAbove(
+                        fakeGame, 0, -4200, -4200, -3400, -3750, 0);
+                    MoveWindow(fakeOverlay, -4600, -4200, 800, 450, false);
+                    IntPtr half = PerformanceDisplay.FindForeignOverlayAbove(
+                        fakeGame, 0, -4200, -4200, -3400, -3750, 0);
+                    MoveWindow(fakeOverlay, -5200, -4200, 800, 450, false);
+                    IntPtr miss = PerformanceDisplay.FindForeignOverlayAbove(
+                        fakeGame, 0, -4200, -4200, -3400, -3750, 0);
+                    MoveWindow(fakeOverlay, -4200, -4200, 800, 90, false);
+                    IntPtr tiny = PerformanceDisplay.FindForeignOverlayAbove(
+                        fakeGame, 0, -4200, -4200, -3400, -3750, 0);
+                    IntPtr self = PerformanceDisplay.FindForeignOverlayAbove(
+                        fakeGame, (uint)System.Diagnostics.Process.GetCurrentProcess().Id,
+                        -4200, -4200, -3400, -3750, 0);
+                    realOverlayWin32 = hit == fakeOverlay && half == fakeOverlay &&
+                        miss == IntPtr.Zero && tiny == IntPtr.Zero && self == IntPtr.Zero;
+                }
+            }
+            finally
+            {
+                if (fakeOverlay != IntPtr.Zero) DestroyWindow(fakeOverlay);
+                if (fakeGame != IntPtr.Zero) DestroyWindow(fakeGame);
+            }
+            check(realOverlayWin32,
+                "desempenho: detector Win32 acha overlay topmost externo cobrindo o jogo e ignora fora da area, faixa fina e o proprio processo");
 
             PeImage selfPe = new PeImage(
                 System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName);
